@@ -737,6 +737,7 @@ for marker in (
     'finishAgentWorkStepDurably(',
     'startJobStep(freshJob.id, freshStep.id, runId)',
     'executionRunId = workInvocationId',
+    'viewModel.snapshot.value.agentRuns.any { it.id == workInvocationId }',
     'workflowNodeId',
     'WorkGraphScheduler.Decision.Eligible',
     'startWorkGraphExecution(freshJob.id, workflowNode.id, runId)',
