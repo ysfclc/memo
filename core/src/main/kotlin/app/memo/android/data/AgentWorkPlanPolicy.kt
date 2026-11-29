@@ -8,6 +8,46 @@ import app.memo.android.orchestration.WorkflowGraphValidator
  * This is a persistence boundary only: it never executes graph nodes or external actions.
  */
 object AgentWorkPlanPolicy {
+    /**
+     * Upgrade checkpoint projections written before workflowNodeId existed. Migration is allowed
+     * only when every stored checkpoint still aligns with the validated graph's deterministic
+     * topological projection and its full descriptive contract. Ambiguous or edited plans remain
+     * untouched and therefore fail closed at execution time.
+     */
+    fun bindLegacyCheckpointIdentities(job: WorkJobRecord): WorkJobRecord {
+        if (job.workflowGraphJson.isBlank()) return job
+        val graph = runCatching { WorkflowGraph.fromJson(job.workflowGraphJson) }.getOrNull() ?: return job
+        val nodes = runCatching { WorkflowGraphValidator.topologicalOrder(graph) }.getOrNull() ?: return job
+        if (nodes.size != job.steps.size) return job
+        val aligned = job.steps.zip(nodes).all { (step, node) ->
+            val expectedCapabilities = node.requiredCapabilities.ifEmpty { listOf("none") }.joinToString(", ")
+            val expectedDependencies = node.dependsOn.ifEmpty { listOf("none") }.joinToString(", ")
+            val expectedKind = when {
+                node.externalSideEffect -> "EXTERNAL_ACTION"
+                node.requiresApproval -> "HUMAN_REVIEW"
+                node.participant == app.memo.android.orchestration.WorkflowParticipant.LOCAL_MODEL &&
+                    node.runtimeId == "app.models" &&
+                    node.requiredCapabilities == listOf("model.generate") -> "LOCAL_MODEL"
+                else -> "USER_CHECKPOINT"
+            }
+            step.title == node.title &&
+                (step.workflowNodeId.isBlank() || step.workflowNodeId == node.id) &&
+                step.checkpointKind == expectedKind &&
+                step.requiresApproval == (node.requiresApproval || node.externalSideEffect) &&
+                step.detail.contains("Participant: ${node.participant.name}") &&
+                step.detail.contains("\nRuntime: ${node.runtimeId}") &&
+                step.detail.contains("\nCapabilities: ${expectedCapabilities}") &&
+                step.detail.contains("\nDepends on: ${expectedDependencies}") &&
+                step.detail.contains("\nInput: ${node.inputContract}") &&
+                step.detail.contains("\nExpected output: ${node.outputContract}") &&
+                step.detail.contains("\nDone when: ${node.postcondition}")
+        }
+        if (!aligned) return job
+        return job.copy(steps = job.steps.zip(nodes).map { (step, node) ->
+            step.copy(workflowNodeId = node.id)
+        })
+    }
+
     fun prepare(
         title: String,
         graph: WorkflowGraph,
