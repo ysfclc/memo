@@ -104,7 +104,9 @@ object WorkflowTaskProposalParser {
     }
 
     private fun capabilityRefs(row: JSONObject): List<WorkflowCapabilityRef> {
-        val values = row.optJSONArray("toolCapabilities") ?: return emptyList()
+        if (!row.has("toolCapabilities")) return emptyList()
+        val values = row.optJSONArray("toolCapabilities")
+            ?: throw IllegalArgumentException("Task field 'toolCapabilities' must be an array.")
         require(values.length() <= MAX_LIST_ITEMS) { "Task field 'toolCapabilities' contains too many entries." }
         return (0 until values.length()).map { index ->
             val grant = values.optJSONObject(index)
