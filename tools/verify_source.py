@@ -227,6 +227,7 @@ for marker in (
     "A completed graph must have only successful or explicitly skipped nodes.",
     "A failed graph must contain a failed node.",
     "A graph waiting for approval must contain a node waiting for approval.",
+    "A cancelled graph must contain a cancelled node.",
 ):
     if marker not in work_journal:
         fail(f"durable Work graph journal contract is missing: {marker}")
@@ -274,6 +275,7 @@ for marker in (
     "approvalAndReviewStatesStopAutomaticScheduling",
     "completedGraphHasNoFurtherRunnableNodes",
     "inconsistentTerminalRunStateIsRejectedBeforeScheduling",
+    "cancelledNodeProducesCancelledGraphAndNeverLooksCompleted",
 ):
     if marker not in work_scheduler_test:
         fail(f"dependency-aware Work scheduler regression coverage is missing: {marker}")
