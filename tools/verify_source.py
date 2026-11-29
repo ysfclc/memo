@@ -325,6 +325,7 @@ for marker in (
     "crossRuntimeToolGrantsAreResolvedAndPersistedSeparatelyFromTheModelRuntime",
     "toolGrantsCannotBorrowCapabilitiesFromAnotherRuntime",
     "malformedToolGrantCollectionsAreRejectedInsteadOfSilentlyIgnored",
+    "rejectsNodeTimeoutsBelowTheExecutionEngineMinimum",
     "externalSideEffectToolGrantRequiresApprovalDependencyAndCannotRetry",
 ):
     if marker not in workflow_parser_test:
@@ -347,7 +348,7 @@ for marker in (
 for marker in (
     "allowanceSubtractsOnlyRunsOwnedByThisGraphAndBoundsTheSelectedNode",
     "allowanceRejectsExhaustedModelAndTimeBudgets",
-    "allowanceCountsElapsedTimeForAnOpenInvocationAndRejectsShortNodeTimeout",
+    "allowanceCountsElapsedTimeAndWorkflowGraphRejectsTimeoutBelowEngineMinimum",
 ):
     if marker not in work_budget_test:
         fail(f"Work graph budget regression coverage is missing: {marker}")
