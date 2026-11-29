@@ -673,7 +673,9 @@ for marker in (
         fail(f"Work checkpoint to graph-node identity persistence is missing: {marker}")
 for marker in (
     "workflowNodeId = node.id",
+    "fun matchesCheckpoint(step: JobStepRecord, node: app.memo.android.orchestration.TaskSpec): Boolean",
     "fun bindLegacyCheckpointIdentities(job: WorkJobRecord): WorkJobRecord",
+    "matchesCheckpoint(step, node)",
     "if (!aligned) return job",
 ):
     if marker not in agent_work_plan_policy:
@@ -741,6 +743,8 @@ for marker in (
     'executionRunId = workInvocationId',
     'viewModel.snapshot.value.agentRuns.any { it.id == workInvocationId }',
     'workflowNodeId',
+    'AgentWorkPlanPolicy.matchesCheckpoint(step, workflowNode)',
+    'AgentWorkPlanPolicy.matchesCheckpoint(freshStep, workflowNode)',
     'WorkGraphScheduler.Decision.Eligible',
     'startWorkGraphExecution(freshJob.id, workflowNode.id, runId)',
     'markWorkGraphNodeReadyDurably(freshJob.id, graphExecutionId, workflowNode.id)',
