@@ -120,12 +120,18 @@ data class WorkflowGraph(
                     participant = WorkflowParticipant.valueOf(row.optString("participant")),
                     runtimeId = row.optString("runtimeId", "").take(120),
                     requiredCapabilities = strings("requiredCapabilities"),
-                    toolCapabilities = (0 until (row.optJSONArray("toolCapabilities")?.length() ?: 0)).map { grantIndex ->
-                        val grant = row.getJSONArray("toolCapabilities").getJSONObject(grantIndex)
-                        WorkflowCapabilityRef(
-                            runtimeId = grant.optString("runtimeId", "").take(120),
-                            capabilityId = grant.optString("capabilityId", "").take(120)
-                        )
+                    toolCapabilities = (if (row.has("toolCapabilities")) {
+                        row.optJSONArray("toolCapabilities")
+                            ?: throw IllegalArgumentException("Workflow node toolCapabilities must be an array.")
+                    } else JSONArray()).let { grants ->
+                        require(grants.length() <= 20) { "Workflow node has too many tool capability grants." }
+                        (0 until grants.length()).map { grantIndex ->
+                            val grant = grants.getJSONObject(grantIndex)
+                            WorkflowCapabilityRef(
+                                runtimeId = grant.optString("runtimeId", "").take(120),
+                                capabilityId = grant.optString("capabilityId", "").take(120)
+                            )
+                        }
                     },
                     dependsOn = strings("dependsOn"),
                     inputContract = row.optString("inputContract", "").take(1_000),
