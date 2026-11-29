@@ -100,6 +100,9 @@ data class WorkGraphExecutionRecord(
         require(status != STATUS_WAITING_FOR_APPROVAL || invocations.any { it.status == WorkNodeInvocationRecord.STATUS_WAITING_FOR_APPROVAL }) {
             "A graph waiting for approval must contain a node waiting for approval."
         }
+        require(status != STATUS_CANCELLED || invocations.any { it.status == WorkNodeInvocationRecord.STATUS_CANCELLED }) {
+            "A cancelled graph must contain a cancelled node."
+        }
         require(invocations.map { it.nodeId }.toSet().size == invocations.size) { "Execution journal contains duplicate node IDs." }
         require(invocations.map { it.invocationId }.toSet().size == invocations.size) { "Execution journal contains duplicate invocation IDs." }
         val nodeIds = invocations.map { it.nodeId }.toSet()
@@ -189,6 +192,7 @@ data class WorkGraphExecutionRecord(
         val runStatus = when {
             statuses.any { it == WorkNodeInvocationRecord.STATUS_NEEDS_REVIEW } -> STATUS_NEEDS_REVIEW
             statuses.any { it == WorkNodeInvocationRecord.STATUS_FAILED } -> STATUS_FAILED
+            statuses.any { it == WorkNodeInvocationRecord.STATUS_CANCELLED } -> STATUS_CANCELLED
             statuses.all { it in WorkNodeInvocationRecord.TERMINAL_STATUSES } -> STATUS_COMPLETED
             statuses.any { it == WorkNodeInvocationRecord.STATUS_WAITING_FOR_APPROVAL } -> STATUS_WAITING_FOR_APPROVAL
             else -> STATUS_RUNNING
