@@ -72,6 +72,20 @@ object MemoWorkspaceAgentTools {
     }
 
 
+    private val workStepToolIds = setOf(
+        "workspace.search",
+        "workspace.save_note",
+        "workspace.save_artifact",
+        "workspace.propose_record",
+        "workspace.create_work_plan"
+    )
+
+    /** Pure preflight used before creating a durable agent run or starting a graph invocation. */
+    fun supportsWorkStepTools(toolCapabilities: List<WorkflowCapabilityRef>): Boolean =
+        toolCapabilities.isNotEmpty() && toolCapabilities.all { grant ->
+            grant.runtimeId == "app.workspace" && grant.capabilityId in workStepToolIds
+        }
+
     /**
      * Build the Work node's callable tool set from its explicit cross-runtime grants.
      * The intelligence provider is selected separately; an ungranted adapter is never exposed.
@@ -86,7 +100,9 @@ object MemoWorkspaceAgentTools {
         toolCapabilities: List<WorkflowCapabilityRef>
     ): List<AgentCapabilityAdapter> {
         val requested = toolCapabilities.toSet()
-        require(requested.isNotEmpty()) { "This Work node has no explicit callable tool grants." }
+        require(supportsWorkStepTools(toolCapabilities)) {
+            "This Work node requests a runtime or capability that has no integrated Work adapter."
+        }
         require(WorkflowCapabilityRef("app.workspace", "workspace.save_artifact") in requested) {
             "The local artifact node must explicitly grant workspace.save_artifact."
         }
