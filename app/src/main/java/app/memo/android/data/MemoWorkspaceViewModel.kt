@@ -1385,12 +1385,13 @@ class MemoWorkspaceViewModel(application: Application) : AndroidViewModel(applic
                     next.validateFor(job)
                     val serialized = next.toJson()
                     val jobStatus = when (next.status) {
-                        WorkGraphExecutionRecord.STATUS_COMPLETED -> "SUCCEEDED"
+                        WorkGraphExecutionRecord.STATUS_COMPLETED ->
+                            if (job.steps.any { it.status == "NEEDS_REVIEW" }) "WAITING_FOR_USER" else "SUCCEEDED"
                         WorkGraphExecutionRecord.STATUS_FAILED -> "FAILED"
-                        WorkGraphExecutionRecord.STATUS_CANCELLED -> "CANCELLED"
+                        WorkGraphExecutionRecord.STATUS_CANCELLED -> "WAITING_FOR_USER"
                         WorkGraphExecutionRecord.STATUS_NEEDS_REVIEW,
                         WorkGraphExecutionRecord.STATUS_WAITING_FOR_APPROVAL -> "WAITING_FOR_USER"
-                        else -> "RUNNING"
+                        else -> if (job.steps.any { it.status == "NEEDS_REVIEW" }) "WAITING_FOR_USER" else "RUNNING"
                     }
                     val summary = when (next.status) {
                         WorkGraphExecutionRecord.STATUS_COMPLETED -> "Every workflow node completed with verified output."
