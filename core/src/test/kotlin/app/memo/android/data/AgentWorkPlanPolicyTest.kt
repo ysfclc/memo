@@ -73,6 +73,7 @@ class AgentWorkPlanPolicyTest {
         assertEquals("HUMAN_REVIEW", job.steps[1].checkpointKind)
         assertTrue(job.steps[2].requiresApproval)
         assertEquals("EXTERNAL_ACTION", job.steps[2].checkpointKind)
+        assertTrue(AgentWorkPlanPolicy.hasValidCheckpointProjection(job))
         assertTrue(job.resultSummary.contains("No step has run"))
     }
 
@@ -103,6 +104,19 @@ class AgentWorkPlanPolicyTest {
         val legacyJob = job.copy(steps = job.steps.map { it.copy(workflowNodeId = "") })
         val restored = AppSnapshot.fromJson(AppSnapshot(jobs = listOf(legacyJob)).toJson())
         assertEquals(job.steps.map { it.workflowNodeId }, restored.jobs.single().steps.map { it.workflowNodeId })
+    }
+
+    @Test
+    fun checkpointProjectionRejectsSwappedOrDuplicateNodeIds() {
+        val job = AgentWorkPlanPolicy.prepare("Plan", graph(), "conversation-1", "message-1")
+        val swapped = job.copy(steps = job.steps.mapIndexed { index, step ->
+            when (index) {
+                0 -> step.copy(workflowNodeId = "approval")
+                1 -> step.copy(workflowNodeId = "draft")
+                else -> step
+            }
+        })
+        assertFalse(AgentWorkPlanPolicy.hasValidCheckpointProjection(swapped))
     }
 
     @Test
