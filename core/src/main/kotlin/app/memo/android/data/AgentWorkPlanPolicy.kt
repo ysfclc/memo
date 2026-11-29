@@ -37,6 +37,20 @@ object AgentWorkPlanPolicy {
             step.detail.contains("\nDone when: ${node.postcondition}")
     }
 
+    /** Validate the complete human-facing projection without relying on its list order. */
+    fun hasValidCheckpointProjection(job: WorkJobRecord): Boolean {
+        if (job.workflowGraphJson.isBlank()) return false
+        val graph = runCatching { WorkflowGraph.fromJson(job.workflowGraphJson) }.getOrNull() ?: return false
+        val nodes = runCatching { WorkflowGraphValidator.topologicalOrder(graph) }.getOrNull() ?: return false
+        if (nodes.size != job.steps.size) return false
+        val stepsByNode = job.steps.groupBy { it.workflowNodeId }
+        if (stepsByNode.size != nodes.size || stepsByNode.values.any { it.size != 1 }) return false
+        return nodes.all { node ->
+            val step = stepsByNode[node.id]?.singleOrNull() ?: return@all false
+            matchesCheckpoint(step, node)
+        }
+    }
+
     fun bindLegacyCheckpointIdentities(job: WorkJobRecord): WorkJobRecord {
         if (job.workflowGraphJson.isBlank()) return job
         val graph = runCatching { WorkflowGraph.fromJson(job.workflowGraphJson) }.getOrNull() ?: return job
