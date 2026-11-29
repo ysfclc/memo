@@ -293,7 +293,7 @@ for marker in (
     'put("toolCapabilities"',
     'row.optJSONArray("toolCapabilities")',
     "task.toolCapabilities.any",
-    "Task '\${task.id}' requires tool capability",
+    "requires tool capability",
 ):
     if marker not in workflow_graph:
         fail(f"workflow graph is missing explicit cross-runtime tool grant support: {marker}")
@@ -303,6 +303,23 @@ if "task.toolCapabilities.map { it.runtimeId to it.capabilityId }" not in capabi
     fail("capability manifest does not bind tool grants to their exact runtime IDs")
 if "Tool capabilities:" not in work_plan_policy:
     fail("Work checkpoint projection does not expose granted tool capabilities")
+work_tool_adapters = (ROOT / "app/src/main/java/app/memo/android/ai/MemoWorkspaceAgentTools.kt").read_text()
+work_ui = (ROOT / "app/src/main/java/app/memo/android/ui/WorkspaceScreens.kt").read_text()
+for marker in (
+    "fun buildWorkStep(",
+    "val requested = toolCapabilities.toSet()",
+    "val unresolved = requested - registered",
+    "workspace.save_artifact",
+):
+    if marker not in work_tool_adapters:
+        fail(f"Work adapter catalogue is missing exact capability filtering: {marker}")
+for marker in (
+    "toolCapabilities = workflowNode.toolCapabilities",
+    "ONLY CALLABLE TOOLS:",
+    "maxToolCalls = workflowNode.toolCapabilities.size",
+):
+    if marker not in work_ui:
+        fail(f"Work dispatch does not bind its shared engine to node tool grants: {marker}")
 for marker in (
     "crossRuntimeToolGrantsAreResolvedAndPersistedSeparatelyFromTheModelRuntime",
     "toolGrantsCannotBorrowCapabilitiesFromAnotherRuntime",
