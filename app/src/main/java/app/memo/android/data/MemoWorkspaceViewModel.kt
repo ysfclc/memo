@@ -17,10 +17,6 @@ import app.memo.android.orchestration.AgentExecutionEventType
 import app.memo.android.orchestration.AgentExecutionResult
 import app.memo.android.orchestration.AgentRunStatus
 import app.memo.android.orchestration.WorkflowGraph
-import app.memo.android.data.WorkGraphExecutionRecord
-import app.memo.android.data.WorkNodeInvocationRecord
-import app.memo.android.data.VerifiedWorkOutput
-import app.memo.android.orchestration.WorkGraphScheduler
 import app.memo.android.orchestration.WorkGraphScheduler
 import org.json.JSONObject
 import kotlinx.coroutines.CancellationException
@@ -34,7 +30,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Locale
@@ -1057,189 +1052,6 @@ class MemoWorkspaceViewModel(application: Application) : AndroidViewModel(applic
         val committed = _snapshot.value.jobs.firstOrNull { it.id == jobId }
         return if (committed?.updatedAt == updated.updatedAt && committed.title == cleanTitle && committed.steps.size == revised.steps.size) Result.success(Unit)
         else Result.failure(IllegalStateException("The plan changed while you were editing it. Reopen the plan and try again."))
-    }
-
-
-    /**
-     * Start a source-bound DAG execution. The initial journal is written to the encrypted vault
-     * and read back before the caller is allowed to ask the scheduler for runnable work.
-     */
-    suspend fun beginWorkGraphExecution(jobId: String): Result<WorkGraphExecutionRecord> =
-        workGraphMutationMutex.withLock {
-            if (!_vaultReady.value) return@withLock Result.failure(IllegalStateException("Unlock the workspace before starting graph execution."))
-            _vaultError.value?.let { return@withLock Result.failure(IllegalStateException("Encrypted workspace persistence is unavailable: $it")) }
-            val current = _snapshot.value
-            val job = current.jobs.firstOrNull { it.id == jobId }
-                ?: return@withLock Result.failure(IllegalArgumentException("Work item no longer exists."))
-            if (job.executionJournalJson.isNotBlank()) {
-                return@withLock Result.failure(IllegalStateException("This Work item already has an execution journal. Inspect its current state; it will not be reset or replayed."))
-            }
-            if (job.status !in setOf("DRAFT", "READY") || job.sourceConversationId.isBlank() || job.sourceMessageId.isBlank()) {
-                return@withLock Result.failure(IllegalStateException("Only a source-linked draft with a validated workflow graph can enter DAG execution."))
-            }
-            val source = current.conversations.firstOrNull { it.id == job.sourceConversationId }
-            if (source?.messages?.none { it.id == job.sourceMessageId && it.role == "USER" } != false) {
-                return@withLock Result.failure(IllegalStateException("The exact originating USER message is no longer available."))
-            }
-            val journal = runCatching { WorkGraphExecutionRecord.createFor(job) }
-                .getOrElse { return@withLock Result.failure(it) }
-            val updated = job.copy(
-                status = "READY",
-                executionJournalJson = journal.toJson(),
-                resultSummary = "A source-bound workflow execution journal was created. No node has been dispatched.",
-                updatedAt = nowMillis()
-            )
-            persistWorkGraphJobDurably(job, updated, journal)
-        }
-
-    /** Return the next graph-derived decision from the currently persisted journal. */
-    suspend fun nextWorkGraphDecision(jobId: String): Result<WorkGraphScheduler.Decision> =
-        workGraphMutationMutex.withLock {
-            val job = _snapshot.value.jobs.firstOrNull { it.id == jobId }
-                ?: return@withLock Result.failure(IllegalArgumentException("Work item no longer exists."))
-            if (job.executionJournalJson.isBlank()) {
-                return@withLock Result.failure(IllegalStateException("This Work item has not entered durable graph execution."))
-            }
-            runCatching {
-                val journal = WorkGraphExecutionRecord.fromJson(job.executionJournalJson)
-                WorkGraphScheduler.next(job, journal)
-            }
-        }
-
-    /**
-     * Convert the scheduler's next eligible node to PREPARED and verify the encrypted read-back.
-     * The caller must not invoke an execution adapter unless this method succeeds.
-     */
-    suspend fun prepareNextWorkGraphInvocation(jobId: String, inputHash: String): Result<WorkGraphExecutionRecord> =
-        workGraphMutationMutex.withLock {
-            if (!_vaultReady.value) return@withLock Result.failure(IllegalStateException("Unlock the workspace before preparing workflow execution."))
-            _vaultError.value?.let { return@withLock Result.failure(IllegalStateException("Encrypted workspace persistence is unavailable: $it")) }
-            val job = _snapshot.value.jobs.firstOrNull { it.id == jobId }
-                ?: return@withLock Result.failure(IllegalArgumentException("Work item no longer exists."))
-            if (job.executionJournalJson.isBlank()) {
-                return@withLock Result.failure(IllegalStateException("Create a durable graph execution journal before preparing a node."))
-            }
-            val journal = runCatching { WorkGraphExecutionRecord.fromJson(job.executionJournalJson) }
-                .getOrElse { return@withLock Result.failure(it) }
-            val decision = runCatching { WorkGraphScheduler.next(job, journal) }
-                .getOrElse { return@withLock Result.failure(it) }
-            val nodeId = when (decision) {
-                is WorkGraphScheduler.Decision.Eligible -> decision.node.id
-                is WorkGraphScheduler.Decision.Ready -> decision.node.id
-                is WorkGraphScheduler.Decision.AwaitingApproval -> return@withLock Result.failure(IllegalStateException("Workflow is waiting for an exact approval decision."))
-                is WorkGraphScheduler.Decision.AwaitingRecovery -> return@withLock Result.failure(IllegalStateException("Interrupted invocation requires review and cannot be replayed."))
-                is WorkGraphScheduler.Decision.Blocked -> return@withLock Result.failure(IllegalStateException("Workflow dependencies are not yet satisfied: ${decision.nodeIds.joinToString()}"))
-                is WorkGraphScheduler.Decision.Stopped -> return@withLock Result.failure(IllegalStateException("Workflow execution is stopped: ${decision.reason}"))
-                WorkGraphScheduler.Decision.Completed -> return@withLock Result.failure(IllegalStateException("Workflow is already complete."))
-            }
-            val prepared = runCatching {
-                val eligible = if (journal.invocations.single { it.nodeId == nodeId }.status == WorkNodeInvocationRecord.STATUS_BLOCKED) {
-                    journal.markReady(nodeId)
-                } else journal
-                eligible.prepare(nodeId, inputHash)
-            }.getOrElse { return@withLock Result.failure(it) }
-            persistWorkGraphJobDurably(job, job.copy(
-                status = "READY",
-                executionJournalJson = prepared.toJson(),
-                resultSummary = "Node $nodeId is prepared. The execution adapter has not been called.",
-                updatedAt = nowMillis()
-            ), prepared)
-        }
-
-    /** Mark the exact prepared invocation RUNNING only after the PREPARED snapshot was verified. */
-    suspend fun markWorkGraphInvocationRunning(jobId: String, nodeId: String): Result<WorkGraphExecutionRecord> =
-        workGraphMutationMutex.withLock {
-            val job = _snapshot.value.jobs.firstOrNull { it.id == jobId }
-                ?: return@withLock Result.failure(IllegalArgumentException("Work item no longer exists."))
-            val journal = runCatching { WorkGraphExecutionRecord.fromJson(job.executionJournalJson) }
-                .getOrElse { return@withLock Result.failure(it) }
-            val running = runCatching { journal.start(nodeId) }.getOrElse { return@withLock Result.failure(it) }
-            persistWorkGraphJobDurably(job, job.copy(
-                status = "RUNNING",
-                executionJournalJson = running.toJson(),
-                resultSummary = "Node $nodeId was durably marked running. Its adapter may now be invoked.",
-                updatedAt = nowMillis()
-            ), running)
-        }
-
-    /**
-     * Record a terminal/approval/review outcome. SUCCESS is rejected by the journal unless the
-     * caller supplies a VerifiedWorkOutput created from an actual persisted read-back digest.
-     */
-    suspend fun finishWorkGraphInvocation(
-        jobId: String,
-        nodeId: String,
-        outcome: String,
-        verifiedOutput: VerifiedWorkOutput? = null,
-        error: String = ""
-    ): Result<WorkGraphExecutionRecord> = workGraphMutationMutex.withLock {
-        val job = _snapshot.value.jobs.firstOrNull { it.id == jobId }
-            ?: return@withLock Result.failure(IllegalArgumentException("Work item no longer exists."))
-        val journal = runCatching { WorkGraphExecutionRecord.fromJson(job.executionJournalJson) }
-            .getOrElse { return@withLock Result.failure(it) }
-        val finished = runCatching { journal.finish(nodeId, outcome, verifiedOutput, error) }
-            .getOrElse { return@withLock Result.failure(it) }
-        val jobStatus = when (finished.status) {
-            WorkGraphExecutionRecord.STATUS_COMPLETED -> "SUCCEEDED"
-            WorkGraphExecutionRecord.STATUS_FAILED -> "FAILED"
-            WorkGraphExecutionRecord.STATUS_CANCELLED -> "CANCELLED"
-            WorkGraphExecutionRecord.STATUS_WAITING_FOR_APPROVAL,
-            WorkGraphExecutionRecord.STATUS_NEEDS_REVIEW -> "WAITING_FOR_USER"
-            else -> "READY"
-        }
-        persistWorkGraphJobDurably(job, job.copy(
-            status = jobStatus,
-            executionJournalJson = finished.toJson(),
-            resultSummary = when (finished.status) {
-                WorkGraphExecutionRecord.STATUS_COMPLETED -> "Every graph node completed with verified output or was explicitly skipped."
-                WorkGraphExecutionRecord.STATUS_FAILED -> "A graph node failed. Dependent nodes remain blocked."
-                WorkGraphExecutionRecord.STATUS_WAITING_FOR_APPROVAL -> "A graph node is waiting for an exact approval decision."
-                WorkGraphExecutionRecord.STATUS_NEEDS_REVIEW -> "A graph node requires human review. No interrupted invocation was replayed."
-                WorkGraphExecutionRecord.STATUS_CANCELLED -> "Graph execution was cancelled."
-                else -> "Node $nodeId settled as $outcome."
-            },
-            updatedAt = nowMillis()
-        ), finished)
-    }
-
-    /** Commit a graph transition and authenticate/decrypt the exact journal before returning success. */
-    private suspend fun persistWorkGraphJobDurably(
-        previous: WorkJobRecord,
-        updated: WorkJobRecord,
-        expected: WorkGraphExecutionRecord
-    ): Result<WorkGraphExecutionRecord> {
-        if (!_vaultReady.value) return Result.failure(IllegalStateException("Unlock the workspace before changing a workflow journal."))
-        _vaultError.value?.let { return Result.failure(IllegalStateException("Encrypted workspace persistence is unavailable: $it")) }
-        val current = _snapshot.value
-        if (current.jobs.none { it.id == previous.id && it.executionJournalJson == previous.executionJournalJson }) {
-            return Result.failure(IllegalStateException("The Work item changed during this transition. Reopen it and inspect the journal."))
-        }
-        expected.validateFor(updated)
-        val next = current.copy(
-            jobs = current.jobs.map { if (it.id == updated.id) updated else it }
-        ).withActivity("Work graph journal transition: ${expected.status}", updated.id)
-        _snapshot.value = next
-        return try {
-            val persisted = withContext(Dispatchers.IO) { persistLatestSnapshotAndReadSafely() }
-            val saved = persisted?.jobs?.firstOrNull { it.id == updated.id }
-            val savedJournal = saved?.executionJournalJson?.takeIf { it.isNotBlank() }
-                ?.let { runCatching { WorkGraphExecutionRecord.fromJson(it) }.getOrNull() }
-            val verified = saved != null &&
-                saved.executionJournalJson == updated.executionJournalJson &&
-                saved.status == updated.status &&
-                saved.sourceConversationId == updated.sourceConversationId &&
-                saved.sourceMessageId == updated.sourceMessageId &&
-                savedJournal?.id == expected.id &&
-                savedJournal.graphDigest == expected.graphDigest
-            if (verified) Result.success(savedJournal!!)
-            else Result.failure(IllegalStateException("The Work graph transition could not be verified by encrypted read-back. No adapter may be dispatched."))
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (error: Throwable) {
-            val message = safeError(error, "The encrypted workspace could not persist the Work graph transition.")
-            _vaultError.value = message
-            Result.failure(IllegalStateException(message, error))
-        }
     }
 
     /** Start only the next sequential checkpoint. An external-write checkpoint cannot be started through this generic workbench. */
