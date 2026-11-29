@@ -660,6 +660,25 @@ for marker in (
 ):
     if marker not in workspace_view_model:
         fail(f"Work graph transitions are not durably connected to encrypted workspace storage: {marker}")
+for marker in (
+    'val workflowNodeId: String = ""',
+    'put("workflowNodeId", step.workflowNodeId.take(128))',
+    'workflowNodeId = step.safeString("workflowNodeId").take(128)',
+):
+    if marker not in agent_models:
+        fail(f"Work checkpoint to graph-node identity persistence is missing: {marker}")
+for marker in (
+    "workflowNodeId = node.id",
+):
+    if marker not in agent_work_plan_policy:
+        fail(f"Dynamic Work checkpoint does not retain its graph node identity: {marker}")
+for marker in (
+    "graphNodeIdentitySurvivesEncryptedWorkspaceSnapshotSerialization",
+):
+    if marker not in agent_work_plan_tests:
+        fail(f"Work graph node identity serialization regression coverage is missing: {marker}")
+print("PASS: graph node identity survives Work checkpoint and encrypted workspace serialization")
+
 print("PASS: Work graph start, readiness, prepare, dispatch-start and settlement transitions are persisted and read-back verified")
 
 print("PASS: Talk can save source-linked private Markdown drafts through the registered workspace runtime; digest, bounds and Studio review surface are guarded")
