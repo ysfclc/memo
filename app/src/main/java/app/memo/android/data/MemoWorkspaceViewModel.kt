@@ -34,6 +34,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Locale
@@ -1207,6 +1208,8 @@ class MemoWorkspaceViewModel(application: Application) : AndroidViewModel(applic
         updated: WorkJobRecord,
         expected: WorkGraphExecutionRecord
     ): Result<WorkGraphExecutionRecord> {
+        if (!_vaultReady.value) return Result.failure(IllegalStateException("Unlock the workspace before changing a workflow journal."))
+        _vaultError.value?.let { return Result.failure(IllegalStateException("Encrypted workspace persistence is unavailable: $it")) }
         val current = _snapshot.value
         if (current.jobs.none { it.id == previous.id && it.executionJournalJson == previous.executionJournalJson }) {
             return Result.failure(IllegalStateException("The Work item changed during this transition. Reopen it and inspect the journal."))
