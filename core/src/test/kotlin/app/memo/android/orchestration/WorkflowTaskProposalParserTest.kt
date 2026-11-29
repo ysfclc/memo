@@ -118,6 +118,16 @@ class WorkflowTaskProposalParserTest {
         val graph = WorkflowTaskProposalParser.parse(proposal(listOf(approval, send)), "Send a prompt", runtimes)
         assertTrue(graph.nodes.single { it.id == "send" }.externalSideEffect)
         assertEquals(listOf("approval"), graph.nodes.single { it.id == "send" }.dependsOn)
+
+        val retryableApproval = task("approval", "USER", "app.approvals", kind = "APPROVAL", externalWrite = true, requiresApproval = true)
+        val retryableSend = task("send", "LOCAL_MODEL", "app.models", listOf("model.generate"), listOf("approval"), requiresApproval = true)
+            .put("maxRetries", 1)
+            .put("toolCapabilities", JSONArray(listOf(
+                JSONObject().put("runtimeId", "runtime.browser").put("capabilityId", "browser.submit_prompt")
+            )))
+        assertTrue(runCatching {
+            WorkflowTaskProposalParser.parse(proposal(listOf(retryableApproval, retryableSend)), "Send a prompt", runtimes)
+        }.isFailure)
     }
 
     @Test fun rejectsCapabilitiesThatExistOnlyOnAnotherRuntime() {
