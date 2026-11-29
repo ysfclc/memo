@@ -45,6 +45,7 @@ object WorkGraphBudgetPolicy {
         val maxToolCalls = node.toolCapabilities.size.coerceAtMost(16)
         require(maxToolCalls > 0) { "The Work node has no explicitly granted callable tools." }
         val duration = minOf(node.timeoutMs, remainingDurationMs)
+        require(duration >= 1_000L) { "The selected Work node has less than one second of its declared time budget remaining." }
         return Allowance(
             maxModelCalls = remainingModelCalls.coerceAtMost(20),
             maxToolCalls = maxToolCalls,
