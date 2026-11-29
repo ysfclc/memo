@@ -158,6 +158,21 @@ class AgentWorkPlanPolicyTest {
     }
 
     @Test
+    fun legacyLocalModelCheckpointRemainsReadableButNewUngrantedNodesStayManual() {
+        val noGrantGraph = graph().copy(nodes = graph().nodes.map { node ->
+            if (node.id == "draft") node.copy(toolCapabilities = emptyList()) else node
+        })
+        val prepared = AgentWorkPlanPolicy.prepare("Legacy plan", noGrantGraph, "conversation-1", "message-1")
+        val draft = prepared.steps.single { it.workflowNodeId == "draft" }
+        assertEquals("USER_CHECKPOINT", draft.checkpointKind)
+        val legacy = prepared.copy(steps = prepared.steps.map { step ->
+            if (step.workflowNodeId == "draft") step.copy(checkpointKind = "LOCAL_MODEL") else step
+        })
+        assertTrue(AgentWorkPlanPolicy.hasValidCheckpointProjection(legacy))
+        assertTrue(noGrantGraph.nodes.single { it.id == "draft" }.toolCapabilities.isEmpty())
+    }
+
+    @Test
     fun rejectsMissingSourceAndInvalidTitle() {
         assertTrue(runCatching {
             AgentWorkPlanPolicy.prepare("Plan", graph(), "", "message-1")
