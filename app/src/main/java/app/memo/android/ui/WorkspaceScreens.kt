@@ -1499,6 +1499,25 @@ private fun launchSharedWorkStepExecution(
         append("ONLY CALLABLE TOOLS: ").append(toolGrantSummary).append("\n\n")
         append("Produce the complete deliverable described by the node contract. Persist it using workspace.save_artifact, which is explicitly granted for this artifact node. Do not claim an action or result that was not observed. Keep the output private for human review.")
     }.take(6_000)
+    val budgetJournal = existingGraphJournal ?: runCatching {
+        WorkGraphExecutionRecord.createFor(job, invocationIdFactory = { nodeId ->
+            if (nodeId == workflowNode.id) workInvocationId else java.util.UUID.randomUUID().toString()
+        })
+    }.getOrElse {
+        onShowMessage(it.message ?: "The Work graph budget could not be inspected.")
+        return
+    }
+    val budgetAllowance = runCatching {
+        WorkGraphBudgetPolicy.allowance(
+            job = job,
+            journal = budgetJournal,
+            runs = viewModel.snapshot.value.agentRuns,
+            nodeId = workflowNode.id
+        )
+    }.getOrElse {
+        onShowMessage(it.message ?: "The Work graph has no remaining execution budget.")
+        return
+    }
     val launched = viewModel.launchAgentExecution(
         conversationId = sourceConversation.id,
         goal = goal,
@@ -1678,10 +1697,11 @@ private fun launchSharedWorkStepExecution(
                 },
                 adapters = tools,
                 config = AgentExecutionConfig(
-                    maxModelCalls = graph.budget.maxModelCalls.coerceIn(1, 20),
-                    maxToolCalls = workflowNode.toolCapabilities.size.coerceIn(1, 16),
-                    maxDurationMs = workflowNode.timeoutMs.coerceIn(1_000L, 30 * 60 * 1_000L),
-                    toolTimeoutMs = workflowNode.timeoutMs.coerceIn(1_000L, 5 * 60 * 1_000L)
+                    maxModelCalls = budgetAllowance.maxModelCalls,
+                    maxToolCalls = budgetAllowance.maxToolCalls,
+                    maxDurationMs = budgetAllowance.maxDurationMs,
+                    modelTimeoutMs = budgetAllowance.modelTimeoutMs,
+                    toolTimeoutMs = budgetAllowance.toolTimeoutMs
                 )
             )
             engine.executeWithRunId(
