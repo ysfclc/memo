@@ -104,6 +104,11 @@ import app.memo.android.orchestration.AgentExecutionEngine
 import app.memo.android.orchestration.AgentExecutionEventType
 import app.memo.android.orchestration.AgentModelProvider
 import app.memo.android.orchestration.AgentRunStatus
+import app.memo.android.orchestration.WorkflowGraph
+import app.memo.android.orchestration.WorkflowParticipant
+import app.memo.android.orchestration.WorkGraphScheduler
+import app.memo.android.data.WorkGraphExecutionRecord
+import app.memo.android.data.WorkNodeInvocationRecord
 import app.memo.android.data.AppSnapshot
 import app.memo.android.data.ConversationRecord
 import app.memo.android.data.ChatMessageRecord
@@ -1416,6 +1421,30 @@ private fun launchSharedWorkStepExecution(
         onShowMessage("The exact source Talk message is unavailable. Memo will not run an unlinked Work step.")
         return
     }
+    val graph = runCatching { WorkflowGraph.fromJson(job.workflowGraphJson) }.getOrElse {
+        onShowMessage("This Work item has no valid dynamic workflow graph. Memo will not execute a detached checkpoint.")
+        return
+    }
+    val workflowNode = graph.nodes.singleOrNull { it.id == step.workflowNodeId }
+    if (workflowNode == null ||
+        workflowNode.participant != WorkflowParticipant.LOCAL_MODEL ||
+        workflowNode.runtimeId != "app.models" ||
+        workflowNode.requiredCapabilities != listOf("model.generate") ||
+        workflowNode.requiresApproval ||
+        workflowNode.externalWrite ||
+        workflowNode.externalSideEffect
+    ) {
+        onShowMessage("This checkpoint is not the exact registered local-model capability allowed by this execution path.")
+        return
+    }
+    val existingGraphJournal = job.executionJournalJson.takeIf { it.isNotBlank() }?.let {
+        runCatching { WorkGraphExecutionRecord.fromJson(it).also { journal -> journal.validateFor(job) } }.getOrElse { error ->
+            onShowMessage(error.message ?: "The Work execution journal is invalid. Review it before continuing.")
+            return
+        }
+    }
+    val workInvocationId = existingGraphJournal?.invocations?.singleOrNull { it.nodeId == workflowNode.id }?.invocationId
+        ?: java.util.UUID.randomUUID().toString()
     val selectedModelId = if (modelId.startsWith("local:")) modelId else "local:$modelId"
     val goal = buildString {
         append("Execute exactly one eligible Work checkpoint using Memo's shared execution engine.\n")
@@ -1428,15 +1457,64 @@ private fun launchSharedWorkStepExecution(
     val launched = viewModel.launchAgentExecution(
         conversationId = sourceConversation.id,
         goal = goal,
-        modelId = selectedModelId
+        modelId = selectedModelId,
+        executionRunId = workInvocationId
     ) { runId ->
         val freshSnapshot = viewModel.snapshot.value
-        val freshJob = freshSnapshot.jobs.firstOrNull { it.id == job.id }
+        var freshJob = freshSnapshot.jobs.firstOrNull { it.id == job.id }
         val freshStep = freshJob?.steps?.firstOrNull { it.id == step.id }
         val freshSource = freshSnapshot.conversations.firstOrNull { it.id == job.sourceConversationId }
         val freshMessage = freshSource?.messages?.firstOrNull { it.id == job.sourceMessageId && it.role == "USER" }
         if (freshJob == null || freshStep == null || freshSource == null || freshMessage == null) {
             onShowMessage("The Work item or its exact source changed before execution. No model action was started.")
+            return@launchAgentExecution
+        }
+        val freshNode = runCatching { WorkflowGraph.fromJson(freshJob.workflowGraphJson) }
+            .getOrNull()?.nodes?.singleOrNull { it.id == freshStep.workflowNodeId }
+        if (freshNode != workflowNode || freshStep.workflowNodeId != workflowNode.id) {
+            onShowMessage("The workflow node changed before execution. Reopen Work and review the plan.")
+            return@launchAgentExecution
+        }
+        if (freshJob.executionJournalJson.isBlank()) {
+            val initialized = viewModel.startWorkGraphExecution(freshJob.id, workflowNode.id, runId)
+            if (initialized.isFailure) {
+                onShowMessage(initialized.exceptionOrNull()?.message ?: "The durable Work graph could not be initialized.")
+                return@launchAgentExecution
+            }
+            freshJob = viewModel.snapshot.value.jobs.firstOrNull { it.id == freshJob.id } ?: run {
+                onShowMessage("The Work item disappeared while its execution journal was being created.")
+                return@launchAgentExecution
+            }
+        }
+        val decision = viewModel.nextWorkGraphDecision(freshJob.id).getOrElse {
+            onShowMessage(it.message ?: "The Work scheduler could not inspect the persisted graph.")
+            return@launchAgentExecution
+        }
+        var readyDecision = decision
+        if (decision is WorkGraphScheduler.Decision.Eligible && decision.node.id == workflowNode.id) {
+            val marked = viewModel.markWorkGraphNodeReadyDurably(freshJob.id, runId, workflowNode.id)
+            if (marked.isFailure) {
+                onShowMessage(marked.exceptionOrNull()?.message ?: "The eligible graph node could not be made ready.")
+                return@launchAgentExecution
+            }
+            readyDecision = viewModel.nextWorkGraphDecision(freshJob.id).getOrElse {
+                onShowMessage(it.message ?: "The graph readiness transition could not be read back.")
+                return@launchAgentExecution
+            }
+        }
+        if (readyDecision !is WorkGraphScheduler.Decision.Ready ||
+            readyDecision.node.id != workflowNode.id ||
+            readyDecision.invocationId != runId
+        ) {
+            val reason = when (readyDecision) {
+                is WorkGraphScheduler.Decision.AwaitingApproval -> "A dependency is waiting for human approval."
+                is WorkGraphScheduler.Decision.AwaitingRecovery -> "A previous invocation has an uncertain outcome and requires review."
+                is WorkGraphScheduler.Decision.Blocked -> "This node is blocked by unfinished dependencies."
+                is WorkGraphScheduler.Decision.Stopped -> readyDecision.reason
+                WorkGraphScheduler.Decision.Completed -> "This workflow is already complete."
+                else -> "The scheduler selected a different graph node. This checkpoint was not dispatched."
+            }
+            onShowMessage(reason)
             return@launchAgentExecution
         }
         if (freshStep.status == "PENDING") {
@@ -1470,6 +1548,31 @@ private fun launchSharedWorkStepExecution(
         val contextSelection = WorkspaceContextRetriever.select(query, contextCandidates, maxHits = 6, maxCharacters = 4_500)
         val localContext = contextSelection.asPromptContext(4_500)
         val sourceExcerpt = freshMessage.content.take(2_000)
+        val exactNodeInput = buildString {
+            append("Work goal: ").append(freshJob.goal.take(3_000)).append("\n")
+            append("Node ID: ").append(workflowNode.id).append("\n")
+            append("Input contract: ").append(workflowNode.inputContract).append("\n")
+            append("Output contract: ").append(workflowNode.outputContract).append("\n")
+            append("Postcondition: ").append(workflowNode.postcondition).append("\n")
+            append("Exact source USER message: ").append(sourceExcerpt).append("\n")
+            append("Approved local workspace context:\n").append(localContext)
+        }.take(24_000)
+        val preparedNode = viewModel.prepareWorkGraphNodeDurably(
+            freshJob.id, runId, workflowNode.id, exactNodeInput
+        )
+        if (preparedNode.isFailure) {
+            viewModel.updateJobStep(freshJob.id, freshStep.id, "NEEDS_REVIEW",
+                preparedNode.exceptionOrNull()?.message ?: "The node input could not be durably prepared.")
+            onShowMessage(preparedNode.exceptionOrNull()?.message ?: "The node could not be prepared safely.")
+            return@launchAgentExecution
+        }
+        val startedNode = viewModel.startWorkGraphNodeDurably(freshJob.id, runId, workflowNode.id)
+        if (startedNode.isFailure) {
+            viewModel.updateJobStep(freshJob.id, freshStep.id, "NEEDS_REVIEW",
+                startedNode.exceptionOrNull()?.message ?: "The prepared node could not be durably started.")
+            onShowMessage(startedNode.exceptionOrNull()?.message ?: "The node could not be started safely.")
+            return@launchAgentExecution
+        }
         val tools = MemoWorkspaceAgentTools.buildWorkStep(
             viewModel = viewModel,
             sourceConversationId = freshSource.id,
@@ -1534,6 +1637,13 @@ private fun launchSharedWorkStepExecution(
                             metadata.optString("sourceMessageId") == freshMessage.id
                     }.getOrDefault(false)
                 }
+                viewModel.finishWorkGraphNodeDurably(
+                    jobId = freshJob.id,
+                    executionId = runId,
+                    nodeId = workflowNode.id,
+                    outcome = WorkNodeInvocationRecord.STATUS_NEEDS_REVIEW,
+                    error = "The shared agent run was interrupted; its outcome is uncertain."
+                )
                 viewModel.finishAgentWorkStepDurably(
                     jobId = freshJob.id,
                     stepId = freshStep.id,
@@ -1579,7 +1689,35 @@ private fun launchSharedWorkStepExecution(
             artifactId = artifact?.id.orEmpty(),
             detail = stepDetail
         )
+        val graphSettlement = if (settled.isSuccess && artifact != null) {
+            val verifiedOutput = viewModel.verifyWorkArtifactOutputDurably(
+                artifact.id, runId, freshSource.id, freshMessage.id
+            )
+            if (verifiedOutput.isSuccess) {
+                viewModel.finishWorkGraphNodeDurably(
+                    freshJob.id, runId, workflowNode.id,
+                    WorkNodeInvocationRecord.STATUS_SUCCEEDED,
+                    verifiedOutput = verifiedOutput.getOrThrow()
+                )
+            } else {
+                viewModel.finishWorkGraphNodeDurably(
+                    freshJob.id, runId, workflowNode.id,
+                    WorkNodeInvocationRecord.STATUS_NEEDS_REVIEW,
+                    error = verifiedOutput.exceptionOrNull()?.message ?: "The persisted artifact digest could not be verified."
+                )
+            }
+        } else {
+            viewModel.finishWorkGraphNodeDurably(
+                freshJob.id, runId, workflowNode.id,
+                WorkNodeInvocationRecord.STATUS_NEEDS_REVIEW,
+                error = "No exact source-bound artifact was available after the shared agent run."
+            )
+        }
         if (finishError != null) onShowMessage("The run ended, but its final transcript could not be saved: $finishError")
+        if (graphSettlement.isFailure) {
+            onShowMessage(graphSettlement.exceptionOrNull()?.message ?: "The graph result could not be durably settled.")
+            return@launchAgentExecution
+        }
         if (settled.isSuccess && artifact != null) {
             onShowMessage("The shared Memo engine saved a private draft to Evidence. Review it before accepting this checkpoint.")
         } else {
