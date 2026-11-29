@@ -1354,14 +1354,14 @@ class MemoWorkspaceViewModel(application: Application) : AndroidViewModel(applic
                     artifact.content
                 ).contentDigest
                 val expected = metadata.optString("contentDigest")
-                VerifiedWorkOutput.verifyObserved("evidence:${artifact.id}", expected, observed)
+                Result.success(VerifiedWorkOutput.verifyObserved("evidence:${artifact.id}", expected, observed))
             } finally {
                 vaultWriteMutex.unlock()
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Throwable) {
-            Result.failure(IllegalStateException(safeError(error, "The Work artifact could not be independently verified."), error))
+            Result.failure<VerifiedWorkOutput>(IllegalStateException(safeError(error, "The Work artifact could not be independently verified."), error))
         }
     }
 
