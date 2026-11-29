@@ -218,7 +218,7 @@ object WorkflowGraphValidator {
             ) { "Workflow tool capability grants are invalid, duplicated or exceed their limit." }
             require(node.dependsOn.distinct().size == node.dependsOn.size && node.id !in node.dependsOn && node.dependsOn.all { it in known }) { "Workflow dependencies contain an unknown, duplicate or self reference." }
             require(node.requiredCapabilities.size <= 20 && node.requiredCapabilities.all { it.matches(Regex("[a-z0-9._-]{1,120}")) }) { "Invalid workflow capability requirement." }
-            require(node.timeoutMs in 1..600_000 && node.maxRetries in 0..3) { "Workflow node execution limits are outside safe bounds." }
+            require(node.timeoutMs in 1_000..600_000 && node.maxRetries in 0..3) { "Workflow node execution limits are outside safe bounds." }
             require(node.idempotencyKey.matches(Regex("[0-9a-f]{64}"))) { "Workflow node idempotency key is missing or invalid." }
             if (node.externalWrite) require(
                 node.requiresApproval && node.kind == WorkflowNodeKind.APPROVAL &&
