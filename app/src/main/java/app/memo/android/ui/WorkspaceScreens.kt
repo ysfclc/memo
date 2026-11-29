@@ -1782,10 +1782,16 @@ private fun launchSharedWorkStepExecution(
                 )
             }
         } else {
+            val reviewReason = when {
+                artifact == null -> "No exact source-bound artifact was available after the shared agent run."
+                finalResult.status != AgentRunStatus.FINISHED -> "The agent run ended with ${finalResult.status}; inspect the saved artifact and transcript before accepting the node."
+                finishError != null -> "The final agent-run record could not be durably closed: $finishError"
+                else -> settled.exceptionOrNull()?.message ?: "The saved Work output could not be independently verified."
+            }
             viewModel.finishWorkGraphNodeDurably(
                 freshJob.id, graphExecutionId, workflowNode.id,
                 WorkNodeInvocationRecord.STATUS_NEEDS_REVIEW,
-                error = "No exact source-bound artifact was available after the shared agent run."
+                error = reviewReason
             )
         }
         if (finishError != null) onShowMessage("The run ended, but its final transcript could not be saved: $finishError")
