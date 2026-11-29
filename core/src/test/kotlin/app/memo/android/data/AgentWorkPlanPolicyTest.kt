@@ -41,7 +41,12 @@ class AgentWorkPlanPolicyTest {
             put("schemaVersion", 1)
             put("goal", "Prepare a useful, source-backed deliverable")
             put("tasks", JSONArray(listOf(
-                task("draft", "LOCAL_MODEL", "app.models", listOf("model.generate"), kind = "ARTIFACT"),
+                task("draft", "LOCAL_MODEL", "app.models", listOf("model.generate"), kind = "ARTIFACT").put(
+                    "toolCapabilities",
+                    JSONArray(listOf(
+                        JSONObject().put("runtimeId", "app.workspace").put("capabilityId", "workspace.save_artifact")
+                    ))
+                ),
                 task("approval", "USER", "app.approvals", dependsOn = listOf("draft"), kind = "APPROVAL", requiresApproval = true, externalWrite = true),
                 task("submit", "BROWSER", "runtime.browser", listOf("browser.submit_prompt"), dependsOn = listOf("approval"), requiresApproval = true)
             )))
