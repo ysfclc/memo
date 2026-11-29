@@ -1525,17 +1525,6 @@ private fun launchSharedWorkStepExecution(
             onShowMessage(reason)
             return@launchAgentExecution
         }
-        if (freshStep.status == "PENDING") {
-            val started = viewModel.startJobStep(freshJob.id, freshStep.id, runId)
-            if (started.isFailure) {
-                onShowMessage(started.exceptionOrNull()?.message ?: "The Work checkpoint could not be started.")
-                return@launchAgentExecution
-            }
-        } else if (freshStep.status != "RUNNING") {
-            onShowMessage("The Work checkpoint changed before execution. Reopen Work and inspect its state.")
-            return@launchAgentExecution
-        }
-
         val query = "${freshJob.title} ${freshJob.goal.take(500)} ${freshStep.title} ${freshStep.detail.take(300)}"
         val contextCandidates = buildList {
             freshSnapshot.conversations.forEach { conversation ->
@@ -1575,6 +1564,16 @@ private fun launchSharedWorkStepExecution(
             append("SELECTED MODEL\n").append(selectedModelId).append("\n")
             append("ALLOWED TOOL\nworkspace.save_artifact")
         }.take(24_000)
+        if (freshStep.status == "PENDING") {
+            val started = viewModel.startJobStep(freshJob.id, freshStep.id, runId)
+            if (started.isFailure) {
+                onShowMessage(started.exceptionOrNull()?.message ?: "The Work checkpoint could not be started.")
+                return@launchAgentExecution
+            }
+        } else if (freshStep.status != "RUNNING") {
+            onShowMessage("The Work checkpoint changed before execution. Reopen Work and inspect its state.")
+            return@launchAgentExecution
+        }
         val preparedNode = viewModel.prepareWorkGraphNodeDurably(
             freshJob.id, graphExecutionId, workflowNode.id, exactNodeInput
         )
