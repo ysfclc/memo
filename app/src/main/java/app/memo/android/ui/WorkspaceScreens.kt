@@ -1591,26 +1591,26 @@ private fun launchSharedWorkStepExecution(
             onShowMessage(startedNode.exceptionOrNull()?.message ?: "The node could not be started safely.")
             return@launchAgentExecution
         }
-        val tools = MemoWorkspaceAgentTools.buildWorkStep(
-            viewModel = viewModel,
-            sourceConversationId = freshSource.id,
-            sourceMessageId = freshMessage.id,
-            sourceExcerpt = sourceExcerpt
-        )
-        val engine = AgentExecutionEngine(
-            model = AgentModelProvider { systemPrompt, agentPrompt ->
-                runtime.generateAgentTurn(
-                    rawPrompt = agentPrompt,
-                    systemInstruction = systemPrompt,
-                    selectedModelId = selectedModelId,
-                    allowRemote = false
-                )
-            },
-            adapters = tools,
-            config = AgentExecutionConfig(maxToolCalls = 1)
-        )
         var artifactReference = ""
         val executionResult = try {
+            val tools = MemoWorkspaceAgentTools.buildWorkStep(
+                viewModel = viewModel,
+                sourceConversationId = freshSource.id,
+                sourceMessageId = freshMessage.id,
+                sourceExcerpt = sourceExcerpt
+            )
+            val engine = AgentExecutionEngine(
+                model = AgentModelProvider { systemPrompt, agentPrompt ->
+                    runtime.generateAgentTurn(
+                        rawPrompt = agentPrompt,
+                        systemInstruction = systemPrompt,
+                        selectedModelId = selectedModelId,
+                        allowRemote = false
+                    )
+                },
+                adapters = tools,
+                config = AgentExecutionConfig(maxToolCalls = 1)
+            )
             engine.executeWithRunId(
                 executionRunId = runId,
                 goal = goal,
