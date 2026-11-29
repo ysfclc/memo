@@ -21,9 +21,11 @@ object AgentWorkPlanPolicy {
         val expectedKind = when {
             node.externalSideEffect -> "EXTERNAL_ACTION"
             node.requiresApproval -> "HUMAN_REVIEW"
-            node.participant == app.memo.android.orchestration.WorkflowParticipant.LOCAL_MODEL &&
+            node.kind == app.memo.android.orchestration.WorkflowNodeKind.ARTIFACT &&
+                node.participant == app.memo.android.orchestration.WorkflowParticipant.LOCAL_MODEL &&
                 node.runtimeId == "app.models" &&
-                node.requiredCapabilities == listOf("model.generate") -> "LOCAL_MODEL"
+                node.requiredCapabilities == listOf("model.generate") &&
+                app.memo.android.orchestration.WorkflowCapabilityRef("app.workspace", "workspace.save_artifact") in node.toolCapabilities -> "LOCAL_MODEL"
             else -> "USER_CHECKPOINT"
         }
         return step.title == node.title &&
@@ -109,9 +111,11 @@ object AgentWorkPlanPolicy {
                 checkpointKind = when {
                     node.externalSideEffect -> "EXTERNAL_ACTION"
                     node.requiresApproval -> "HUMAN_REVIEW"
-                    node.participant == app.memo.android.orchestration.WorkflowParticipant.LOCAL_MODEL &&
-                        node.runtimeId == "app.models" &&
-                        node.requiredCapabilities == listOf("model.generate") -> "LOCAL_MODEL"
+                    node.kind == app.memo.android.orchestration.WorkflowNodeKind.ARTIFACT &&
+                node.participant == app.memo.android.orchestration.WorkflowParticipant.LOCAL_MODEL &&
+                node.runtimeId == "app.models" &&
+                node.requiredCapabilities == listOf("model.generate") &&
+                app.memo.android.orchestration.WorkflowCapabilityRef("app.workspace", "workspace.save_artifact") in node.toolCapabilities -> "LOCAL_MODEL"
                     else -> "USER_CHECKPOINT"
                 },
                 requiresApproval = node.requiresApproval || node.externalSideEffect,
