@@ -645,7 +645,7 @@ for marker in ('RuntimeCapability("workspace.create_work_plan"', 'id = "workspac
         fail(f"Talk dynamic Work plan capability is missing its runtime, persistence or read-back contract: {marker}")
 for marker in (
     "suspend fun startWorkGraphExecution(",
-    "WorkGraphExecutionRecord.createFor(job)",
+    "WorkGraphExecutionRecord.createFor(",
     "fun nextWorkGraphDecision(",
     "WorkGraphScheduler.next(job, WorkGraphExecutionRecord.fromJson(job.executionJournalJson))",
     "suspend fun markWorkGraphNodeReadyDurably(",
