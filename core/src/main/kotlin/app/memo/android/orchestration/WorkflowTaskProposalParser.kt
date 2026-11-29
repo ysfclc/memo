@@ -47,6 +47,7 @@ object WorkflowTaskProposalParser {
             val participant = enumValue<WorkflowParticipant>(row, "participant")
             val runtimeId = boundedString(row, "runtimeId", 120)
             val capabilities = stringArray(row, "requiredCapabilities", MAX_LIST_ITEMS, 120)
+            val toolCapabilities = capabilityRefs(row)
             val dependencies = stringArray(row, "dependsOn", MAX_TASKS, 64)
             val inputContract = boundedString(row, "inputContract", 1_000)
             val outputContract = boundedString(row, "outputContract", 1_000)
@@ -59,7 +60,9 @@ object WorkflowTaskProposalParser {
             val externalWrite = boolean(row, "externalWrite")
             val keyMaterial = listOf(
                 proposalNonce, id, title, kind.name, participant.name, runtimeId,
-                capabilities.sorted().joinToString(","), dependencies.sorted().joinToString(","),
+                capabilities.sorted().joinToString(","),
+                toolCapabilities.map { "${it.runtimeId}:${it.capabilityId}" }.sorted().joinToString(","),
+                dependencies.sorted().joinToString(","),
                 inputContract, outputContract, postcondition, requiresApproval.toString(),
                 externalWrite.toString(), timeoutMs.toString(), maxRetries.toString()
             ).joinToString("|")
@@ -70,6 +73,7 @@ object WorkflowTaskProposalParser {
                 participant = participant,
                 runtimeId = runtimeId,
                 requiredCapabilities = capabilities,
+                toolCapabilities = toolCapabilities,
                 dependsOn = dependencies,
                 inputContract = inputContract,
                 outputContract = outputContract,
@@ -97,6 +101,19 @@ object WorkflowTaskProposalParser {
             "Task field '$key' is missing or exceeds its $maxLength-character limit."
         }
         return clean
+    }
+
+    private fun capabilityRefs(row: JSONObject): List<WorkflowCapabilityRef> {
+        val values = row.optJSONArray("toolCapabilities") ?: return emptyList()
+        require(values.length() <= MAX_LIST_ITEMS) { "Task field 'toolCapabilities' contains too many entries." }
+        return (0 until values.length()).map { index ->
+            val grant = values.optJSONObject(index)
+                ?: throw IllegalArgumentException("Task field 'toolCapabilities' entries must be objects.")
+            WorkflowCapabilityRef(
+                runtimeId = boundedString(grant, "runtimeId", 120),
+                capabilityId = boundedString(grant, "capabilityId", 120)
+            )
+        }
     }
 
     private fun stringArray(row: JSONObject, key: String, maxItems: Int, maxLength: Int): List<String> {
