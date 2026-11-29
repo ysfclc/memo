@@ -126,6 +126,14 @@ class WorkGraphSchedulerTest {
         val allDone = completeNode(completeNode(completeNode(initial, "gather_b"), "gather_a"), "synthesize")
         assertTrue(WorkGraphScheduler.next(job, allDone) is WorkGraphScheduler.Decision.Completed)
     }
+    @Test fun cancelledNodeProducesCancelledGraphAndNeverLooksCompleted() {
+        val (job, initial) = fixture()
+        val cancelled = initial.markReady("gather_b").prepare("gather_b", hash).start("gather_b")
+            .finish("gather_b", WorkNodeInvocationRecord.STATUS_CANCELLED)
+        assertEquals(WorkGraphExecutionRecord.STATUS_CANCELLED, cancelled.status)
+        assertTrue(WorkGraphScheduler.next(job, cancelled) is WorkGraphScheduler.Decision.Stopped)
+    }
+
     @Test fun inconsistentTerminalRunStateIsRejectedBeforeScheduling() {
         val (job, journal) = fixture()
         val forgedComplete = journal.copy(status = WorkGraphExecutionRecord.STATUS_COMPLETED)
