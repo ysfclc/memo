@@ -1461,14 +1461,15 @@ private fun launchSharedWorkStepExecution(
         executionRunId = workInvocationId
     ) { runId ->
         val freshSnapshot = viewModel.snapshot.value
-        var freshJob = freshSnapshot.jobs.firstOrNull { it.id == job.id }
-        val freshStep = freshJob?.steps?.firstOrNull { it.id == step.id }
+        val freshJobRecord = freshSnapshot.jobs.firstOrNull { it.id == job.id }
+        val freshStep = freshJobRecord?.steps?.firstOrNull { it.id == step.id }
         val freshSource = freshSnapshot.conversations.firstOrNull { it.id == job.sourceConversationId }
         val freshMessage = freshSource?.messages?.firstOrNull { it.id == job.sourceMessageId && it.role == "USER" }
-        if (freshJob == null || freshStep == null || freshSource == null || freshMessage == null) {
+        if (freshJobRecord == null || freshStep == null || freshSource == null || freshMessage == null) {
             onShowMessage("The Work item or its exact source changed before execution. No model action was started.")
             return@launchAgentExecution
         }
+        var freshJob: WorkJobRecord = freshJobRecord
         var graphExecutionId = freshJob.executionJournalJson.takeIf { it.isNotBlank() }
             ?.let { runCatching { WorkGraphExecutionRecord.fromJson(it).id }.getOrDefault("") }.orEmpty()
         val freshNode = runCatching { WorkflowGraph.fromJson(freshJob.workflowGraphJson) }
@@ -1660,6 +1661,29 @@ private fun launchSharedWorkStepExecution(
                 )
             }
             throw cancelled
+        } catch (error: Throwable) {
+            withContext(NonCancellable) {
+                val failedSnapshot = viewModel.snapshot.value
+                val failedArtifact = failedSnapshot.evidence.firstOrNull { evidence ->
+                    evidence.kind == "STUDIO_ARTIFACT" && runCatching {
+                        val metadata = org.json.JSONObject(evidence.metadata)
+                        metadata.optString("runId") == runId &&
+                            metadata.optString("sourceConversationId") == freshSource.id &&
+                            metadata.optString("sourceMessageId") == freshMessage.id
+                    }.getOrDefault(false)
+                }
+                viewModel.finishWorkGraphNodeDurably(
+                    freshJob.id, graphExecutionId, workflowNode.id,
+                    WorkNodeInvocationRecord.STATUS_NEEDS_REVIEW,
+                    error = error.message ?: "The shared agent execution failed before a verified result was settled."
+                )
+                viewModel.finishAgentWorkStepDurably(
+                    freshJob.id, freshStep.id, runId, failedArtifact?.id.orEmpty(),
+                    "The shared agent execution stopped unexpectedly. Review its durable transcript and any saved artifact before deciding whether to continue."
+                )
+            }
+            onShowMessage(error.message ?: "The shared agent execution stopped unexpectedly. The graph node was left for review.")
+            return@launchAgentExecution
         }
         val afterSnapshot = viewModel.snapshot.value
         val artifact = afterSnapshot.evidence.firstOrNull { it.id == artifactReference }
