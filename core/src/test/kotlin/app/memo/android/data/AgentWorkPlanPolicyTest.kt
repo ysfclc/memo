@@ -41,7 +41,12 @@ class AgentWorkPlanPolicyTest {
             put("schemaVersion", 1)
             put("goal", "Prepare a useful, source-backed deliverable")
             put("tasks", JSONArray(listOf(
-                task("draft", "LOCAL_MODEL", "app.models", listOf("model.generate"), kind = "ARTIFACT"),
+                task("draft", "LOCAL_MODEL", "app.models", listOf("model.generate"), kind = "ARTIFACT").put(
+                    "toolCapabilities",
+                    JSONArray(listOf(
+                        JSONObject().put("runtimeId", "app.workspace").put("capabilityId", "workspace.save_artifact")
+                    ))
+                ),
                 task("approval", "USER", "app.approvals", dependsOn = listOf("draft"), kind = "APPROVAL", requiresApproval = true, externalWrite = true),
                 task("submit", "BROWSER", "runtime.browser", listOf("browser.submit_prompt"), dependsOn = listOf("approval"), requiresApproval = true)
             )))
@@ -66,12 +71,14 @@ class AgentWorkPlanPolicyTest {
         assertEquals("message-1", job.sourceMessageId)
         assertEquals(graph.toJson(), job.workflowGraphJson)
         assertEquals(listOf("Step draft", "Step approval", "Step submit"), job.steps.map { it.title })
+        assertEquals(listOf("draft", "approval", "submit"), job.steps.map { it.workflowNodeId })
         assertTrue(job.steps.all { it.status == "PENDING" })
         assertEquals("LOCAL_MODEL", job.steps[0].checkpointKind)
         assertTrue(job.steps[1].requiresApproval)
         assertEquals("HUMAN_REVIEW", job.steps[1].checkpointKind)
         assertTrue(job.steps[2].requiresApproval)
         assertEquals("EXTERNAL_ACTION", job.steps[2].checkpointKind)
+        assertTrue(AgentWorkPlanPolicy.hasValidCheckpointProjection(job))
         assertTrue(job.resultSummary.contains("No step has run"))
     }
 
@@ -94,6 +101,75 @@ class AgentWorkPlanPolicyTest {
 
         assertEquals("HUMAN_REVIEW", job.steps[0].checkpointKind)
         assertEquals("HUMAN_REVIEW", job.steps[1].checkpointKind)
+    }
+
+    @Test
+    fun graphNodeIdentitySurvivesEncryptedWorkspaceSnapshotSerialization() {
+        val job = AgentWorkPlanPolicy.prepare("Plan", graph(), "conversation-1", "message-1")
+        val legacyJob = job.copy(steps = job.steps.map { it.copy(workflowNodeId = "") })
+        val restored = AppSnapshot.fromJson(AppSnapshot(jobs = listOf(legacyJob)).toJson())
+        assertEquals(job.steps.map { it.workflowNodeId }, restored.jobs.single().steps.map { it.workflowNodeId })
+    }
+
+    @Test
+    fun checkpointProjectionRejectsSwappedOrDuplicateNodeIds() {
+        val job = AgentWorkPlanPolicy.prepare("Plan", graph(), "conversation-1", "message-1")
+        val swapped = job.copy(steps = job.steps.mapIndexed { index, step ->
+            when (index) {
+                0 -> step.copy(workflowNodeId = "approval")
+                1 -> step.copy(workflowNodeId = "draft")
+                else -> step
+            }
+        })
+        assertFalse(AgentWorkPlanPolicy.hasValidCheckpointProjection(swapped))
+    }
+
+    @Test
+    fun legacyNodeIdentityMigrationRejectsEditedOrMisalignedCheckpointProjection() {
+        val job = AgentWorkPlanPolicy.prepare("Plan", graph(), "conversation-1", "message-1")
+        val legacyJob = job.copy(steps = job.steps.map { it.copy(workflowNodeId = "") })
+        val edited = legacyJob.copy(steps = legacyJob.steps.mapIndexed { index, step ->
+            if (index == 1) step.copy(title = "Changed by user") else step
+        })
+        val migrated = AgentWorkPlanPolicy.bindLegacyCheckpointIdentities(edited)
+        assertTrue(migrated.steps.all { it.workflowNodeId.isBlank() })
+    }
+
+    @Test
+    fun toolCapabilityGrantsAreVisibleAndBoundIntoTheCheckpointProjection() {
+        val original = graph()
+        val withToolGrant = original.copy(nodes = original.nodes.map { node ->
+            if (node.id == "draft") node.copy(
+                toolCapabilities = listOf(
+                    app.memo.android.orchestration.WorkflowCapabilityRef("app.workspace", "workspace.save_artifact")
+                )
+            ) else node
+        })
+        val job = AgentWorkPlanPolicy.prepare("Plan", withToolGrant, "conversation-1", "message-1")
+        assertTrue(AgentWorkPlanPolicy.hasValidCheckpointProjection(job))
+        val draft = job.steps.single { it.workflowNodeId == "draft" }
+        assertTrue(draft.detail.contains("Tool capabilities: app.workspace:workspace.save_artifact"))
+        val tampered = job.copy(steps = job.steps.map { step ->
+            if (step.workflowNodeId == "draft") step.copy(
+                detail = step.detail.replace("workspace.save_artifact", "workspace.save_note")
+            ) else step
+        })
+        assertTrue(!AgentWorkPlanPolicy.hasValidCheckpointProjection(tampered))
+    }
+
+    @Test
+    fun legacyLocalModelCheckpointRemainsReadableButNewUngrantedNodesStayManual() {
+        val noGrantGraph = graph().copy(nodes = graph().nodes.map { node ->
+            if (node.id == "draft") node.copy(toolCapabilities = emptyList()) else node
+        })
+        val prepared = AgentWorkPlanPolicy.prepare("Legacy plan", noGrantGraph, "conversation-1", "message-1")
+        val draft = prepared.steps.single { it.workflowNodeId == "draft" }
+        assertEquals("USER_CHECKPOINT", draft.checkpointKind)
+        val legacy = prepared.copy(steps = prepared.steps.map { step ->
+            if (step.workflowNodeId == "draft") step.copy(checkpointKind = "LOCAL_MODEL") else step
+        })
+        assertTrue(AgentWorkPlanPolicy.hasValidCheckpointProjection(legacy))
+        assertTrue(noGrantGraph.nodes.single { it.id == "draft" }.toolCapabilities.isEmpty())
     }
 
     @Test

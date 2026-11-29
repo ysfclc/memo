@@ -17,6 +17,10 @@ REQUIRED = [
     "build.gradle",
     "core/build.gradle",
     "core/src/main/kotlin/app/memo/android/data/Models.kt",
+    "core/src/main/kotlin/app/memo/android/data/WorkGraphExecutionJournal.kt",
+    "core/src/main/kotlin/app/memo/android/orchestration/WorkGraphScheduler.kt",
+    "core/src/test/kotlin/app/memo/android/data/WorkGraphExecutionJournalTest.kt",
+    "core/src/test/kotlin/app/memo/android/orchestration/WorkGraphSchedulerTest.kt",
     "core/src/main/kotlin/app/memo/android/data/ActionApprovalLedger.kt",
     "core/src/main/kotlin/app/memo/android/data/OutcomeParser.kt",
     "core/src/main/kotlin/app/memo/android/runtime/RuntimeContracts.kt",
@@ -164,8 +168,8 @@ for marker in (
     "fun AgentRunRecord.applyEvent(",
     "val interruptedAgentRuns = agentRuns.count { it.isActive }",
     'root.put("agentRuns"',
-    'root.put("schemaVersion", 7)',
-    "require(schema in 1..7)",
+    'root.put("schemaVersion", 8)',
+    "require(schema in 1..8)",
 ):
     if marker not in agent_models:
         fail(f"encrypted durable run model/recovery is missing: {marker}")
@@ -198,9 +202,163 @@ for marker in ("eventsRecordApprovalToolAndTerminalLifecycle", "rejectedOrUncert
         fail(f"agent run lifecycle regression coverage is missing: {marker}")
 for marker in ("agentRunRecordsRoundTripWithExactRunAndConversationIdentity", "schemaSixBackupMigratesWithoutAgentRunRecords", "interruptedAgentRunsRecoverToReviewAndTerminalRunsStayTerminal"):
     if marker not in workspace_schema_test:
-        fail(f"schema-v7 run persistence/recovery test is missing: {marker}")
+        fail(f"schema-v8 run persistence/recovery test is missing: {marker}")
 print("PASS: Talk execution has a schema-versioned encrypted run record, atomic event journal/readback, truthful Live state and no-replay recovery")
 
+work_journal = (ROOT / "core/src/main/kotlin/app/memo/android/data/WorkGraphExecutionJournal.kt").read_text()
+work_journal_test = (ROOT / "core/src/test/kotlin/app/memo/android/data/WorkGraphExecutionJournalTest.kt").read_text()
+for marker in (
+    "data class WorkGraphExecutionRecord(",
+    "data class WorkNodeInvocationRecord(",
+    "fun markReady(nodeId: String",
+    "fun prepare(nodeId: String",
+    "requireDependenciesSucceeded(nodeId)",
+    "fun start(nodeId: String",
+    "fun prepareAfterApproval(",
+    "data class VerifiedWorkOutput",
+    "fun verifyObserved(",
+    "persisted output whose read-back digest has been verified",
+    "Another workflow node is already running",
+    "fun recoverAfterRestart(",
+    "fun validateFor(job: WorkJobRecord)",
+    "fun createFor(",
+    "invocationIdFactory(node.id)",
+    "graphDigest(job.workflowGraphJson)",
+    "A completed graph must have only successful or explicitly skipped nodes.",
+    "A failed graph must contain a failed node.",
+    "A graph waiting for approval must contain a node waiting for approval.",
+    "A cancelled graph must contain a cancelled node.",
+):
+    if marker not in work_journal:
+        fail(f"durable Work graph journal contract is missing: {marker}")
+for marker in (
+    "dependencyMustSucceedBeforeDependentNodeCanBecomeReady",
+    "dispatchRequiresDurablePreparedStateAndSuccessRequiresOutputReference",
+    "secondNodeCannotStartWhileAnotherInvocationIsRunning",
+    "approvalIsBoundToExactPreparedInput",
+    "interruptedPreparedOrRunningInvocationBecomesReviewOnlyAndIsNeverReplayed",
+    "journalRoundTripsInsideExistingJobBackupWithSchemaVersionEight",
+    "schemaSevenWorkspaceImportsWithoutInventingAnExecutionJournal",
+    "journalRejectsChangedGraphOrSourceIdentity",
+    "restartRecoveryIsIntegratedIntoWorkspaceSnapshot",
+    "restartRecoveryLeavesUnrelatedJobJournalByteForByteUnchanged",
+):
+    if marker not in work_journal_test:
+        fail(f"durable Work graph journal regression coverage is missing: {marker}")
+for marker in (
+    "executionJournalJson",
+    "WorkGraphExecutionRecord.fromJson(job.executionJournalJson).hasInterruptedInvocation",
+    "journal?.recoverAfterRestart()?.toJson()",
+):
+    if marker not in agent_models:
+        fail(f"Work job backup/recovery is missing its per-node journal: {marker}")
+print("PASS: Work graph nodes have source-bound durable invocation records, dependency gates, approval binding and no-replay restart recovery")
+
+work_scheduler = (ROOT / "core/src/main/kotlin/app/memo/android/orchestration/WorkGraphScheduler.kt").read_text()
+work_scheduler_test = (ROOT / "core/src/test/kotlin/app/memo/android/orchestration/WorkGraphSchedulerTest.kt").read_text()
+for marker in (
+    "object WorkGraphScheduler",
+    "journal.validateFor(job)",
+    "WorkflowGraphValidator.topologicalOrder(graph)",
+    "Decision.AwaitingRecovery",
+    "Decision.AwaitingApproval",
+    "Decision.Eligible",
+    "Decision.Ready",
+):
+    if marker not in work_scheduler:
+        fail(f"dependency-aware Work scheduler contract is missing: {marker}")
+for marker in (
+    "createsInvocationRecordsFromExactGraphWithStableNodeAndDependencyBindings",
+    "selectsEligibleNodesByTopologicalDependenciesNotHumanCheckpointOrder",
+    "fanOutNodesCanCompleteIndependentlyButJoinWaitsForEveryDependency",
+    "preparedOrRunningNodesRequireExplicitRecoveryAndAreNeverSelectedAgain",
+    "approvalAndReviewStatesStopAutomaticScheduling",
+    "completedGraphHasNoFurtherRunnableNodes",
+    "inconsistentTerminalRunStateIsRejectedBeforeScheduling",
+    "cancelledNodeProducesCancelledGraphAndNeverLooksCompleted",
+):
+    if marker not in work_scheduler_test:
+        fail(f"dependency-aware Work scheduler regression coverage is missing: {marker}")
+print("PASS: Work scheduler selects graph nodes by persisted dependencies and stops on approval, recovery or review boundaries")
+
+workflow_graph = (ROOT / "core/src/main/kotlin/app/memo/android/orchestration/WorkflowGraph.kt").read_text()
+workflow_parser = (ROOT / "core/src/main/kotlin/app/memo/android/orchestration/WorkflowTaskProposalParser.kt").read_text()
+capability_compiler = (ROOT / "core/src/main/kotlin/app/memo/android/orchestration/CapabilityCompiler.kt").read_text()
+work_plan_policy = (ROOT / "core/src/main/kotlin/app/memo/android/data/AgentWorkPlanPolicy.kt").read_text()
+workflow_parser_test = (ROOT / "core/src/test/kotlin/app/memo/android/orchestration/WorkflowTaskProposalParserTest.kt").read_text()
+work_plan_policy_test = (ROOT / "core/src/test/kotlin/app/memo/android/data/AgentWorkPlanPolicyTest.kt").read_text()
+for marker in (
+    "data class WorkflowCapabilityRef(",
+    "val toolCapabilities: List<WorkflowCapabilityRef>",
+    'put("toolCapabilities"',
+    'row.optJSONArray("toolCapabilities")',
+    "task.toolCapabilities.any",
+    "requires tool capability",
+):
+    if marker not in workflow_graph:
+        fail(f"workflow graph is missing explicit cross-runtime tool grant support: {marker}")
+if "capabilityRefs(row)" not in workflow_parser or "toolCapabilities = toolCapabilities" not in workflow_parser:
+    fail("untrusted workflow parser does not preserve cross-runtime tool grants")
+if "task.toolCapabilities.map { it.runtimeId to it.capabilityId }" not in capability_compiler:
+    fail("capability manifest does not bind tool grants to their exact runtime IDs")
+if "Tool capabilities:" not in work_plan_policy or "legacyLocalModelProjection" not in work_plan_policy:
+    fail("Work checkpoint projection does not bind tool grants or preserve legacy review-only records")
+work_tool_adapters = (ROOT / "app/src/main/java/app/memo/android/ai/MemoWorkspaceAgentTools.kt").read_text()
+work_ui = (ROOT / "app/src/main/java/app/memo/android/ui/WorkspaceScreens.kt").read_text()
+for marker in (
+    "fun buildWorkStep(",
+    "val requested = toolCapabilities.toSet()",
+    "val unresolved = requested - registered",
+    "fun supportsWorkStepTools(",
+    "workspace.save_artifact",
+):
+    if marker not in work_tool_adapters:
+        fail(f"Work adapter catalogue is missing exact capability filtering: {marker}")
+for marker in (
+    "toolCapabilities = workflowNode.toolCapabilities",
+    "ONLY CALLABLE TOOLS:",
+    "maxToolCalls = budgetAllowance.maxToolCalls",
+    'WorkflowCapabilityRef("app.workspace", "workspace.save_artifact") !in workflowNode.toolCapabilities',
+    "supportsWorkStepTools(workflowNode.toolCapabilities)",
+):
+    if marker not in work_ui:
+        fail(f"Work dispatch does not bind its shared engine to node tool grants: {marker}")
+for marker in (
+    "crossRuntimeToolGrantsAreResolvedAndPersistedSeparatelyFromTheModelRuntime",
+    "toolGrantsCannotBorrowCapabilitiesFromAnotherRuntime",
+    "malformedToolGrantCollectionsAreRejectedInsteadOfSilentlyIgnored",
+    "rejectsNodeTimeoutsBelowTheExecutionEngineMinimum",
+    "externalSideEffectToolGrantRequiresApprovalDependencyAndCannotRetry",
+):
+    if marker not in workflow_parser_test:
+        fail(f"cross-runtime tool grant parser regression coverage is missing: {marker}")
+if "toolCapabilityGrantsAreVisibleAndBoundIntoTheCheckpointProjection" not in work_plan_policy_test:
+    fail("Work checkpoint projection lacks exact tool-grant integrity regression coverage")
+work_tool_test = (ROOT / "app/src/test/java/app/memo/android/ai/MemoWorkspaceAgentToolsTest.kt").read_text()
+if "workToolPreflightAcceptsOnlyRegisteredWorkspaceAdapterGrants" not in work_tool_test:
+    fail("Work tool preflight lacks unsupported-runtime regression coverage")
+print("PASS: workflow proposals bind callable tools to exact runtimes separately from intelligence providers")
+
+work_budget = (ROOT / "core/src/main/kotlin/app/memo/android/orchestration/WorkGraphBudgetPolicy.kt").read_text()
+work_budget_test = (ROOT / "core/src/test/kotlin/app/memo/android/orchestration/WorkGraphBudgetPolicyTest.kt").read_text()
+for marker in (
+    "journal.validateFor(job)",
+    "journal.invocations.map { it.invocationId }.toSet()",
+    "val remainingModelCalls = graph.budget.maxModelCalls - usedModelCalls",
+    "val remainingDurationMs = graph.budget.maxDurationMs - elapsedMs",
+    "The Work graph has exhausted its model-call budget.",
+):
+    if marker not in work_budget:
+        fail(f"durable Work graph budget accounting is missing: {marker}")
+for marker in (
+    "allowanceSubtractsOnlyRunsOwnedByThisGraphAndBoundsTheSelectedNode",
+    "allowanceRejectsExhaustedModelAndTimeBudgets",
+    "allowanceCountsElapsedTimeAndWorkflowGraphRejectsTimeoutBelowEngineMinimum",
+):
+    if marker not in work_budget_test:
+        fail(f"Work graph budget regression coverage is missing: {marker}")
+if "WorkGraphBudgetPolicy.allowance(" not in work_ui or "maxModelCalls = budgetAllowance.maxModelCalls" not in work_ui:
+    fail("Work node dispatch does not enforce the remaining durable graph budget")
 if "import app.memo.android.orchestration.AgentExecutionEventType" not in agent_broker:
     fail("the ViewModel run closeout must import the engine event types it compares")
 if "fun launchAgentExecution(conversationId: String, block: suspend () -> Unit)" in agent_broker:
@@ -563,6 +721,56 @@ for marker in ("createsReviewableWorkStepsInDependencyOrderAndPreservesApprovalB
 for marker in ('RuntimeCapability("workspace.create_work_plan"', 'id = "workspace.create_work_plan"', "WorkflowTaskProposalParser.parse(", "createAgentWorkPlan(", "persistLatestSnapshotAndReadSafely()", "job.workflowGraphJson == expected.graphJson", "DRAFT"):
     if marker not in runtime_registry + agent_tools + workspace_view_model:
         fail(f"Talk dynamic Work plan capability is missing its runtime, persistence or read-back contract: {marker}")
+for marker in (
+    "suspend fun startWorkGraphExecution(",
+    "WorkGraphExecutionRecord.createFor(",
+    "fun nextWorkGraphDecision(",
+    "WorkGraphScheduler.next(job, WorkGraphExecutionRecord.fromJson(job.executionJournalJson))",
+    'priorRun.status in setOf("NEEDS_REVIEW", "FAILED", "COMPLETED", "LIMIT_REACHED", "CANCELLED")',
+    "suspend fun markWorkGraphNodeReadyDurably(",
+    "suspend fun prepareWorkGraphNodeDurably(",
+    "suspend fun startWorkGraphNodeDurably(",
+    "suspend fun finishWorkGraphNodeDurably(",
+    "private suspend fun commitWorkGraphJournal(",
+    "vault.write(candidate)",
+    "vault.read()",
+    "saved.executionJournalJson == serialized",
+    'metadata.optString("sourceExcerptDigest") == observedSourceDigest',
+    "The saved output was produced from a different version of the source USER message.",
+    "VerifiedWorkOutput? = null",
+):
+    if marker not in workspace_view_model:
+        fail(f"Work graph transitions are not durably connected to encrypted workspace storage: {marker}")
+for marker in (
+    'val workflowNodeId: String = ""',
+    'put("workflowNodeId", step.workflowNodeId.take(128))',
+    'workflowNodeId = step.safeString("workflowNodeId").take(128)',
+    "map(AgentWorkPlanPolicy::bindLegacyCheckpointIdentities)",
+):
+    if marker not in agent_models:
+        fail(f"Work checkpoint to graph-node identity persistence is missing: {marker}")
+for marker in (
+    "workflowNodeId = node.id",
+    "fun matchesCheckpoint(step: JobStepRecord, node: app.memo.android.orchestration.TaskSpec): Boolean",
+    "fun hasValidCheckpointProjection(job: WorkJobRecord): Boolean",
+    "stepsByNode.values.any { it.size != 1 }",
+    "fun bindLegacyCheckpointIdentities(job: WorkJobRecord): WorkJobRecord",
+    "matchesCheckpoint(step, node)",
+    "if (!aligned) return job",
+):
+    if marker not in agent_work_plan_policy:
+        fail(f"Dynamic Work checkpoint does not retain its graph node identity: {marker}")
+for marker in (
+    "graphNodeIdentitySurvivesEncryptedWorkspaceSnapshotSerialization",
+    "legacyNodeIdentityMigrationRejectsEditedOrMisalignedCheckpointProjection",
+    "checkpointProjectionRejectsSwappedOrDuplicateNodeIds",
+):
+    if marker not in agent_work_plan_tests:
+        fail(f"Work graph node identity serialization regression coverage is missing: {marker}")
+print("PASS: graph node identity survives Work checkpoint and encrypted workspace serialization")
+
+print("PASS: Work graph start, readiness, prepare, dispatch-start and settlement transitions are persisted and read-back verified")
+
 print("PASS: Talk can save source-linked private Markdown drafts through the registered workspace runtime; digest, bounds and Studio review surface are guarded")
 
 work_ui = (ROOT / "app/src/main/java/app/memo/android/ui/WorkspaceScreens.kt").read_text()
@@ -583,9 +791,8 @@ for marker in (
     'step.checkpointKind == "LOCAL_MODEL"',
     'onOpenModels = onOpenModels',
     'onOpenModels: () -> Unit',
-    'onStartStep(step.id)',
     'onRunWithModel(step.id, localModel.id)',
-    'currentStep.status != "RUNNING"',
+    'currentStep.status !in setOf("PENDING", "RUNNING")',
     'Run this step with',
     'result is saved as a draft for your review',
 ):
@@ -594,9 +801,70 @@ for marker in (
 local_model_branch_start = work_ui.index('isNext && step.checkpointKind == "LOCAL_MODEL"')
 local_model_branch_end = work_ui.index('isNext && (step.requiresApproval || step.checkpointKind == "EXTERNAL_ACTION")', local_model_branch_start)
 local_model_branch = work_ui[local_model_branch_start:local_model_branch_end]
-if local_model_branch.index('onStartStep(step.id)') > local_model_branch.index('onRunWithModel(step.id, localModel.id)'):
-    fail("Local-model Work execution must start the eligible checkpoint before generation")
-print("PASS: Work runs only exact local model-generation checkpoints with dependency gating and reviewable artifact output; remote generation remains approval-gated")
+if 'onStartStep(step.id)' in local_model_branch:
+    fail("Work must not start a checkpoint separately from its shared execution run")
+for marker in (
+    'fun buildWorkStep(',
+    'StudioArtifactAdapter(viewModel, sourceConversationId, sourceMessageId, sourceExcerpt, reuseExistingDrafts = false)',
+    'sourceMessageId.isNotBlank()',
+    'it.id == sourceMessageId && it.role == "USER"',
+):
+    if marker not in agent_tools:
+        fail(f"Work artifact adapter is not restricted to its exact source and private-write capability: {marker}")
+for marker in (
+    'launchSharedWorkStepExecution(',
+    'viewModel.launchAgentExecution(',
+    'AgentExecutionEngine(',
+    'MemoWorkspaceAgentTools.buildWorkStep(',
+    'runtime.generateAgentTurn(',
+    'appendAgentEventDurably(',
+    'finishAgentRunDurably(',
+    'finishAgentWorkStepDurably(',
+    'startJobStep(freshJob.id, freshStep.id, runId)',
+    'executionRunId = workInvocationId',
+    'viewModel.snapshot.value.agentRuns.any { it.id == workInvocationId }',
+    'workflowNodeId',
+    'AgentWorkPlanPolicy.hasValidCheckpointProjection(job)',
+    'AgentWorkPlanPolicy.hasValidCheckpointProjection(freshJob)',
+    'AgentWorkPlanPolicy.matchesCheckpoint(step, workflowNode)',
+    'AgentWorkPlanPolicy.matchesCheckpoint(freshStep, workflowNode)',
+    'WorkGraphScheduler.Decision.Eligible',
+    'startWorkGraphExecution(freshJob.id, workflowNode.id, runId)',
+    'markWorkGraphNodeReadyDurably(freshJob.id, graphExecutionId, workflowNode.id)',
+    'prepareWorkGraphNodeDurably(',
+    'val exactNodeInput = buildString',
+    'conversationContext = executionContext',
+    'startWorkGraphNodeDurably(freshJob.id, graphExecutionId, workflowNode.id)',
+    'finishWorkGraphNodeDurably(',
+    'verifyWorkArtifactOutputDurably(',
+    'AgentExecutionConfig(',
+    'maxToolCalls = budgetAllowance.maxToolCalls',
+    'toolCapabilities = workflowNode.toolCapabilities',
+    'MemoWorkspaceAgentTools.buildWorkStep(',
+    'AgentExecutionEventType.TOOL_FINISHED',
+    'val selectedModelId = if (modelId.startsWith("local:")) modelId else "local:$modelId"',
+):
+    if marker not in work_ui:
+        fail(f"Work local-model execution bypasses the shared durable engine contract: {marker}")
+helper_start = work_ui.index('private fun launchSharedWorkStepExecution(')
+helper_end = work_ui.index('@Composable\nfun SelfModelStudioScreen(', helper_start)
+if 'runtime.runPrompt(' in work_ui[helper_start:helper_end]:
+    fail("Work local-model execution must not bypass the shared AgentExecutionEngine")
+work_helper = work_ui[helper_start:helper_end]
+for before, after in (
+    ("startWorkGraphNodeDurably(", "AgentExecutionEngine("),
+    ("val graphSettlement = if (finalResult.status == AgentRunStatus.FINISHED && finishError == null && settled.isSuccess && artifact != null)", "verifyWorkArtifactOutputDurably("),
+    ("verifyWorkArtifactOutputDurably(", "WorkNodeInvocationRecord.STATUS_SUCCEEDED"),
+):
+    if work_helper.index(before) >= work_helper.index(after):
+        fail(f"Work graph lifecycle ordering is unsafe: {before} must precede {after}")
+for marker in (
+    "This run was interrupted or its outcome is uncertain.",
+    "Inspect execution transcript",
+):
+    if marker not in work_ui:
+        fail(f"Interrupted Work checkpoints must remain review-only: {marker}")
+print("PASS: Work local-model artifact nodes use explicit tool grants, the shared durable Talk engine, event journal and review-only completion boundary")
 
 for marker in (
     'RuntimeCapability("browser.submit_prompt"',

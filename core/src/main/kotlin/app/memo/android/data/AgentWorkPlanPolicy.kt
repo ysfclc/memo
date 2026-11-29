@@ -8,6 +8,73 @@ import app.memo.android.orchestration.WorkflowGraphValidator
  * This is a persistence boundary only: it never executes graph nodes or external actions.
  */
 object AgentWorkPlanPolicy {
+    /**
+     * Upgrade checkpoint projections written before workflowNodeId existed. Migration is allowed
+     * only when every stored checkpoint still aligns with the validated graph's deterministic
+     * topological projection and its full descriptive contract. Ambiguous or edited plans remain
+     * untouched and therefore fail closed at execution time.
+     */
+    fun matchesCheckpoint(step: JobStepRecord, node: app.memo.android.orchestration.TaskSpec): Boolean {
+        val expectedCapabilities = node.requiredCapabilities.ifEmpty { listOf("none") }.joinToString(", ")
+        val expectedToolCapabilities = node.toolCapabilities.map { "${it.runtimeId}:${it.capabilityId}" }.sorted().joinToString(", ")
+        val expectedDependencies = node.dependsOn.ifEmpty { listOf("none") }.joinToString(", ")
+        val isLocalModelArtifact = node.kind == app.memo.android.orchestration.WorkflowNodeKind.ARTIFACT &&
+            node.participant == app.memo.android.orchestration.WorkflowParticipant.LOCAL_MODEL &&
+            node.runtimeId == "app.models" &&
+            node.requiredCapabilities == listOf("model.generate")
+        val hasArtifactGrant = app.memo.android.orchestration.WorkflowCapabilityRef(
+            "app.workspace", "workspace.save_artifact"
+        ) in node.toolCapabilities
+        val legacyLocalModelProjection = isLocalModelArtifact &&
+            node.toolCapabilities.isEmpty() && step.checkpointKind == "LOCAL_MODEL"
+        val expectedKind = when {
+            node.externalSideEffect -> "EXTERNAL_ACTION"
+            node.requiresApproval -> "HUMAN_REVIEW"
+            isLocalModelArtifact && (hasArtifactGrant || legacyLocalModelProjection) -> "LOCAL_MODEL"
+            else -> "USER_CHECKPOINT"
+        }
+        return step.title == node.title &&
+            step.checkpointKind == expectedKind &&
+            step.requiresApproval == (node.requiresApproval || node.externalSideEffect) &&
+            step.detail.contains("Participant: ${node.participant.name}") &&
+            step.detail.contains("\nRuntime: ${node.runtimeId}") &&
+            step.detail.contains("\nCapabilities: ${expectedCapabilities}") &&
+            (node.toolCapabilities.isEmpty() || step.detail.contains("\nTool capabilities: ${expectedToolCapabilities}")) &&
+            step.detail.contains("\nDepends on: ${expectedDependencies}") &&
+            step.detail.contains("\nInput: ${node.inputContract}") &&
+            step.detail.contains("\nExpected output: ${node.outputContract}") &&
+            step.detail.contains("\nDone when: ${node.postcondition}")
+    }
+
+    /** Validate the complete human-facing projection without relying on its list order. */
+    fun hasValidCheckpointProjection(job: WorkJobRecord): Boolean {
+        if (job.workflowGraphJson.isBlank()) return false
+        val graph = runCatching { WorkflowGraph.fromJson(job.workflowGraphJson) }.getOrNull() ?: return false
+        val nodes = runCatching { WorkflowGraphValidator.topologicalOrder(graph) }.getOrNull() ?: return false
+        if (nodes.size != job.steps.size) return false
+        val stepsByNode = job.steps.groupBy { it.workflowNodeId }
+        if (stepsByNode.size != nodes.size || stepsByNode.values.any { it.size != 1 }) return false
+        return nodes.all { node ->
+            val step = stepsByNode[node.id]?.singleOrNull() ?: return@all false
+            matchesCheckpoint(step, node)
+        }
+    }
+
+    fun bindLegacyCheckpointIdentities(job: WorkJobRecord): WorkJobRecord {
+        if (job.workflowGraphJson.isBlank()) return job
+        val graph = runCatching { WorkflowGraph.fromJson(job.workflowGraphJson) }.getOrNull() ?: return job
+        val nodes = runCatching { WorkflowGraphValidator.topologicalOrder(graph) }.getOrNull() ?: return job
+        if (nodes.size != job.steps.size) return job
+        val aligned = job.steps.zip(nodes).all { (step, node) ->
+            (step.workflowNodeId.isBlank() || step.workflowNodeId == node.id) &&
+                matchesCheckpoint(step, node)
+        }
+        if (!aligned) return job
+        return job.copy(steps = job.steps.zip(nodes).map { (step, node) ->
+            step.copy(workflowNodeId = node.id)
+        })
+    }
+
     fun prepare(
         title: String,
         graph: WorkflowGraph,
@@ -31,6 +98,9 @@ object AgentWorkPlanPolicy {
                 append("Participant: ").append(node.participant.name)
                 append("\nRuntime: ").append(node.runtimeId)
                 append("\nCapabilities: ").append(node.requiredCapabilities.ifEmpty { listOf("none") }.joinToString(", "))
+                if (node.toolCapabilities.isNotEmpty()) {
+                    append("\nTool capabilities: ").append(node.toolCapabilities.map { "${it.runtimeId}:${it.capabilityId}" }.sorted().joinToString(", "))
+                }
                 append("\nDepends on: ").append(node.dependsOn.ifEmpty { listOf("none") }.joinToString(", "))
                 append("\nInput: ").append(node.inputContract)
                 append("\nExpected output: ").append(node.outputContract)
@@ -46,12 +116,15 @@ object AgentWorkPlanPolicy {
                 checkpointKind = when {
                     node.externalSideEffect -> "EXTERNAL_ACTION"
                     node.requiresApproval -> "HUMAN_REVIEW"
-                    node.participant == app.memo.android.orchestration.WorkflowParticipant.LOCAL_MODEL &&
+                    node.kind == app.memo.android.orchestration.WorkflowNodeKind.ARTIFACT &&
+                        node.participant == app.memo.android.orchestration.WorkflowParticipant.LOCAL_MODEL &&
                         node.runtimeId == "app.models" &&
-                        node.requiredCapabilities == listOf("model.generate") -> "LOCAL_MODEL"
+                        node.requiredCapabilities == listOf("model.generate") &&
+                        app.memo.android.orchestration.WorkflowCapabilityRef("app.workspace", "workspace.save_artifact") in node.toolCapabilities -> "LOCAL_MODEL"
                     else -> "USER_CHECKPOINT"
                 },
-                requiresApproval = node.requiresApproval || node.externalSideEffect
+                requiresApproval = node.requiresApproval || node.externalSideEffect,
+                workflowNodeId = node.id
             )
         }
         return WorkJobRecord(

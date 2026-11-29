@@ -12,6 +12,7 @@ import app.memo.android.data.MemoWorkspaceViewModel
 import app.memo.android.data.StudioArtifactPolicy
 import app.memo.android.runtime.RuntimeRegistry
 import app.memo.android.orchestration.WorkflowTaskProposalParser
+import app.memo.android.orchestration.WorkflowCapabilityRef
 import app.memo.android.orchestration.AgentApprovalEnvelope
 import app.memo.android.orchestration.AgentApprovalGrant
 import app.memo.android.orchestration.AgentCapabilityAdapter
@@ -70,6 +71,65 @@ object MemoWorkspaceAgentTools {
         }
     }
 
+
+    private val workStepToolIds = setOf(
+        "workspace.search",
+        "workspace.save_note",
+        "workspace.save_artifact",
+        "workspace.propose_record",
+        "workspace.create_work_plan"
+    )
+
+    /** Pure preflight used before creating a durable agent run or starting a graph invocation. */
+    fun supportsWorkStepTools(toolCapabilities: List<WorkflowCapabilityRef>): Boolean =
+        toolCapabilities.isNotEmpty() && toolCapabilities.all { grant ->
+            grant.runtimeId == "app.workspace" && grant.capabilityId in workStepToolIds
+        }
+
+    /**
+     * Build the Work node's callable tool set from its explicit cross-runtime grants.
+     * The intelligence provider is selected separately; an ungranted adapter is never exposed.
+     * This first Work adapter currently supports Memo workspace tools only.
+     */
+    fun buildWorkStep(
+        viewModel: MemoWorkspaceViewModel,
+        contextCandidates: List<ContextCandidate>,
+        sourceConversationId: String,
+        sourceMessageId: String,
+        sourceExcerpt: String,
+        toolCapabilities: List<WorkflowCapabilityRef>
+    ): List<AgentCapabilityAdapter> {
+        val requested = toolCapabilities.toSet()
+        require(supportsWorkStepTools(toolCapabilities)) {
+            "This Work node requests a runtime or capability that has no integrated Work adapter."
+        }
+        require(WorkflowCapabilityRef("app.workspace", "workspace.save_artifact") in requested) {
+            "The local artifact node must explicitly grant workspace.save_artifact."
+        }
+        val catalog = buildList {
+            if (WorkflowCapabilityRef("app.workspace", "workspace.search") in requested) {
+                add(WorkspaceSearchAdapter(viewModel, contextCandidates))
+            }
+            if (WorkflowCapabilityRef("app.workspace", "workspace.save_note") in requested) {
+                add(SaveNoteAdapter(viewModel))
+            }
+            if (WorkflowCapabilityRef("app.workspace", "workspace.save_artifact") in requested) {
+                add(StudioArtifactAdapter(viewModel, sourceConversationId, sourceMessageId, sourceExcerpt, reuseExistingDrafts = false))
+            }
+            if (WorkflowCapabilityRef("app.workspace", "workspace.propose_record") in requested) {
+                add(ProposeRecordAdapter(viewModel, sourceConversationId, sourceMessageId, sourceExcerpt))
+            }
+            if (WorkflowCapabilityRef("app.workspace", "workspace.create_work_plan") in requested) {
+                add(CreateWorkPlanAdapter(viewModel, sourceConversationId, sourceMessageId, sourceExcerpt))
+            }
+        }
+        val registered = catalog.map { WorkflowCapabilityRef(it.definition.runtimeId, it.definition.id) }.toSet()
+        val unresolved = requested - registered
+        require(unresolved.isEmpty()) {
+            "No callable Work adapter is currently available for: ${unresolved.joinToString { "${it.runtimeId}:${it.capabilityId}" }}."
+        }
+        return catalog
+    }
 
     private class BrowserAgentScope {
         var lastOpenedPage: BrowserNavigationResult? = null
@@ -963,7 +1023,8 @@ object MemoWorkspaceAgentTools {
         private val viewModel: MemoWorkspaceViewModel,
         private val sourceConversationId: String,
         private val sourceMessageId: String,
-        private val sourceExcerpt: String
+        private val sourceExcerpt: String,
+        private val reuseExistingDrafts: Boolean = true
     ) : AgentCapabilityAdapter {
         override val definition = AgentToolDefinition(
             id = "workspace.save_artifact",
@@ -976,6 +1037,8 @@ object MemoWorkspaceAgentTools {
         override fun isAvailable(): Boolean =
             sourceConversationId.isNotBlank() &&
                 sourceMessageId.isNotBlank() &&
+                viewModel.snapshot.value.conversations.firstOrNull { it.id == sourceConversationId }
+                    ?.messages?.any { it.id == sourceMessageId && it.role == "USER" } == true &&
                 viewModel.vaultReady.value &&
                 viewModel.vaultError.value == null
 
@@ -996,6 +1059,7 @@ object MemoWorkspaceAgentTools {
                     metadata.optString("contentDigest") == draft.contentDigest &&
                         metadata.optString("sourceConversationId") == sourceConversationId &&
                         metadata.optString("sourceMessageId") == sourceMessageId &&
+                        (reuseExistingDrafts || metadata.optString("runId") == invocation.runId) &&
                         metadata.optString("sourceExcerptDigest") == sourceDigest
                 }.getOrDefault(false)
             }
@@ -1105,7 +1169,7 @@ object MemoWorkspaceAgentTools {
 
         override val definition = AgentToolDefinition(
             id = "workspace.create_work_plan",
-            description = "Create a dynamic, editable Work plan from the user's current Talk request. Propose a bounded dependency graph using only registered runtime capabilities. Include observable input/output/postcondition contracts for every step and explicit approval gates for consequential actions. This saves a DRAFT for review; it does not execute any step or perform external actions.",
+            description = "Create a dynamic, editable Work plan from the user's current Talk request. Propose a bounded dependency graph using only registered capabilities. For each task, requiredCapabilities belongs only to its primary runtime/provider; toolCapabilities is a separate array of {runtimeId, capabilityId} grants for callable tools the task may invoke across runtimes. Never assume that model.generate grants workspace, browser or Android tools. Include only exact registered capability/runtime pairs, and grant the minimum tools needed. An ARTIFACT task executed by a local model must explicitly grant app.workspace:workspace.save_artifact so Memo can persist and verify its deliverable. Include observable input/output/postcondition contracts for every step and explicit approval gates for consequential actions. This saves a DRAFT for review; it does not execute any step or perform external actions.",
             inputSchemaJson = """{"type":"object","properties":{"title":{"type":"string","minLength":1,"maxLength":240},"proposalJson":{"type":"string","minLength":20,"maxLength":24000}},"required":["title","proposalJson"],"additionalProperties":false}""",
             executionClass = AgentToolExecutionClass.LOCAL_WRITE,
             runtimeId = "app.workspace"

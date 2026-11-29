@@ -59,6 +59,77 @@ class WorkflowTaskProposalParserTest {
         assertEquals(first, WorkflowGraph.fromJson(first.toJson()))
     }
 
+    @Test fun crossRuntimeToolGrantsAreResolvedAndPersistedSeparatelyFromTheModelRuntime() {
+        val draft = task("draft", "LOCAL_MODEL", "app.models", listOf("model.generate"))
+            .put("toolCapabilities", JSONArray(listOf(
+                JSONObject().put("runtimeId", "app.workspace").put("capabilityId", "workspace.search"),
+                JSONObject().put("runtimeId", "app.workspace").put("capabilityId", "workspace.save_artifact")
+            )))
+        val graph = WorkflowTaskProposalParser.parse(
+            proposal(listOf(draft)),
+            "Prepare a source-backed deliverable",
+            runtimes
+        )
+        val node = graph.nodes.single()
+        assertEquals("app.models", node.runtimeId)
+        assertEquals(
+            listOf("workspace.search", "workspace.save_artifact"),
+            node.toolCapabilities.map { it.capabilityId }
+        )
+        val manifest = CapabilityCompiler.compileForTasks("Prepare a source-backed deliverable", node.let { listOf(it) }, runtimes)
+        assertTrue(manifest.capabilities.any { it.runtimeId == "app.models" && it.capabilityId == "model.generate" })
+        assertTrue(manifest.capabilities.any { it.runtimeId == "app.workspace" && it.capabilityId == "workspace.save_artifact" })
+        assertEquals(graph, WorkflowGraph.fromJson(graph.toJson()))
+    }
+
+    @Test fun malformedToolGrantCollectionsAreRejectedInsteadOfSilentlyIgnored() {
+        val malformed = task("draft", "LOCAL_MODEL", "app.models", listOf("model.generate"))
+            .put("toolCapabilities", "app.workspace:workspace.save_artifact")
+        assertTrue(runCatching {
+            WorkflowTaskProposalParser.parse(proposal(listOf(malformed)), "Prepare a deliverable", runtimes)
+        }.isFailure)
+    }
+
+    @Test fun toolGrantsCannotBorrowCapabilitiesFromAnotherRuntime() {
+        val draft = task("draft", "LOCAL_MODEL", "app.models", listOf("model.generate"))
+            .put("toolCapabilities", JSONArray(listOf(
+                JSONObject().put("runtimeId", "app.models").put("capabilityId", "workspace.save_artifact")
+            )))
+        val failure = runCatching {
+            WorkflowTaskProposalParser.parse(proposal(listOf(draft)), "Prepare a deliverable", runtimes)
+        }.exceptionOrNull()
+        assertTrue(failure?.message.orEmpty().contains("app.models:workspace.save_artifact"))
+    }
+
+    @Test fun externalSideEffectToolGrantRequiresApprovalDependencyAndCannotRetry() {
+        val draftWithoutGate = task("send", "LOCAL_MODEL", "app.models", listOf("model.generate"))
+            .put("toolCapabilities", JSONArray(listOf(
+                JSONObject().put("runtimeId", "runtime.browser").put("capabilityId", "browser.submit_prompt")
+            )))
+        assertTrue(runCatching {
+            WorkflowTaskProposalParser.parse(proposal(listOf(draftWithoutGate)), "Send a prompt", runtimes)
+        }.isFailure)
+
+        val approval = task("approval", "USER", "app.approvals", kind = "APPROVAL", externalWrite = true, requiresApproval = true)
+        val send = task("send", "LOCAL_MODEL", "app.models", listOf("model.generate"), listOf("approval"), requiresApproval = true)
+            .put("toolCapabilities", JSONArray(listOf(
+                JSONObject().put("runtimeId", "runtime.browser").put("capabilityId", "browser.submit_prompt")
+            )))
+        val graph = WorkflowTaskProposalParser.parse(proposal(listOf(approval, send)), "Send a prompt", runtimes)
+        assertTrue(graph.nodes.single { it.id == "send" }.externalSideEffect)
+        assertEquals(listOf("approval"), graph.nodes.single { it.id == "send" }.dependsOn)
+
+        val retryableApproval = task("approval", "USER", "app.approvals", kind = "APPROVAL", externalWrite = true, requiresApproval = true)
+        val retryableSend = task("send", "LOCAL_MODEL", "app.models", listOf("model.generate"), listOf("approval"), requiresApproval = true)
+            .put("maxRetries", 1)
+            .put("toolCapabilities", JSONArray(listOf(
+                JSONObject().put("runtimeId", "runtime.browser").put("capabilityId", "browser.submit_prompt")
+            )))
+        assertTrue(runCatching {
+            WorkflowTaskProposalParser.parse(proposal(listOf(retryableApproval, retryableSend)), "Send a prompt", runtimes)
+        }.isFailure)
+    }
+
     @Test fun rejectsCapabilitiesThatExistOnlyOnAnotherRuntime() {
         val raw = proposal(listOf(
             task("inspect", "BROWSER", "runtime.browser", listOf("entity.propose"))
@@ -153,6 +224,14 @@ class WorkflowTaskProposalParserTest {
         ))
         assertTrue(runCatching {
             WorkflowTaskProposalParser.parse(unsafeWrite, "Publish a post", runtimes)
+        }.isFailure)
+    }
+
+    @Test fun rejectsNodeTimeoutsBelowTheExecutionEngineMinimum() {
+        val tooShort = task("short", "LOCAL_MODEL", "app.models", listOf("model.generate"))
+            .put("timeoutMs", 999)
+        assertTrue(runCatching {
+            WorkflowTaskProposalParser.parse(proposal(listOf(tooShort)), "Run a bounded task", runtimes)
         }.isFailure)
     }
 

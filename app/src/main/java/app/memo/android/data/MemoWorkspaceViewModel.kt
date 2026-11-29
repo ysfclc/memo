@@ -17,6 +17,7 @@ import app.memo.android.orchestration.AgentExecutionEventType
 import app.memo.android.orchestration.AgentExecutionResult
 import app.memo.android.orchestration.AgentRunStatus
 import app.memo.android.orchestration.WorkflowGraph
+import app.memo.android.orchestration.WorkGraphScheduler
 import org.json.JSONObject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -44,6 +45,7 @@ class MemoWorkspaceViewModel(application: Application) : AndroidViewModel(applic
     private val vault = EncryptedVault(application)
     private val persistenceQueue = Channel<AppSnapshot>(Channel.CONFLATED)
     private val vaultWriteMutex = Mutex()
+    private val workGraphMutationMutex = Mutex()
     private val preferences = application.getSharedPreferences("synthos_preferences", Application.MODE_PRIVATE)
     private val runtimeRegistry = RuntimeRegistry()
 
@@ -121,10 +123,12 @@ class MemoWorkspaceViewModel(application: Application) : AndroidViewModel(applic
         conversationId: String,
         goal: String,
         modelId: String,
+        executionRunId: String? = null,
         block: suspend (String) -> Unit
     ): Boolean {
         if (conversationId.isBlank() || !_vaultReady.value || agentExecutionJob?.isActive == true) return false
-        val runId = newId()
+        if (executionRunId != null && (executionRunId.isBlank() || executionRunId.length > 128)) return false
+        val runId = executionRunId ?: newId()
         _agentExecutionState.value = AgentExecutionUiState(
             running = true,
             conversationId = conversationId,
@@ -1051,7 +1055,7 @@ class MemoWorkspaceViewModel(application: Application) : AndroidViewModel(applic
     }
 
     /** Start only the next sequential checkpoint. An external-write checkpoint cannot be started through this generic workbench. */
-    fun startJobStep(jobId: String, stepId: String): Result<Unit> {
+    fun startJobStep(jobId: String, stepId: String, runId: String = ""): Result<Unit> {
         if (!_vaultReady.value || _vaultError.value != null) return Result.failure(IllegalStateException("Workspace persistence is unavailable."))
         val current = _snapshot.value
         val job = current.jobs.firstOrNull { it.id == jobId } ?: return Result.failure(IllegalArgumentException("Job no longer exists."))
@@ -1068,13 +1072,105 @@ class MemoWorkspaceViewModel(application: Application) : AndroidViewModel(applic
             snapshot.copy(jobs = snapshot.jobs.map { candidate ->
                 if (candidate.id != jobId) candidate else candidate.copy(
                     status = "RUNNING",
-                    steps = candidate.steps.map { candidateStep -> if (candidateStep.id == stepId) candidateStep.copy(status = "RUNNING", detail = candidateStep.detail.take(1_700) + "\n\nStarted by the user at ${nowMillis()}.", updatedAt = nowMillis()) else candidateStep },
+                    steps = candidate.steps.map { candidateStep -> if (candidateStep.id == stepId) candidateStep.copy(
+                        status = "RUNNING",
+                        detail = candidateStep.detail.take(1_700) + "\n\nStarted by the user at ${nowMillis()}.",
+                        evidence = if (runId.isNotBlank()) "run:$runId" else candidateStep.evidence,
+                        updatedAt = nowMillis()
+                    ) else candidateStep },
                     resultSummary = "A checkpoint is active. Memo is not acting outside this screen; record a real outcome before moving on.",
                     updatedAt = nowMillis()
                 )
             }).withActivity("Started checkpoint: ${step.title}", jobId)
         }
         return Result.success(Unit)
+    }
+
+    /**
+     * Settle an eligible Work checkpoint only after its shared agent run has ended and
+     * the private artifact can be read back with exact run/source-message provenance.
+     */
+    suspend fun finishAgentWorkStepDurably(
+        jobId: String,
+        stepId: String,
+        runId: String,
+        artifactId: String,
+        detail: String
+    ): Result<Unit> {
+        if (!_vaultReady.value) return Result.failure(IllegalStateException("Unlock the workspace before finishing this checkpoint."))
+        _vaultError.value?.let { return Result.failure(IllegalStateException("Encrypted workspace persistence is unavailable: $it")) }
+        val current = _snapshot.value
+        val job = current.jobs.firstOrNull { it.id == jobId }
+            ?: return Result.failure(IllegalArgumentException("Work item no longer exists."))
+        val step = job.steps.firstOrNull { it.id == stepId }
+            ?: return Result.failure(IllegalArgumentException("Work checkpoint no longer exists."))
+        if (step.checkpointKind != "LOCAL_MODEL" || step.status != "RUNNING") {
+            return Result.failure(IllegalStateException("Only the active eligible local-model checkpoint can be settled by this execution path."))
+        }
+        if (runId.isBlank() || runId.length > 128) {
+            return Result.failure(IllegalArgumentException("A valid durable Memo run ID is required."))
+        }
+        val artifact = current.evidence.firstOrNull { it.id == artifactId && it.kind == "STUDIO_ARTIFACT" }
+        val metadata = artifact?.let { runCatching { JSONObject(it.metadata) }.getOrNull() }
+        val verifiedArtifact = artifact != null && metadata != null &&
+            metadata.optString("origin") == "MEMO_AGENT" &&
+            metadata.optString("runId") == runId &&
+            metadata.optString("sourceConversationId") == job.sourceConversationId &&
+            metadata.optString("sourceMessageId") == job.sourceMessageId
+        val nextStepStatus = if (verifiedArtifact) "NEEDS_REVIEW" else "FAILED"
+        val evidence = if (verifiedArtifact) "evidence:$artifactId; run:$runId" else "run:$runId"
+        val explanation = detail.trim().take(1_600).ifBlank {
+            if (verifiedArtifact) "A private draft was saved. Review the artifact before accepting this checkpoint."
+            else "No artifact with verified run and source provenance was saved. The checkpoint was not completed."
+        }
+        val updatedStep = step.copy(
+            status = nextStepStatus,
+            detail = explanation,
+            evidence = evidence,
+            updatedAt = nowMillis()
+        )
+        val updatedJob = job.copy(
+            status = if (verifiedArtifact) "WAITING_FOR_USER" else "FAILED",
+            steps = job.steps.map { if (it.id == stepId) updatedStep else it },
+            resultSummary = if (verifiedArtifact) {
+                "The shared Memo execution saved a private draft. Review its exact evidence before recording the checkpoint outcome."
+            } else {
+                "The shared Memo execution did not produce a read-back-verified artifact. Inspect the run transcript before retrying."
+            },
+            updatedAt = nowMillis()
+        )
+        _snapshot.value = current.copy(
+            jobs = current.jobs.map { if (it.id == jobId) updatedJob else it }
+        ).withActivity(
+            if (verifiedArtifact) "Shared Memo execution saved a reviewable Work artifact: ${job.title}" else "Shared Memo execution did not verify a Work artifact: ${job.title}",
+            jobId,
+            if (verifiedArtifact) "INFO" else "WARN"
+        )
+        return try {
+            val persisted = withContext(Dispatchers.IO) { persistLatestSnapshotAndReadSafely() }
+            val savedJob = persisted?.jobs?.firstOrNull { it.id == jobId }
+            val savedStep = savedJob?.steps?.firstOrNull { it.id == stepId }
+            val savedArtifact = if (verifiedArtifact) persisted?.evidence?.firstOrNull { it.id == artifactId } else null
+            val verified = savedStep?.status == nextStepStatus &&
+                savedStep?.evidence == evidence &&
+                savedStep?.detail == explanation &&
+                savedJob?.status == updatedJob.status &&
+                (!verifiedArtifact || savedArtifact?.let {
+                    val savedMetadata = runCatching { JSONObject(it.metadata) }.getOrNull()
+                    savedMetadata != null &&
+                        savedMetadata.optString("runId") == runId &&
+                        savedMetadata.optString("sourceConversationId") == job.sourceConversationId &&
+                        savedMetadata.optString("sourceMessageId") == job.sourceMessageId
+                } == true)
+            if (verified) Result.success(Unit)
+            else Result.failure(IllegalStateException("The Work checkpoint state and artifact reference could not be read back from the encrypted workspace."))
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Throwable) {
+            val message = safeError(error, "The encrypted workspace could not settle this Work checkpoint.")
+            _vaultError.value = message
+            Result.failure(IllegalStateException(message, error))
+        }
     }
 
     /** Save a user-reported result for a local checkpoint. External-write steps require the real approval/runtime flow and are never completed by this shortcut. */
@@ -1109,6 +1205,268 @@ class MemoWorkspaceViewModel(application: Application) : AndroidViewModel(applic
             }).withActivity("User recorded checkpoint outcome: ${step.title}", jobId, if (allComplete) "INFO" else "INFO")
         }
         return Result.success(Unit)
+    }
+
+    /**
+     * Start a source-linked graph execution. The initial journal is written to the encrypted vault
+     * and read back before the caller is allowed to dispatch any node.
+     */
+    suspend fun startWorkGraphExecution(
+        jobId: String,
+        targetNodeId: String,
+        targetInvocationId: String
+    ): Result<String> {
+        val job = _snapshot.value.jobs.firstOrNull { it.id == jobId }
+            ?: return Result.failure(IllegalArgumentException("Work item no longer exists."))
+        val source = _snapshot.value.conversations.firstOrNull { it.id == job.sourceConversationId }
+            ?: return Result.failure(IllegalStateException("The originating Talk conversation no longer exists."))
+        if (source.messages.none { it.id == job.sourceMessageId && it.role == "USER" }) {
+            return Result.failure(IllegalStateException("The exact originating USER message no longer exists."))
+        }
+        val journal = runCatching {
+            require(targetNodeId.isNotBlank() && targetInvocationId.isNotBlank() && targetInvocationId.length <= 128) {
+                "A target node and invocation identity are required to start this Work graph."
+            }
+            WorkGraphExecutionRecord.createFor(
+                job,
+                invocationIdFactory = { nodeId -> if (nodeId == targetNodeId) targetInvocationId else newId() }
+            ).also { created ->
+                require(created.invocations.any { it.nodeId == targetNodeId && it.invocationId == targetInvocationId }) {
+                    "The target workflow node is not present in the validated graph."
+                }
+            }
+        }.getOrElse { return Result.failure(it) }
+        val committed = commitWorkGraphJournal(jobId, null) { current, existing ->
+            require(existing == null && current.executionJournalJson.isBlank()) {
+                "This Work item already has an execution journal. Review it instead of starting a duplicate run."
+            }
+            require(current.status in setOf("DRAFT", "READY")) {
+                "Only a draft or explicitly ready Work item can start a new graph execution."
+            }
+            journal
+        }
+        return committed.map { it.id }
+    }
+
+    /** Return the next graph-derived decision. JobStepRecord order is never consulted. */
+    fun nextWorkGraphDecision(jobId: String): Result<WorkGraphScheduler.Decision> {
+        val job = _snapshot.value.jobs.firstOrNull { it.id == jobId }
+            ?: return Result.failure(IllegalArgumentException("Work item no longer exists."))
+        if (job.executionJournalJson.isBlank()) {
+            return Result.failure(IllegalStateException("Start this source-linked Work graph before scheduling nodes."))
+        }
+        return runCatching {
+            val decision = WorkGraphScheduler.next(job, WorkGraphExecutionRecord.fromJson(job.executionJournalJson))
+            val invocationId = when (decision) {
+                is WorkGraphScheduler.Decision.Eligible -> decision.invocationId
+                is WorkGraphScheduler.Decision.Ready -> decision.invocationId
+                else -> ""
+            }
+            val priorRun = _snapshot.value.agentRuns.firstOrNull { it.id == invocationId }
+            if (priorRun != null && priorRun.status in setOf("NEEDS_REVIEW", "FAILED", "COMPLETED", "LIMIT_REACHED", "CANCELLED")) {
+                WorkGraphScheduler.Decision.Stopped(
+                    "This node already has a terminal Memo run record. Review that run before creating a new invocation."
+                )
+            } else decision
+        }
+    }
+
+    /** Make a dependency-satisfied node READY and verify that transition in encrypted storage. */
+    suspend fun markWorkGraphNodeReadyDurably(jobId: String, executionId: String, nodeId: String): Result<Unit> =
+        commitWorkGraphJournal(jobId, executionId) { _, journal ->
+            requireNotNull(journal).markReady(nodeId)
+        }.map { Unit }
+
+    /**
+     * Persist the exact input digest before an adapter is invoked. The input itself is not copied
+     * into the execution journal; only its SHA-256 binding is retained.
+     */
+    suspend fun prepareWorkGraphNodeDurably(
+        jobId: String,
+        executionId: String,
+        nodeId: String,
+        exactInput: String
+    ): Result<Unit> {
+        if (exactInput.isBlank() || exactInput.length > 24_000) {
+            return Result.failure(IllegalArgumentException("A non-empty, bounded node input is required."))
+        }
+        val inputHash = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(exactInput.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it.toInt() and 0xff) }
+        return commitWorkGraphJournal(jobId, executionId) { _, journal ->
+            requireNotNull(journal).prepare(nodeId, inputHash)
+        }.map { Unit }
+    }
+
+    /** Persist RUNNING and read it back before the caller invokes the registered capability adapter. */
+    suspend fun startWorkGraphNodeDurably(
+        jobId: String,
+        executionId: String,
+        nodeId: String
+    ): Result<Unit> = commitWorkGraphJournal(jobId, executionId) { _, journal ->
+        requireNotNull(journal).start(nodeId)
+    }.map { Unit }
+
+    /**
+     * Settle a dispatched node. SUCCEEDED requires a VerifiedWorkOutput, which can only be created
+     * after the adapter reads its persisted result back and confirms the SHA-256 digest.
+     */
+    suspend fun finishWorkGraphNodeDurably(
+        jobId: String,
+        executionId: String,
+        nodeId: String,
+        outcome: String,
+        verifiedOutput: VerifiedWorkOutput? = null,
+        error: String = ""
+    ): Result<Unit> = commitWorkGraphJournal(jobId, executionId) { _, journal ->
+        requireNotNull(journal).finish(nodeId, outcome, verifiedOutput, error)
+    }.map { Unit }
+
+    /**
+     * Reopen the encrypted vault and independently recompute a saved Studio artifact digest.
+     * This is the only supported output verifier for the first local-model Work adapter.
+     */
+    suspend fun verifyWorkArtifactOutputDurably(
+        artifactId: String,
+        runId: String,
+        sourceConversationId: String,
+        sourceMessageId: String
+    ): Result<VerifiedWorkOutput> {
+        if (!_vaultReady.value) return Result.failure(IllegalStateException("Unlock the workspace before verifying Work output."))
+        _vaultError.value?.let { return Result.failure(IllegalStateException("Encrypted workspace persistence is unavailable: $it")) }
+        return try {
+            vaultWriteMutex.lock()
+            try {
+                val persisted = withContext(Dispatchers.IO) { vault.read() }
+                    ?: throw IllegalStateException("The encrypted workspace could not be reopened to verify the Work artifact.")
+                val artifact = persisted.evidence.firstOrNull { it.id == artifactId && it.kind == "STUDIO_ARTIFACT" }
+                    ?: throw IllegalStateException("The saved Work artifact is missing from encrypted storage.")
+                val metadata = JSONObject(artifact.metadata)
+                require(metadata.optString("origin") == "MEMO_AGENT") { "The saved output was not created by the shared Memo agent." }
+                require(metadata.optString("runId") == runId) { "The saved output belongs to a different execution run." }
+                require(metadata.optString("sourceConversationId") == sourceConversationId &&
+                    metadata.optString("sourceMessageId") == sourceMessageId) {
+                    "The saved output is not bound to the exact source USER message."
+                }
+                val sourceMessage = persisted.conversations
+                    .firstOrNull { it.id == sourceConversationId }
+                    ?.messages?.firstOrNull { it.id == sourceMessageId && it.role == "USER" }
+                    ?: throw IllegalStateException("The exact source USER message is missing from encrypted storage.")
+                val observedSourceDigest = java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(sourceMessage.content.take(2_000).toByteArray(Charsets.UTF_8))
+                    .joinToString("") { "%02x".format(it.toInt() and 0xff) }
+                require(metadata.optString("sourceExcerptDigest") == observedSourceDigest) {
+                    "The saved output was produced from a different version of the source USER message."
+                }
+                val observed = StudioArtifactPolicy.prepare(
+                    artifact.title,
+                    metadata.optString("artifactType"),
+                    artifact.content
+                ).contentDigest
+                val expected = metadata.optString("contentDigest")
+                Result.success(VerifiedWorkOutput.verifyObserved("evidence:${artifact.id}", expected, observed))
+            } finally {
+                vaultWriteMutex.unlock()
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Throwable) {
+            Result.failure<VerifiedWorkOutput>(IllegalStateException(safeError(error, "The Work artifact could not be independently verified."), error))
+        }
+    }
+
+    /**
+     * Serialize graph transitions, write the full encrypted snapshot, reopen it, and verify the
+     * exact journal bytes and graph/source binding before reporting success to the dispatcher.
+     */
+    private suspend fun commitWorkGraphJournal(
+        jobId: String,
+        expectedExecutionId: String?,
+        transform: (WorkJobRecord, WorkGraphExecutionRecord?) -> WorkGraphExecutionRecord
+    ): Result<WorkGraphExecutionRecord> {
+        if (!_vaultReady.value) return Result.failure(IllegalStateException("Unlock the workspace before executing Work."))
+        _vaultError.value?.let { return Result.failure(IllegalStateException("Encrypted workspace persistence is unavailable: $it")) }
+        return try {
+            workGraphMutationMutex.lock()
+            try {
+                vaultWriteMutex.lock()
+                try {
+                    val current = _snapshot.value
+                    val job = current.jobs.firstOrNull { it.id == jobId }
+                        ?: return Result.failure(IllegalArgumentException("Work item no longer exists."))
+                    val source = current.conversations.firstOrNull { it.id == job.sourceConversationId }
+                    require(source?.messages?.any { it.id == job.sourceMessageId && it.role == "USER" } == true) {
+                        "The exact source USER message is no longer available; this Work graph cannot continue."
+                    }
+                    val existing = job.executionJournalJson.takeIf { it.isNotBlank() }
+                        ?.let { WorkGraphExecutionRecord.fromJson(it) }
+                    if (expectedExecutionId == null) {
+                        require(existing == null) { "An execution journal already exists for this Work item." }
+                    } else {
+                        require(existing?.id == expectedExecutionId) { "The active execution identity changed. Reopen Work before continuing." }
+                    }
+                    existing?.validateFor(job)
+                    val next = transform(job, existing)
+                    next.validateFor(job)
+                    val serialized = next.toJson()
+                    val jobStatus = when (next.status) {
+                        WorkGraphExecutionRecord.STATUS_COMPLETED ->
+                            if (job.steps.any { it.status == "NEEDS_REVIEW" }) "WAITING_FOR_USER" else "SUCCEEDED"
+                        WorkGraphExecutionRecord.STATUS_FAILED -> "FAILED"
+                        WorkGraphExecutionRecord.STATUS_CANCELLED -> "WAITING_FOR_USER"
+                        WorkGraphExecutionRecord.STATUS_NEEDS_REVIEW,
+                        WorkGraphExecutionRecord.STATUS_WAITING_FOR_APPROVAL -> "WAITING_FOR_USER"
+                        else -> if (job.steps.any { it.status == "NEEDS_REVIEW" }) "WAITING_FOR_USER" else "RUNNING"
+                    }
+                    val summary = when (next.status) {
+                        WorkGraphExecutionRecord.STATUS_COMPLETED -> "Every workflow node completed with verified output."
+                        WorkGraphExecutionRecord.STATUS_FAILED -> "A workflow node failed. Inspect its recorded error and evidence before deciding what to do next."
+                        WorkGraphExecutionRecord.STATUS_CANCELLED -> "Workflow execution was cancelled. No unfinished node was replayed."
+                        WorkGraphExecutionRecord.STATUS_NEEDS_REVIEW -> "A workflow node has an uncertain or unverified outcome. Review its evidence before continuing."
+                        WorkGraphExecutionRecord.STATUS_WAITING_FOR_APPROVAL -> "A workflow node is waiting at an explicit approval boundary."
+                        else -> "Workflow execution is active. Nodes are scheduled from their declared dependencies."
+                    }
+                    val updatedJob = job.copy(
+                        status = jobStatus,
+                        executionJournalJson = serialized,
+                        resultSummary = summary,
+                        updatedAt = nowMillis()
+                    )
+                    val candidate = current.copy(
+                        jobs = current.jobs.map { if (it.id == jobId) updatedJob else it }
+                    ).withActivity("Work graph journal updated: ${next.status.lowercase(Locale.ROOT)}", jobId)
+                    _snapshot.value = candidate
+                    withContext(Dispatchers.IO) {
+                        vault.write(candidate)
+                        val latest = _snapshot.value
+                        if (latest !== candidate) vault.write(latest)
+                        val reopened = vault.read()
+                            ?: throw IllegalStateException("The encrypted workspace could not be reopened after a Work transition.")
+                        val saved = reopened.jobs.firstOrNull { it.id == jobId }
+                            ?: throw IllegalStateException("The Work item was not present after the encrypted write.")
+                        require(saved.executionJournalJson == serialized) {
+                            "The exact Work execution journal could not be read back from encrypted storage."
+                        }
+                        val savedJournal = WorkGraphExecutionRecord.fromJson(saved.executionJournalJson)
+                        savedJournal.validateFor(saved)
+                        require(savedJournal.id == next.id && savedJournal.status == next.status) {
+                            "The Work execution journal read-back does not match the requested transition."
+                        }
+                    }
+                    Result.success(next)
+                } finally {
+                    vaultWriteMutex.unlock()
+                }
+            } finally {
+                workGraphMutationMutex.unlock()
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Throwable) {
+            val message = safeError(error, "The Work execution transition could not be persisted and verified.")
+            _vaultError.value = message
+            Result.failure(IllegalStateException(message, error))
+        }
     }
 
     /** Persist a model-proposed, runtime-validated dynamic workflow and verify it by reopening the encrypted vault. No node is executed here. */
