@@ -15,6 +15,12 @@ data class WorkflowBudget(
     val maxExternalWrites: Int = 1
 )
 
+/** A callable tool grant owned by an exact runtime; separate from the node's intelligence provider. */
+data class WorkflowCapabilityRef(
+    val runtimeId: String,
+    val capabilityId: String
+)
+
 /**
  * One bounded unit of work in a Memo workflow.
  *
@@ -38,7 +44,9 @@ data class TaskSpec(
     val externalSideEffect: Boolean = false,
     val timeoutMs: Long = 120_000,
     val maxRetries: Int = 0,
-    val idempotencyKey: String
+    val idempotencyKey: String,
+    /** Explicit cross-runtime action tools the node may invoke; never inferred from its model/provider. */
+    val toolCapabilities: List<WorkflowCapabilityRef> = emptyList()
 )
 
 /** Source compatibility for existing v1 graph readers and callers. */
@@ -70,6 +78,11 @@ data class WorkflowGraph(
                         put("participant", node.participant.name)
                         put("runtimeId", node.runtimeId)
                         put("requiredCapabilities", JSONArray(node.requiredCapabilities))
+                        put("toolCapabilities", JSONArray().apply {
+                            node.toolCapabilities.forEach { grant ->
+                                put(JSONObject().put("runtimeId", grant.runtimeId).put("capabilityId", grant.capabilityId))
+                            }
+                        })
                         put("dependsOn", JSONArray(node.dependsOn))
                         put("inputContract", node.inputContract)
                         put("outputContract", node.outputContract)
@@ -107,6 +120,13 @@ data class WorkflowGraph(
                     participant = WorkflowParticipant.valueOf(row.optString("participant")),
                     runtimeId = row.optString("runtimeId", "").take(120),
                     requiredCapabilities = strings("requiredCapabilities"),
+                    toolCapabilities = (0 until (row.optJSONArray("toolCapabilities")?.length() ?: 0)).map { grantIndex ->
+                        val grant = row.getJSONArray("toolCapabilities").getJSONObject(grantIndex)
+                        WorkflowCapabilityRef(
+                            runtimeId = grant.optString("runtimeId", "").take(120),
+                            capabilityId = grant.optString("capabilityId", "").take(120)
+                        )
+                    },
                     dependsOn = strings("dependsOn"),
                     inputContract = row.optString("inputContract", "").take(1_000),
                     outputContract = row.optString("outputContract", "").take(1_000),
@@ -181,6 +201,13 @@ object WorkflowGraphValidator {
             require(node.runtimeId.matches(Regex("[a-z0-9][a-z0-9._-]{0,119}"))) { "Workflow task runtime is missing or invalid." }
             require(node.inputContract.isNotBlank() && node.outputContract.isNotBlank() && node.inputContract.length <= 1_000 && node.outputContract.length <= 1_000 && node.postcondition.isNotBlank() && node.postcondition.length <= 1_000) { "Workflow task input, output and postcondition contracts are required and bounded." }
             require(node.requiredCapabilities.distinct().size == node.requiredCapabilities.size) { "Workflow task capability requirements must be unique." }
+            require(node.toolCapabilities.size <= 20 &&
+                node.toolCapabilities.map { it.runtimeId to it.capabilityId }.distinct().size == node.toolCapabilities.size &&
+                node.toolCapabilities.all { grant ->
+                    grant.runtimeId.matches(Regex("[a-z0-9][a-z0-9._-]{0,119}")) &&
+                        grant.capabilityId.matches(Regex("[a-z0-9._-]{1,120}"))
+                }
+            ) { "Workflow tool capability grants are invalid, duplicated or exceed their limit." }
             require(node.dependsOn.distinct().size == node.dependsOn.size && node.id !in node.dependsOn && node.dependsOn.all { it in known }) { "Workflow dependencies contain an unknown, duplicate or self reference." }
             require(node.requiredCapabilities.size <= 20 && node.requiredCapabilities.all { it.matches(Regex("[a-z0-9._-]{1,120}")) }) { "Invalid workflow capability requirement." }
             require(node.timeoutMs in 1..600_000 && node.maxRetries in 0..3) { "Workflow node execution limits are outside safe bounds." }
@@ -193,7 +220,7 @@ object WorkflowGraphValidator {
             }
             if (node.externalSideEffect) require(
                 node.requiresApproval && node.kind != WorkflowNodeKind.APPROVAL &&
-                    node.requiredCapabilities.isNotEmpty() && node.maxRetries == 0
+                    (node.requiredCapabilities.isNotEmpty() || node.toolCapabilities.isNotEmpty()) && node.maxRetries == 0
             ) { "External side-effect tasks must be approval-gated and non-retrying." }
             if (node.requiresApproval && node.kind != WorkflowNodeKind.APPROVAL) {
                 require(node.maxRetries == 0) { "Approval-gated task '${node.id}' cannot be automatically retried." }
@@ -232,6 +259,8 @@ object WorkflowGraphCompiler {
         val resolvedTasks = tasks.map { task ->
             val externalSideEffect = task.requiredCapabilities.any { capabilityId ->
                 capabilitiesByRuntime[task.runtimeId to capabilityId]?.externalSideEffect == true
+            } || task.toolCapabilities.any { grant ->
+                capabilitiesByRuntime[grant.runtimeId to grant.capabilityId]?.externalSideEffect == true
             }
             task.copy(externalSideEffect = externalSideEffect)
         }
@@ -251,6 +280,17 @@ object WorkflowGraphCompiler {
                 if (capability.externalSideEffect) {
                     require(task.requiresApproval) {
                         "External side-effect task '${task.id}' must require explicit approval."
+                    }
+                }
+            }
+            task.toolCapabilities.forEach { grant ->
+                val capability = capabilitiesByRuntime[grant.runtimeId to grant.capabilityId]
+                    ?: throw IllegalArgumentException(
+                        "Task '${task.id}' requires tool capability '${grant.capabilityId}' that is not registered on runtime '${grant.runtimeId}'."
+                    )
+                if (capability.requiresUserApproval || capability.externalSideEffect) {
+                    require(task.requiresApproval && task.maxRetries == 0) {
+                        "Approval-gated tool '${grant.capabilityId}' requires a dedicated approval dependency and zero retries."
                     }
                 }
             }
