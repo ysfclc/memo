@@ -1520,7 +1520,9 @@ private fun launchSharedWorkStepExecution(
             }
         }
         if (graphExecutionId.isBlank()) {
-            onShowMessage("The active Work graph execution identity is missing.")
+            val reason = "The active Work graph execution identity is missing."
+            viewModel.updateJobStatus(freshJob.id, "WAITING_FOR_USER", reason)
+            onShowMessage(reason)
             return@launchAgentExecution
         }
         val decision = viewModel.nextWorkGraphDecision(freshJob.id).getOrElse {
@@ -1539,7 +1541,9 @@ private fun launchSharedWorkStepExecution(
                 return@launchAgentExecution
             }
             readyDecision = viewModel.nextWorkGraphDecision(freshJob.id).getOrElse {
-                onShowMessage(it.message ?: "The graph readiness transition could not be read back.")
+                val reason = it.message ?: "The graph readiness transition could not be read back."
+                viewModel.updateJobStatus(freshJob.id, "WAITING_FOR_USER", reason)
+                onShowMessage(reason)
                 return@launchAgentExecution
             }
         }
@@ -1607,7 +1611,9 @@ private fun launchSharedWorkStepExecution(
                 return@launchAgentExecution
             }
         } else if (freshStep.status != "RUNNING") {
-            onShowMessage("The Work checkpoint changed before execution. Reopen Work and inspect its state.")
+            val reason = "The Work checkpoint changed before execution. Reopen Work and inspect its state."
+            viewModel.updateJobStatus(freshJob.id, "WAITING_FOR_USER", reason)
+            onShowMessage(reason)
             return@launchAgentExecution
         }
         val preparedNode = viewModel.prepareWorkGraphNodeDurably(
