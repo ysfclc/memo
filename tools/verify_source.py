@@ -657,6 +657,8 @@ for marker in (
     "vault.write(candidate)",
     "vault.read()",
     "saved.executionJournalJson == serialized",
+    'metadata.optString("sourceExcerptDigest") == observedSourceDigest',
+    "The saved output was produced from a different version of the source USER message.",
     "VerifiedWorkOutput? = null",
 ):
     if marker not in workspace_view_model:
