@@ -100,8 +100,20 @@ class AgentWorkPlanPolicyTest {
     @Test
     fun graphNodeIdentitySurvivesEncryptedWorkspaceSnapshotSerialization() {
         val job = AgentWorkPlanPolicy.prepare("Plan", graph(), "conversation-1", "message-1")
-        val restored = AppSnapshot.fromJson(AppSnapshot(jobs = listOf(job)).toJson())
+        val legacyJob = job.copy(steps = job.steps.map { it.copy(workflowNodeId = "") })
+        val restored = AppSnapshot.fromJson(AppSnapshot(jobs = listOf(legacyJob)).toJson())
         assertEquals(job.steps.map { it.workflowNodeId }, restored.jobs.single().steps.map { it.workflowNodeId })
+    }
+
+    @Test
+    fun legacyNodeIdentityMigrationRejectsEditedOrMisalignedCheckpointProjection() {
+        val job = AgentWorkPlanPolicy.prepare("Plan", graph(), "conversation-1", "message-1")
+        val legacyJob = job.copy(steps = job.steps.map { it.copy(workflowNodeId = "") })
+        val edited = legacyJob.copy(steps = legacyJob.steps.mapIndexed { index, step ->
+            if (index == 1) step.copy(title = "Changed by user") else step
+        })
+        val migrated = AgentWorkPlanPolicy.bindLegacyCheckpointIdentities(edited)
+        assertTrue(migrated.steps.all { it.workflowNodeId.isBlank() })
     }
 
     @Test
