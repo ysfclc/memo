@@ -301,8 +301,8 @@ if "capabilityRefs(row)" not in workflow_parser or "toolCapabilities = toolCapab
     fail("untrusted workflow parser does not preserve cross-runtime tool grants")
 if "task.toolCapabilities.map { it.runtimeId to it.capabilityId }" not in capability_compiler:
     fail("capability manifest does not bind tool grants to their exact runtime IDs")
-if "Tool capabilities:" not in work_plan_policy:
-    fail("Work checkpoint projection does not expose granted tool capabilities")
+if "Tool capabilities:" not in work_plan_policy or "legacyLocalModelProjection" not in work_plan_policy:
+    fail("Work checkpoint projection does not bind tool grants or preserve legacy review-only records")
 work_tool_adapters = (ROOT / "app/src/main/java/app/memo/android/ai/MemoWorkspaceAgentTools.kt").read_text()
 work_ui = (ROOT / "app/src/main/java/app/memo/android/ui/WorkspaceScreens.kt").read_text()
 for marker in (
@@ -317,6 +317,7 @@ for marker in (
     "toolCapabilities = workflowNode.toolCapabilities",
     "ONLY CALLABLE TOOLS:",
     "maxToolCalls = workflowNode.toolCapabilities.size",
+    'WorkflowCapabilityRef("app.workspace", "workspace.save_artifact") !in workflowNode.toolCapabilities',
 ):
     if marker not in work_ui:
         fail(f"Work dispatch does not bind its shared engine to node tool grants: {marker}")
