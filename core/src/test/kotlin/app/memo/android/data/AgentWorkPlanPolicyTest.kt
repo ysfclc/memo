@@ -131,6 +131,28 @@ class AgentWorkPlanPolicyTest {
     }
 
     @Test
+    fun toolCapabilityGrantsAreVisibleAndBoundIntoTheCheckpointProjection() {
+        val original = graph()
+        val withToolGrant = original.copy(nodes = original.nodes.map { node ->
+            if (node.id == "draft") node.copy(
+                toolCapabilities = listOf(
+                    app.memo.android.orchestration.WorkflowCapabilityRef("app.workspace", "workspace.save_artifact")
+                )
+            ) else node
+        })
+        val job = AgentWorkPlanPolicy.prepare("Plan", withToolGrant, "conversation-1", "message-1")
+        assertTrue(AgentWorkPlanPolicy.hasValidCheckpointProjection(job))
+        val draft = job.steps.single { it.workflowNodeId == "draft" }
+        assertTrue(draft.detail.contains("Tool capabilities: app.workspace:workspace.save_artifact"))
+        val tampered = job.copy(steps = job.steps.map { step ->
+            if (step.workflowNodeId == "draft") step.copy(
+                detail = step.detail.replace("workspace.save_artifact", "workspace.save_note")
+            ) else step
+        })
+        assertTrue(!AgentWorkPlanPolicy.hasValidCheckpointProjection(tampered))
+    }
+
+    @Test
     fun rejectsMissingSourceAndInvalidTitle() {
         assertTrue(runCatching {
             AgentWorkPlanPolicy.prepare("Plan", graph(), "", "message-1")
