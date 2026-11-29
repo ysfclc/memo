@@ -1436,6 +1436,7 @@ private fun launchSharedWorkStepExecution(
         workflowNode.participant != WorkflowParticipant.LOCAL_MODEL ||
         workflowNode.runtimeId != "app.models" ||
         workflowNode.requiredCapabilities != listOf("model.generate") ||
+        app.memo.android.orchestration.WorkflowCapabilityRef("app.workspace", "workspace.save_artifact") !in workflowNode.toolCapabilities ||
         workflowNode.requiresApproval ||
         workflowNode.externalWrite ||
         workflowNode.externalSideEffect
