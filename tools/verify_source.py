@@ -317,7 +317,7 @@ for marker in (
 for marker in (
     "toolCapabilities = workflowNode.toolCapabilities",
     "ONLY CALLABLE TOOLS:",
-    "maxToolCalls = workflowNode.toolCapabilities.size",
+    "maxToolCalls = budgetAllowance.maxToolCalls",
     'WorkflowCapabilityRef("app.workspace", "workspace.save_artifact") !in workflowNode.toolCapabilities',
     "supportsWorkStepTools(workflowNode.toolCapabilities)",
 ):
