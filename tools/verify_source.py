@@ -281,6 +281,39 @@ for marker in (
         fail(f"dependency-aware Work scheduler regression coverage is missing: {marker}")
 print("PASS: Work scheduler selects graph nodes by persisted dependencies and stops on approval, recovery or review boundaries")
 
+workflow_graph = (ROOT / "core/src/main/kotlin/app/memo/android/orchestration/WorkflowGraph.kt").read_text()
+workflow_parser = (ROOT / "core/src/main/kotlin/app/memo/android/orchestration/WorkflowTaskProposalParser.kt").read_text()
+capability_compiler = (ROOT / "core/src/main/kotlin/app/memo/android/orchestration/CapabilityCompiler.kt").read_text()
+work_plan_policy = (ROOT / "core/src/main/kotlin/app/memo/android/data/AgentWorkPlanPolicy.kt").read_text()
+workflow_parser_test = (ROOT / "core/src/test/kotlin/app/memo/android/orchestration/WorkflowTaskProposalParserTest.kt").read_text()
+work_plan_policy_test = (ROOT / "core/src/test/kotlin/app/memo/android/data/AgentWorkPlanPolicyTest.kt").read_text()
+for marker in (
+    "data class WorkflowCapabilityRef(",
+    "val toolCapabilities: List<WorkflowCapabilityRef>",
+    'put("toolCapabilities"',
+    'row.optJSONArray("toolCapabilities")',
+    "task.toolCapabilities.any",
+    "Task '\${task.id}' requires tool capability",
+):
+    if marker not in workflow_graph:
+        fail(f"workflow graph is missing explicit cross-runtime tool grant support: {marker}")
+if "capabilityRefs(row)" not in workflow_parser or "toolCapabilities = toolCapabilities" not in workflow_parser:
+    fail("untrusted workflow parser does not preserve cross-runtime tool grants")
+if "task.toolCapabilities.map { it.runtimeId to it.capabilityId }" not in capability_compiler:
+    fail("capability manifest does not bind tool grants to their exact runtime IDs")
+if "Tool capabilities:" not in work_plan_policy:
+    fail("Work checkpoint projection does not expose granted tool capabilities")
+for marker in (
+    "crossRuntimeToolGrantsAreResolvedAndPersistedSeparatelyFromTheModelRuntime",
+    "toolGrantsCannotBorrowCapabilitiesFromAnotherRuntime",
+    "externalSideEffectToolGrantRequiresApprovalDependencyAndCannotRetry",
+):
+    if marker not in workflow_parser_test:
+        fail(f"cross-runtime tool grant parser regression coverage is missing: {marker}")
+if "toolCapabilityGrantsAreVisibleAndBoundIntoTheCheckpointProjection" not in work_plan_policy_test:
+    fail("Work checkpoint projection lacks exact tool-grant integrity regression coverage")
+print("PASS: workflow proposals bind callable tools to exact runtimes separately from intelligence providers")
+
 if "import app.memo.android.orchestration.AgentExecutionEventType" not in agent_broker:
     fail("the ViewModel run closeout must import the engine event types it compares")
 if "fun launchAgentExecution(conversationId: String, block: suspend () -> Unit)" in agent_broker:
