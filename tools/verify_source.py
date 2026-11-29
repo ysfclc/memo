@@ -665,16 +665,20 @@ for marker in (
     'val workflowNodeId: String = ""',
     'put("workflowNodeId", step.workflowNodeId.take(128))',
     'workflowNodeId = step.safeString("workflowNodeId").take(128)',
+    "map(AgentWorkPlanPolicy::bindLegacyCheckpointIdentities)",
 ):
     if marker not in agent_models:
         fail(f"Work checkpoint to graph-node identity persistence is missing: {marker}")
 for marker in (
     "workflowNodeId = node.id",
+    "fun bindLegacyCheckpointIdentities(job: WorkJobRecord): WorkJobRecord",
+    "if (!aligned) return job",
 ):
     if marker not in agent_work_plan_policy:
         fail(f"Dynamic Work checkpoint does not retain its graph node identity: {marker}")
 for marker in (
     "graphNodeIdentitySurvivesEncryptedWorkspaceSnapshotSerialization",
+    "legacyNodeIdentityMigrationRejectsEditedOrMisalignedCheckpointProjection",
 ):
     if marker not in agent_work_plan_tests:
         fail(f"Work graph node identity serialization regression coverage is missing: {marker}")
