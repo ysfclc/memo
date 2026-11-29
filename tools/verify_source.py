@@ -333,6 +333,26 @@ if "toolCapabilityGrantsAreVisibleAndBoundIntoTheCheckpointProjection" not in wo
     fail("Work checkpoint projection lacks exact tool-grant integrity regression coverage")
 print("PASS: workflow proposals bind callable tools to exact runtimes separately from intelligence providers")
 
+work_budget = (ROOT / "core/src/main/kotlin/app/memo/android/orchestration/WorkGraphBudgetPolicy.kt").read_text()
+work_budget_test = (ROOT / "core/src/test/kotlin/app/memo/android/orchestration/WorkGraphBudgetPolicyTest.kt").read_text()
+for marker in (
+    "journal.validateFor(job)",
+    "journal.invocations.map { it.invocationId }.toSet()",
+    "val remainingModelCalls = graph.budget.maxModelCalls - usedModelCalls",
+    "val remainingDurationMs = graph.budget.maxDurationMs - elapsedMs",
+    "The Work graph has exhausted its model-call budget.",
+):
+    if marker not in work_budget:
+        fail(f"durable Work graph budget accounting is missing: {marker}")
+for marker in (
+    "allowanceSubtractsOnlyRunsOwnedByThisGraphAndBoundsTheSelectedNode",
+    "allowanceRejectsExhaustedModelAndTimeBudgets",
+    "allowanceCountsElapsedTimeForAnOpenInvocationAndRejectsShortNodeTimeout",
+):
+    if marker not in work_budget_test:
+        fail(f"Work graph budget regression coverage is missing: {marker}")
+if "WorkGraphBudgetPolicy.allowance(" not in work_ui or "maxModelCalls = budgetAllowance.maxModelCalls" not in work_ui:
+    fail("Work node dispatch does not enforce the remaining durable graph budget")
 if "import app.memo.android.orchestration.AgentExecutionEventType" not in agent_broker:
     fail("the ViewModel run closeout must import the engine event types it compares")
 if "fun launchAgentExecution(conversationId: String, block: suspend () -> Unit)" in agent_broker:
