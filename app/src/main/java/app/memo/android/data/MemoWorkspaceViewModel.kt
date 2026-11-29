@@ -123,10 +123,12 @@ class MemoWorkspaceViewModel(application: Application) : AndroidViewModel(applic
         conversationId: String,
         goal: String,
         modelId: String,
+        executionRunId: String? = null,
         block: suspend (String) -> Unit
     ): Boolean {
         if (conversationId.isBlank() || !_vaultReady.value || agentExecutionJob?.isActive == true) return false
-        val runId = newId()
+        if (executionRunId != null && (executionRunId.isBlank() || executionRunId.length > 128)) return false
+        val runId = executionRunId ?: newId()
         _agentExecutionState.value = AgentExecutionUiState(
             running = true,
             conversationId = conversationId,
@@ -1209,7 +1211,11 @@ class MemoWorkspaceViewModel(application: Application) : AndroidViewModel(applic
      * Start a source-linked graph execution. The initial journal is written to the encrypted vault
      * and read back before the caller is allowed to dispatch any node.
      */
-    suspend fun startWorkGraphExecution(jobId: String): Result<String> {
+    suspend fun startWorkGraphExecution(
+        jobId: String,
+        targetNodeId: String,
+        targetInvocationId: String
+    ): Result<String> {
         val job = _snapshot.value.jobs.firstOrNull { it.id == jobId }
             ?: return Result.failure(IllegalArgumentException("Work item no longer exists."))
         val source = _snapshot.value.conversations.firstOrNull { it.id == job.sourceConversationId }
@@ -1217,8 +1223,19 @@ class MemoWorkspaceViewModel(application: Application) : AndroidViewModel(applic
         if (source.messages.none { it.id == job.sourceMessageId && it.role == "USER" }) {
             return Result.failure(IllegalStateException("The exact originating USER message no longer exists."))
         }
-        val journal = runCatching { WorkGraphExecutionRecord.createFor(job) }
-            .getOrElse { return Result.failure(it) }
+        val journal = runCatching {
+            require(targetNodeId.isNotBlank() && targetInvocationId.isNotBlank() && targetInvocationId.length <= 128) {
+                "A target node and invocation identity are required to start this Work graph."
+            }
+            WorkGraphExecutionRecord.createFor(
+                job,
+                invocationIdFactory = { nodeId -> if (nodeId == targetNodeId) targetInvocationId else newId() }
+            ).also { created ->
+                require(created.invocations.any { it.nodeId == targetNodeId && it.invocationId == targetInvocationId }) {
+                    "The target workflow node is not present in the validated graph."
+                }
+            }
+        }.getOrElse { return Result.failure(it) }
         val committed = commitWorkGraphJournal(jobId, null) { current, existing ->
             require(existing == null && current.executionJournalJson.isBlank()) {
                 "This Work item already has an execution journal. Review it instead of starting a duplicate run."
