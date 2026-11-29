@@ -12,6 +12,7 @@ import app.memo.android.data.MemoWorkspaceViewModel
 import app.memo.android.data.StudioArtifactPolicy
 import app.memo.android.runtime.RuntimeRegistry
 import app.memo.android.orchestration.WorkflowTaskProposalParser
+import app.memo.android.orchestration.WorkflowCapabilityRef
 import app.memo.android.orchestration.AgentApprovalEnvelope
 import app.memo.android.orchestration.AgentApprovalGrant
 import app.memo.android.orchestration.AgentCapabilityAdapter
@@ -72,18 +73,47 @@ object MemoWorkspaceAgentTools {
 
 
     /**
-     * Work executes its eligible local-model node through the same engine as Talk.
-     * Only the existing private artifact capability is exposed; no browser, remote,
-     * Android or external-write adapter is available in this restricted run.
+     * Build the Work node's callable tool set from its explicit cross-runtime grants.
+     * The intelligence provider is selected separately; an ungranted adapter is never exposed.
+     * This first Work adapter currently supports Memo workspace tools only.
      */
     fun buildWorkStep(
         viewModel: MemoWorkspaceViewModel,
+        contextCandidates: List<ContextCandidate>,
         sourceConversationId: String,
         sourceMessageId: String,
-        sourceExcerpt: String
-    ): List<AgentCapabilityAdapter> = listOf(
-        StudioArtifactAdapter(viewModel, sourceConversationId, sourceMessageId, sourceExcerpt, reuseExistingDrafts = false)
-    )
+        sourceExcerpt: String,
+        toolCapabilities: List<WorkflowCapabilityRef>
+    ): List<AgentCapabilityAdapter> {
+        val requested = toolCapabilities.toSet()
+        require(requested.isNotEmpty()) { "This Work node has no explicit callable tool grants." }
+        require(WorkflowCapabilityRef("app.workspace", "workspace.save_artifact") in requested) {
+            "The local artifact node must explicitly grant workspace.save_artifact."
+        }
+        val catalog = buildList {
+            if (WorkflowCapabilityRef("app.workspace", "workspace.search") in requested) {
+                add(WorkspaceSearchAdapter(viewModel, contextCandidates))
+            }
+            if (WorkflowCapabilityRef("app.workspace", "workspace.save_note") in requested) {
+                add(SaveNoteAdapter(viewModel))
+            }
+            if (WorkflowCapabilityRef("app.workspace", "workspace.save_artifact") in requested) {
+                add(StudioArtifactAdapter(viewModel, sourceConversationId, sourceMessageId, sourceExcerpt, reuseExistingDrafts = false))
+            }
+            if (WorkflowCapabilityRef("app.workspace", "workspace.propose_record") in requested) {
+                add(ProposeRecordAdapter(viewModel, sourceConversationId, sourceMessageId, sourceExcerpt))
+            }
+            if (WorkflowCapabilityRef("app.workspace", "workspace.create_work_plan") in requested) {
+                add(CreateWorkPlanAdapter(viewModel, sourceConversationId, sourceMessageId, sourceExcerpt))
+            }
+        }
+        val registered = catalog.map { WorkflowCapabilityRef(it.definition.runtimeId, it.definition.id) }.toSet()
+        val unresolved = requested - registered
+        require(unresolved.isEmpty()) {
+            "No callable Work adapter is currently available for: ${unresolved.joinToString { "${it.runtimeId}:${it.capabilityId}" }}."
+        }
+        return catalog
+    }
 
     private class BrowserAgentScope {
         var lastOpenedPage: BrowserNavigationResult? = null
