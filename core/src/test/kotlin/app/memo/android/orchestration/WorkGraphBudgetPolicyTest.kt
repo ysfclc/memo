@@ -11,7 +11,7 @@ class WorkGraphBudgetPolicyTest {
     private fun fixture(): Pair<WorkJobRecord, WorkGraphExecutionRecord> {
         val graph = WorkflowGraph(
             goal = "Complete a bounded multi-node request",
-            budget = WorkflowBudget(maxNodes = 2, maxDurationMs = 10_000, maxModelCalls = 6, maxExternalWrites = 0),
+            budget = WorkflowBudget(maxNodes = 2, maxDurationMs = 12_000, maxModelCalls = 6, maxExternalWrites = 0),
             nodes = listOf(
                 node("first", emptyList(), "a".repeat(64)),
                 node("second", listOf("first"), "b".repeat(64))
@@ -100,7 +100,7 @@ class WorkGraphBudgetPolicyTest {
             WorkGraphBudgetPolicy.allowance(job, journal, listOf(exhaustedModel), "second", at = 500L)
         }.isFailure)
 
-        val exhaustedTime = exhaustedModel.copy(modelCalls = 1, finishedAt = 10_100L)
+        val exhaustedTime = exhaustedModel.copy(modelCalls = 1, finishedAt = 12_100L)
         assertTrue(runCatching {
             WorkGraphBudgetPolicy.allowance(job, journal, listOf(exhaustedTime), "second", at = 10_200L)
         }.isFailure)
@@ -117,7 +117,7 @@ class WorkGraphBudgetPolicyTest {
             createdAt = 100L,
             finishedAt = 0L
         )
-        val allowance = WorkGraphBudgetPolicy.allowance(job, journal, listOf(openRun), "second", at = 5_100L)
+        val allowance = WorkGraphBudgetPolicy.allowance(job, journal, listOf(openRun), "second", at = 7_100L)
         assertEquals(5_000L, allowance.maxDurationMs)
 
         val shortGraph = WorkflowGraph.fromJson(job.workflowGraphJson).copy(nodes =
