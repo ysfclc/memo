@@ -119,6 +119,17 @@ The first persistence slice is now present on the active Work branch. It is deli
 - Workspace backup schema is now version 8. Schema 7 imports remain supported; older readers are required to reject schema 8 rather than silently dropping the execution journal.
 - JVM regression tests cover dependency gates, prepared-before-start, single-flight dispatch, output digest mismatch, approval binding, no-replay recovery, exact graph/source binding, schema-8 round-trip and schema-7 migration.
 
+## Follow-up implementation — 29 November 2026
+
+The Work proposal/execution contract now separates a node's primary intelligence/runtime requirements from its callable tool grants:
+
+- TaskSpec.toolCapabilities stores explicit {runtimeId, capabilityId} grants independently of requiredCapabilities. A local model provider no longer implicitly authorizes workspace, browser or Android tools.
+- WorkflowTaskProposalParser accepts only bounded typed grants; CapabilityCompiler.compileForTasks resolves every grant against its exact owning runtime; WorkflowGraphCompiler derives side-effect policy from trusted runtime metadata and preserves the existing approval dependency/zero-retry gate.
+- The graph JSON and graph digest include the grants. AgentWorkPlanPolicy includes them in the human checkpoint projection and rejects edited grant descriptions.
+- The first local artifact node is executable only when workspace.save_artifact is explicitly granted. Its shared-engine adapter list is filtered to the exact declared app.workspace grants; ungranted adapters are not exposed and unsupported runtime grants fail closed. Model/tool/time budgets are bounded by the node and graph contracts.
+
+This is still not general multi-runtime execution. Work currently dispatches only local-model artifact nodes with supported Memo workspace adapters. Browser/frontier, Android, deterministic app-runtime, remote-model and user/approval participants still need real Work adapters and lifecycle integration. The scheduler still advances one user-selected eligible node at a time; it does not automatically run the graph to completion.
+
 **Still not implemented:** a general scheduler loop that automatically continues across arbitrary graph nodes; capability-manifest digest binding; append-only transition history; dispatch for deterministic, browser/frontier, Android-app, remote-model and user/approval nodes; dynamic graph budget accounting; user-facing pause/resume/cancel controls; and complete per-node progress/evidence UI. The current Work UI dispatches one eligible local-model node at a time through the shared engine and stops at human review or any unsupported participant/runtime/capability. `VerifiedWorkOutput.verifyObserved` only compares digests; the first local-model path now computes the observed digest from a fresh encrypted-vault read before constructing it.
 
 This is a durable transition API and reducer foundation. It makes each individual state change verifiable, but without runtime dispatch and a UI-driven scheduler it is not end-to-end Work execution and must not be presented as such.
