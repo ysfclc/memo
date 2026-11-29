@@ -1556,14 +1556,24 @@ private fun launchSharedWorkStepExecution(
         val contextSelection = WorkspaceContextRetriever.select(query, contextCandidates, maxHits = 6, maxCharacters = 4_500)
         val localContext = contextSelection.asPromptContext(4_500)
         val sourceExcerpt = freshMessage.content.take(2_000)
+        val executionContext = buildString {
+            append("WORK PLAN AND CHECKPOINT CONTRACT\n")
+            append("Work item: ").append(freshJob.title).append("\n")
+            append("Goal: ").append(freshJob.goal.take(3_000)).append("\n")
+            append("Graph node ID: ").append(workflowNode.id).append("\n")
+            append("Input/output/postcondition contract: ")
+                .append(workflowNode.inputContract).append(" / ")
+                .append(workflowNode.outputContract).append(" / ")
+                .append(workflowNode.postcondition).append("\n")
+            append("Exact source USER message: ").append(sourceExcerpt).append("\n\n")
+            append("RELEVANT WORKSPACE CONTEXT (local, ranked deterministically; references are stable local IDs):\n")
+            append(localContext)
+        }.take(12_000)
         val exactNodeInput = buildString {
-            append("Work goal: ").append(freshJob.goal.take(3_000)).append("\n")
-            append("Node ID: ").append(workflowNode.id).append("\n")
-            append("Input contract: ").append(workflowNode.inputContract).append("\n")
-            append("Output contract: ").append(workflowNode.outputContract).append("\n")
-            append("Postcondition: ").append(workflowNode.postcondition).append("\n")
-            append("Exact source USER message: ").append(sourceExcerpt).append("\n")
-            append("Approved local workspace context:\n").append(localContext)
+            append("AGENT GOAL\n").append(goal).append("\n\n")
+            append("AGENT CONTEXT\n").append(executionContext).append("\n")
+            append("SELECTED MODEL\n").append(selectedModelId).append("\n")
+            append("ALLOWED TOOL\nworkspace.save_artifact")
         }.take(24_000)
         val preparedNode = viewModel.prepareWorkGraphNodeDurably(
             freshJob.id, graphExecutionId, workflowNode.id, exactNodeInput
@@ -1604,16 +1614,7 @@ private fun launchSharedWorkStepExecution(
             engine.executeWithRunId(
                 executionRunId = runId,
                 goal = goal,
-                conversationContext = buildString {
-                    append("WORK PLAN AND CHECKPOINT CONTRACT\n")
-                    append("Work item: ").append(freshJob.title).append("\n")
-                    append("Goal: ").append(freshJob.goal.take(3_000)).append("\n")
-                    append("Checkpoint: ").append(freshStep.title).append("\n")
-                    append("Input/output/postcondition contract: ").append(freshStep.detail.take(2_000)).append("\n")
-                    append("Exact source USER message: ").append(sourceExcerpt).append("\n\n")
-                    append("RELEVANT WORKSPACE CONTEXT (local, ranked deterministically; references are stable local IDs):\n")
-                    append(localContext)
-                }.take(12_000),
+                conversationContext = executionContext,
                 onApprovalRequired = { request -> viewModel.awaitAgentApproval(freshSource.id, request) },
                 onEvent = { event ->
                     viewModel.updateAgentExecutionStage(event.summary)
