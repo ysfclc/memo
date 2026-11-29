@@ -1348,6 +1348,16 @@ class MemoWorkspaceViewModel(application: Application) : AndroidViewModel(applic
                     metadata.optString("sourceMessageId") == sourceMessageId) {
                     "The saved output is not bound to the exact source USER message."
                 }
+                val sourceMessage = persisted.conversations
+                    .firstOrNull { it.id == sourceConversationId }
+                    ?.messages?.firstOrNull { it.id == sourceMessageId && it.role == "USER" }
+                    ?: throw IllegalStateException("The exact source USER message is missing from encrypted storage.")
+                val observedSourceDigest = java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(sourceMessage.content.take(2_000).toByteArray(Charsets.UTF_8))
+                    .joinToString("") { "%02x".format(it.toInt() and 0xff) }
+                require(metadata.optString("sourceExcerptDigest") == observedSourceDigest) {
+                    "The saved output was produced from a different version of the source USER message."
+                }
                 val observed = StudioArtifactPolicy.prepare(
                     artifact.title,
                     metadata.optString("artifactType"),
