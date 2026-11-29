@@ -107,7 +107,7 @@ class WorkGraphBudgetPolicyTest {
     }
 
     @Test
-    fun allowanceCountsElapsedTimeForAnOpenInvocationAndRejectsShortNodeTimeout() {
+    fun allowanceCountsElapsedTimeAndWorkflowGraphRejectsTimeoutBelowEngineMinimum() {
         val (job, journal) = fixture()
         val openRun = AgentRunRecord(
             id = "invoke-first",
@@ -123,12 +123,6 @@ class WorkGraphBudgetPolicyTest {
         val shortGraph = WorkflowGraph.fromJson(job.workflowGraphJson).copy(nodes =
             WorkflowGraph.fromJson(job.workflowGraphJson).nodes.map { it.copy(timeoutMs = 500L) }
         )
-        val shortJob = job.copy(workflowGraphJson = shortGraph.toJson())
-        val shortJournal = WorkGraphExecutionRecord.createFor(
-            shortJob, executionId = "execution-short", invocationIdFactory = { "short-$it" }, at = 100L
-        )
-        assertTrue(runCatching {
-            WorkGraphBudgetPolicy.allowance(shortJob, shortJournal, emptyList(), "second", at = 100L)
-        }.isFailure)
+        assertTrue(runCatching { shortGraph.toJson() }.isFailure)
     }
 }
