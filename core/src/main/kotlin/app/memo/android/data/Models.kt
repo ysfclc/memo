@@ -183,7 +183,9 @@ data class JobStepRecord(
     val evidence: String = "",
     val updatedAt: Long = nowMillis(),
     val checkpointKind: String = "USER_CHECKPOINT",
-    val requiresApproval: Boolean = false
+    val requiresApproval: Boolean = false,
+    /** Stable identity of the graph node represented by this human-facing checkpoint. */
+    val workflowNodeId: String = ""
 )
 
 data class WorkJobRecord(
@@ -647,6 +649,7 @@ data class AppSnapshot(
                                 put("updatedAt", step.updatedAt)
                                 put("checkpointKind", step.checkpointKind.take(40))
                                 put("requiresApproval", step.requiresApproval)
+                                put("workflowNodeId", step.workflowNodeId.take(128))
                             })
                         }
                     })
@@ -890,7 +893,8 @@ data class AppSnapshot(
                         evidence = step.safeString("evidence").take(2_000),
                         updatedAt = step.optLong("updatedAt", nowMillis()),
                         checkpointKind = step.safeString("checkpointKind").take(40).ifBlank { "USER_CHECKPOINT" },
-                        requiresApproval = step.optBoolean("requiresApproval", false)
+                        requiresApproval = step.optBoolean("requiresApproval", false),
+                        workflowNodeId = step.safeString("workflowNodeId").take(128)
                     )
                 }
                 WorkJobRecord(
