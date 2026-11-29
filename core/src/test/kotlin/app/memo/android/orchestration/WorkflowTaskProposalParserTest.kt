@@ -82,6 +82,14 @@ class WorkflowTaskProposalParserTest {
         assertEquals(graph, WorkflowGraph.fromJson(graph.toJson()))
     }
 
+    @Test fun malformedToolGrantCollectionsAreRejectedInsteadOfSilentlyIgnored() {
+        val malformed = task("draft", "LOCAL_MODEL", "app.models", listOf("model.generate"))
+            .put("toolCapabilities", "app.workspace:workspace.save_artifact")
+        assertTrue(runCatching {
+            WorkflowTaskProposalParser.parse(proposal(listOf(malformed)), "Prepare a deliverable", runtimes)
+        }.isFailure)
+    }
+
     @Test fun toolGrantsCannotBorrowCapabilitiesFromAnotherRuntime() {
         val draft = task("draft", "LOCAL_MODEL", "app.models", listOf("model.generate"))
             .put("toolCapabilities", JSONArray(listOf(
