@@ -641,6 +641,25 @@ for marker in ("createsReviewableWorkStepsInDependencyOrderAndPreservesApprovalB
 for marker in ('RuntimeCapability("workspace.create_work_plan"', 'id = "workspace.create_work_plan"', "WorkflowTaskProposalParser.parse(", "createAgentWorkPlan(", "persistLatestSnapshotAndReadSafely()", "job.workflowGraphJson == expected.graphJson", "DRAFT"):
     if marker not in runtime_registry + agent_tools + workspace_view_model:
         fail(f"Talk dynamic Work plan capability is missing its runtime, persistence or read-back contract: {marker}")
+for marker in (
+    "suspend fun startWorkGraphExecution(",
+    "WorkGraphExecutionRecord.createFor(job)",
+    "fun nextWorkGraphDecision(",
+    "WorkGraphScheduler.next(job, WorkGraphExecutionRecord.fromJson(job.executionJournalJson))",
+    "suspend fun markWorkGraphNodeReadyDurably(",
+    "suspend fun prepareWorkGraphNodeDurably(",
+    "suspend fun startWorkGraphNodeDurably(",
+    "suspend fun finishWorkGraphNodeDurably(",
+    "private suspend fun commitWorkGraphJournal(",
+    "vault.write(candidate)",
+    "vault.read()",
+    "saved.executionJournalJson == serialized",
+    "VerifiedWorkOutput? = null",
+):
+    if marker not in workspace_view_model:
+        fail(f"Work graph transitions are not durably connected to encrypted workspace storage: {marker}")
+print("PASS: Work graph start, readiness, prepare, dispatch-start and settlement transitions are persisted and read-back verified")
+
 print("PASS: Talk can save source-linked private Markdown drafts through the registered workspace runtime; digest, bounds and Studio review surface are guarded")
 
 work_ui = (ROOT / "app/src/main/java/app/memo/android/ui/WorkspaceScreens.kt").read_text()
