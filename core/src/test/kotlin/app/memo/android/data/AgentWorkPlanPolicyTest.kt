@@ -98,6 +98,13 @@ class AgentWorkPlanPolicyTest {
     }
 
     @Test
+    fun graphNodeIdentitySurvivesEncryptedWorkspaceSnapshotSerialization() {
+        val job = AgentWorkPlanPolicy.prepare("Plan", graph(), "conversation-1", "message-1")
+        val restored = AppSnapshot.fromJson(AppSnapshot(jobs = listOf(job)).toJson())
+        assertEquals(job.steps.map { it.workflowNodeId }, restored.jobs.single().steps.map { it.workflowNodeId })
+    }
+
+    @Test
     fun rejectsMissingSourceAndInvalidTitle() {
         assertTrue(runCatching {
             AgentWorkPlanPolicy.prepare("Plan", graph(), "", "message-1")
