@@ -1256,7 +1256,18 @@ class MemoWorkspaceViewModel(application: Application) : AndroidViewModel(applic
             return Result.failure(IllegalStateException("Start this source-linked Work graph before scheduling nodes."))
         }
         return runCatching {
-            WorkGraphScheduler.next(job, WorkGraphExecutionRecord.fromJson(job.executionJournalJson))
+            val decision = WorkGraphScheduler.next(job, WorkGraphExecutionRecord.fromJson(job.executionJournalJson))
+            val invocationId = when (decision) {
+                is WorkGraphScheduler.Decision.Eligible -> decision.invocationId
+                is WorkGraphScheduler.Decision.Ready -> decision.invocationId
+                else -> ""
+            }
+            val priorRun = _snapshot.value.agentRuns.firstOrNull { it.id == invocationId }
+            if (priorRun != null && priorRun.status in setOf("NEEDS_REVIEW", "FAILED", "COMPLETED", "LIMIT_REACHED", "CANCELLED")) {
+                WorkGraphScheduler.Decision.Stopped(
+                    "This node already has a terminal Memo run record. Review that run before creating a new invocation."
+                )
+            } else decision
         }
     }
 
