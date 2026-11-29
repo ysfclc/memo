@@ -1444,6 +1444,10 @@ private fun launchSharedWorkStepExecution(
         onShowMessage("This checkpoint is not the exact registered local-model capability allowed by this execution path.")
         return
     }
+    if (!MemoWorkspaceAgentTools.supportsWorkStepTools(workflowNode.toolCapabilities)) {
+        onShowMessage("This node requests a runtime or tool that Work cannot currently dispatch. It remains review-only; no run was started.")
+        return
+    }
     val existingGraphJournal = job.executionJournalJson.takeIf { it.isNotBlank() }?.let {
         runCatching { WorkGraphExecutionRecord.fromJson(it).also { journal -> journal.validateFor(job) } }.getOrElse { error ->
             onShowMessage(error.message ?: "The Work execution journal is invalid. Review it before continuing.")
