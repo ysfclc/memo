@@ -1422,6 +1422,10 @@ private fun launchSharedWorkStepExecution(
         onShowMessage("The exact source Talk message is unavailable. Memo will not run an unlinked Work step.")
         return
     }
+    if (!AgentWorkPlanPolicy.hasValidCheckpointProjection(job)) {
+        onShowMessage("The saved Work checkpoints no longer match the validated graph. Review the plan before execution.")
+        return
+    }
     val graph = runCatching { WorkflowGraph.fromJson(job.workflowGraphJson) }.getOrElse {
         onShowMessage("This Work item has no valid dynamic workflow graph. Memo will not execute a detached checkpoint.")
         return
@@ -1503,6 +1507,10 @@ private fun launchSharedWorkStepExecution(
         var freshJob: WorkJobRecord = freshJobRecord
         var graphExecutionId = freshJob.executionJournalJson.takeIf { it.isNotBlank() }
             ?.let { runCatching { WorkGraphExecutionRecord.fromJson(it).id }.getOrDefault("") }.orEmpty()
+        if (!AgentWorkPlanPolicy.hasValidCheckpointProjection(freshJob)) {
+            onShowMessage("The Work checkpoint projection changed before execution. Reopen Work and review the plan.")
+            return@launchAgentExecution
+        }
         val freshNode = runCatching { WorkflowGraph.fromJson(freshJob.workflowGraphJson) }
             .getOrNull()?.nodes?.singleOrNull { it.id == freshStep.workflowNodeId }
         if (freshNode != workflowNode ||
