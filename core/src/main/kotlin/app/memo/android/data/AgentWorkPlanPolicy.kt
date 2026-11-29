@@ -18,14 +18,19 @@ object AgentWorkPlanPolicy {
         val expectedCapabilities = node.requiredCapabilities.ifEmpty { listOf("none") }.joinToString(", ")
         val expectedToolCapabilities = node.toolCapabilities.map { "${it.runtimeId}:${it.capabilityId}" }.sorted().joinToString(", ")
         val expectedDependencies = node.dependsOn.ifEmpty { listOf("none") }.joinToString(", ")
+        val isLocalModelArtifact = node.kind == app.memo.android.orchestration.WorkflowNodeKind.ARTIFACT &&
+            node.participant == app.memo.android.orchestration.WorkflowParticipant.LOCAL_MODEL &&
+            node.runtimeId == "app.models" &&
+            node.requiredCapabilities == listOf("model.generate")
+        val hasArtifactGrant = app.memo.android.orchestration.WorkflowCapabilityRef(
+            "app.workspace", "workspace.save_artifact"
+        ) in node.toolCapabilities
+        val legacyLocalModelProjection = isLocalModelArtifact &&
+            node.toolCapabilities.isEmpty() && step.checkpointKind == "LOCAL_MODEL"
         val expectedKind = when {
             node.externalSideEffect -> "EXTERNAL_ACTION"
             node.requiresApproval -> "HUMAN_REVIEW"
-            node.kind == app.memo.android.orchestration.WorkflowNodeKind.ARTIFACT &&
-                node.participant == app.memo.android.orchestration.WorkflowParticipant.LOCAL_MODEL &&
-                node.runtimeId == "app.models" &&
-                node.requiredCapabilities == listOf("model.generate") &&
-                app.memo.android.orchestration.WorkflowCapabilityRef("app.workspace", "workspace.save_artifact") in node.toolCapabilities -> "LOCAL_MODEL"
+            isLocalModelArtifact && (hasArtifactGrant || legacyLocalModelProjection) -> "LOCAL_MODEL"
             else -> "USER_CHECKPOINT"
         }
         return step.title == node.title &&
@@ -112,10 +117,10 @@ object AgentWorkPlanPolicy {
                     node.externalSideEffect -> "EXTERNAL_ACTION"
                     node.requiresApproval -> "HUMAN_REVIEW"
                     node.kind == app.memo.android.orchestration.WorkflowNodeKind.ARTIFACT &&
-                node.participant == app.memo.android.orchestration.WorkflowParticipant.LOCAL_MODEL &&
-                node.runtimeId == "app.models" &&
-                node.requiredCapabilities == listOf("model.generate") &&
-                app.memo.android.orchestration.WorkflowCapabilityRef("app.workspace", "workspace.save_artifact") in node.toolCapabilities -> "LOCAL_MODEL"
+                        node.participant == app.memo.android.orchestration.WorkflowParticipant.LOCAL_MODEL &&
+                        node.runtimeId == "app.models" &&
+                        node.requiredCapabilities == listOf("model.generate") &&
+                        app.memo.android.orchestration.WorkflowCapabilityRef("app.workspace", "workspace.save_artifact") in node.toolCapabilities -> "LOCAL_MODEL"
                     else -> "USER_CHECKPOINT"
                 },
                 requiresApproval = node.requiresApproval || node.externalSideEffect,
