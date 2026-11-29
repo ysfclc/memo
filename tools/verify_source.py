@@ -738,6 +738,8 @@ for marker in (
     'startWorkGraphExecution(freshJob.id, workflowNode.id, runId)',
     'markWorkGraphNodeReadyDurably(freshJob.id, graphExecutionId, workflowNode.id)',
     'prepareWorkGraphNodeDurably(',
+    'val exactNodeInput = buildString',
+    'conversationContext = executionContext',
     'startWorkGraphNodeDurably(freshJob.id, graphExecutionId, workflowNode.id)',
     'finishWorkGraphNodeDurably(',
     'verifyWorkArtifactOutputDurably(',
