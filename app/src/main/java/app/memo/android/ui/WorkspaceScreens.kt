@@ -1764,7 +1764,7 @@ private fun launchSharedWorkStepExecution(
             artifactId = artifact?.id.orEmpty(),
             detail = stepDetail
         )
-        val graphSettlement = if (finishError == null && settled.isSuccess && artifact != null) {
+        val graphSettlement = if (finalResult.status == AgentRunStatus.FINISHED && finishError == null && settled.isSuccess && artifact != null) {
             val verifiedOutput = viewModel.verifyWorkArtifactOutputDurably(
                 artifact.id, runId, freshSource.id, freshMessage.id
             )
