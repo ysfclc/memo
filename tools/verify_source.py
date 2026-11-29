@@ -309,6 +309,7 @@ for marker in (
     "fun buildWorkStep(",
     "val requested = toolCapabilities.toSet()",
     "val unresolved = requested - registered",
+    "fun supportsWorkStepTools(",
     "workspace.save_artifact",
 ):
     if marker not in work_tool_adapters:
@@ -318,6 +319,7 @@ for marker in (
     "ONLY CALLABLE TOOLS:",
     "maxToolCalls = workflowNode.toolCapabilities.size",
     'WorkflowCapabilityRef("app.workspace", "workspace.save_artifact") !in workflowNode.toolCapabilities',
+    "supportsWorkStepTools(workflowNode.toolCapabilities)",
 ):
     if marker not in work_ui:
         fail(f"Work dispatch does not bind its shared engine to node tool grants: {marker}")
@@ -332,6 +334,9 @@ for marker in (
         fail(f"cross-runtime tool grant parser regression coverage is missing: {marker}")
 if "toolCapabilityGrantsAreVisibleAndBoundIntoTheCheckpointProjection" not in work_plan_policy_test:
     fail("Work checkpoint projection lacks exact tool-grant integrity regression coverage")
+work_tool_test = (ROOT / "app/src/test/java/app/memo/android/ai/MemoWorkspaceAgentToolsTest.kt").read_text()
+if "workToolPreflightAcceptsOnlyRegisteredWorkspaceAdapterGrants" not in work_tool_test:
+    fail("Work tool preflight lacks unsupported-runtime regression coverage")
 print("PASS: workflow proposals bind callable tools to exact runtimes separately from intelligence providers")
 
 work_budget = (ROOT / "core/src/main/kotlin/app/memo/android/orchestration/WorkGraphBudgetPolicy.kt").read_text()
