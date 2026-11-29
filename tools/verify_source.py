@@ -674,6 +674,8 @@ for marker in (
 for marker in (
     "workflowNodeId = node.id",
     "fun matchesCheckpoint(step: JobStepRecord, node: app.memo.android.orchestration.TaskSpec): Boolean",
+    "fun hasValidCheckpointProjection(job: WorkJobRecord): Boolean",
+    "stepsByNode.values.any { it.size != 1 }",
     "fun bindLegacyCheckpointIdentities(job: WorkJobRecord): WorkJobRecord",
     "matchesCheckpoint(step, node)",
     "if (!aligned) return job",
@@ -683,6 +685,7 @@ for marker in (
 for marker in (
     "graphNodeIdentitySurvivesEncryptedWorkspaceSnapshotSerialization",
     "legacyNodeIdentityMigrationRejectsEditedOrMisalignedCheckpointProjection",
+    "checkpointProjectionRejectsSwappedOrDuplicateNodeIds",
 ):
     if marker not in agent_work_plan_tests:
         fail(f"Work graph node identity serialization regression coverage is missing: {marker}")
@@ -743,6 +746,8 @@ for marker in (
     'executionRunId = workInvocationId',
     'viewModel.snapshot.value.agentRuns.any { it.id == workInvocationId }',
     'workflowNodeId',
+    'AgentWorkPlanPolicy.hasValidCheckpointProjection(job)',
+    'AgentWorkPlanPolicy.hasValidCheckpointProjection(freshJob)',
     'AgentWorkPlanPolicy.matchesCheckpoint(step, workflowNode)',
     'AgentWorkPlanPolicy.matchesCheckpoint(freshStep, workflowNode)',
     'WorkGraphScheduler.Decision.Eligible',
