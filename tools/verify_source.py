@@ -832,7 +832,7 @@ for marker in (
     'finishWorkGraphNodeDurably(',
     'verifyWorkArtifactOutputDurably(',
     'AgentExecutionConfig(',
-    'maxToolCalls = workflowNode.toolCapabilities.size',
+    'maxToolCalls = budgetAllowance.maxToolCalls',
     'toolCapabilities = workflowNode.toolCapabilities',
     'MemoWorkspaceAgentTools.buildWorkStep(',
     'AgentExecutionEventType.TOOL_FINISHED',
