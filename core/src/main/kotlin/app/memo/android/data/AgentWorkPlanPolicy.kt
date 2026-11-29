@@ -16,6 +16,7 @@ object AgentWorkPlanPolicy {
      */
     fun matchesCheckpoint(step: JobStepRecord, node: app.memo.android.orchestration.TaskSpec): Boolean {
         val expectedCapabilities = node.requiredCapabilities.ifEmpty { listOf("none") }.joinToString(", ")
+        val expectedToolCapabilities = node.toolCapabilities.map { "${it.runtimeId}:${it.capabilityId}" }.sorted().joinToString(", ")
         val expectedDependencies = node.dependsOn.ifEmpty { listOf("none") }.joinToString(", ")
         val expectedKind = when {
             node.externalSideEffect -> "EXTERNAL_ACTION"
@@ -31,6 +32,7 @@ object AgentWorkPlanPolicy {
             step.detail.contains("Participant: ${node.participant.name}") &&
             step.detail.contains("\nRuntime: ${node.runtimeId}") &&
             step.detail.contains("\nCapabilities: ${expectedCapabilities}") &&
+            (node.toolCapabilities.isEmpty() || step.detail.contains("\nTool capabilities: ${expectedToolCapabilities}")) &&
             step.detail.contains("\nDepends on: ${expectedDependencies}") &&
             step.detail.contains("\nInput: ${node.inputContract}") &&
             step.detail.contains("\nExpected output: ${node.outputContract}") &&
@@ -89,6 +91,9 @@ object AgentWorkPlanPolicy {
                 append("Participant: ").append(node.participant.name)
                 append("\nRuntime: ").append(node.runtimeId)
                 append("\nCapabilities: ").append(node.requiredCapabilities.ifEmpty { listOf("none") }.joinToString(", "))
+                if (node.toolCapabilities.isNotEmpty()) {
+                    append("\nTool capabilities: ").append(node.toolCapabilities.map { "${it.runtimeId}:${it.capabilityId}" }.sorted().joinToString(", "))
+                }
                 append("\nDepends on: ").append(node.dependsOn.ifEmpty { listOf("none") }.joinToString(", "))
                 append("\nInput: ").append(node.inputContract)
                 append("\nExpected output: ").append(node.outputContract)
