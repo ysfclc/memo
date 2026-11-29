@@ -648,6 +648,7 @@ for marker in (
     "WorkGraphExecutionRecord.createFor(",
     "fun nextWorkGraphDecision(",
     "WorkGraphScheduler.next(job, WorkGraphExecutionRecord.fromJson(job.executionJournalJson))",
+    'priorRun.status in setOf("NEEDS_REVIEW", "FAILED", "COMPLETED", "LIMIT_REACHED", "CANCELLED")',
     "suspend fun markWorkGraphNodeReadyDurably(",
     "suspend fun prepareWorkGraphNodeDurably(",
     "suspend fun startWorkGraphNodeDurably(",
