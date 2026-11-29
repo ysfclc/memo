@@ -217,6 +217,14 @@ class WorkflowTaskProposalParserTest {
         }.isFailure)
     }
 
+    @Test fun rejectsNodeTimeoutsBelowTheExecutionEngineMinimum() {
+        val tooShort = task("short", "LOCAL_MODEL", "app.models", listOf("model.generate"))
+            .put("timeoutMs", 999)
+        assertTrue(runCatching {
+            WorkflowTaskProposalParser.parse(proposal(listOf(tooShort)), "Run a bounded task", runtimes)
+        }.isFailure)
+    }
+
     @Test fun rejectsMalformedAndOversizedTaskFields() {
         val missingContract = task("inspect", "BROWSER", "runtime.browser", listOf("browser.inspect_page"))
             .put("postcondition", "")
