@@ -324,6 +324,7 @@ for marker in (
 for marker in (
     "crossRuntimeToolGrantsAreResolvedAndPersistedSeparatelyFromTheModelRuntime",
     "toolGrantsCannotBorrowCapabilitiesFromAnotherRuntime",
+    "malformedToolGrantCollectionsAreRejectedInsteadOfSilentlyIgnored",
     "externalSideEffectToolGrantRequiresApprovalDependencyAndCannotRetry",
 ):
     if marker not in workflow_parser_test:
