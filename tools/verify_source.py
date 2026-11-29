@@ -811,7 +811,10 @@ for marker in (
     'startWorkGraphNodeDurably(freshJob.id, graphExecutionId, workflowNode.id)',
     'finishWorkGraphNodeDurably(',
     'verifyWorkArtifactOutputDurably(',
-    'AgentExecutionConfig(maxToolCalls = 1)',
+    'AgentExecutionConfig(',
+    'maxToolCalls = workflowNode.toolCapabilities.size',
+    'toolCapabilities = workflowNode.toolCapabilities',
+    'MemoWorkspaceAgentTools.buildWorkStep(',
     'AgentExecutionEventType.TOOL_FINISHED',
     'val selectedModelId = if (modelId.startsWith("local:")) modelId else "local:$modelId"',
 ):
@@ -835,7 +838,7 @@ for marker in (
 ):
     if marker not in work_ui:
         fail(f"Interrupted Work checkpoints must remain review-only: {marker}")
-print("PASS: Work local-model checkpoints use the shared durable Talk engine, exact artifact adapter, event journal and review-only completion boundary")
+print("PASS: Work local-model artifact nodes use explicit tool grants, the shared durable Talk engine, event journal and review-only completion boundary")
 
 for marker in (
     'RuntimeCapability("browser.submit_prompt"',
