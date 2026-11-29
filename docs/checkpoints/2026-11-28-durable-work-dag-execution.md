@@ -4,7 +4,7 @@
 
 Turn a validated, model-proposed `WorkflowGraph` into real, inspectable work. This is a general execution substrate: it must not recognise task domains, example phrases, keywords, or preselected workflows. A graph may contain unfamiliar combinations of registered runtimes and capabilities.
 
-This checkpoint is an architecture and acceptance contract. It does not claim that DAG execution exists yet.
+This checkpoint is an architecture and acceptance contract plus a partial implementation record. It does not claim that end-to-end DAG execution exists yet.
 
 ## Source audit: current boundary
 
@@ -111,12 +111,13 @@ The first persistence slice is now present on the active Work branch. It is deli
 
 - `WorkJobRecord` can carry a versioned per-node invocation journal in the existing encrypted workspace. The journal binds to the owning job, exact source conversation/message, exact serialized graph digest, exact node IDs and persisted dependency lists.
 - `WorkGraphExecutionRecord.createFor` creates invocation identities from the validated graph. The pure `WorkGraphScheduler` selects nodes using topological dependencies and persisted states, returning explicit Eligible/Ready/Blocked/Approval/Recovery/Completed/Stopped decisions; it does not dispatch or mutate state.
-- The journal reducer enforces dependency success before readiness and rechecks dependencies before preparation/dispatch, PREPARED before dispatch, one active invocation, and exact input-hash binding for approval.
+- The journal reducer enforces dependency success before readiness and rechecks dependencies before preparation/dispatch, PREPARED before dispatch, one active invocation, exact input-hash binding for approval, and distinct cancelled terminal state.
+- MemoWorkspaceViewModel now exposes durable graph lifecycle operations: source-linked start, graph-derived next decision, READY transition, input-digest preparation, RUNNING transition, and verified settlement. Each operation writes the encrypted workspace, reopens it, and checks the exact journal identity/status before reporting success. These APIs are not yet called by the Work UI or a dispatch loop.
 - A node cannot be marked SUCCEEDED without a `VerifiedWorkOutput` carrying a read-back SHA-256 digest that matches the expected digest.
 - PREPARED/RUNNING nodes recover to NEEDS_REVIEW after process death. No invocation is replayed automatically.
 - Workspace backup schema is now version 8. Schema 7 imports remain supported; older readers are required to reject schema 8 rather than silently dropping the execution journal.
 - JVM regression tests cover dependency gates, prepared-before-start, single-flight dispatch, output digest mismatch, approval binding, no-replay recovery, exact graph/source binding, schema-8 round-trip and schema-7 migration.
 
-**Still not implemented:** a runtime scheduler/coordinator that persists each selected transition, atomic durable writes around each transition, capability-manifest digest binding, append-only transition history, runtime adapter dispatch, dynamic budget accounting, cancellation, pause/resume, postcondition execution, and UI projection of per-node progress. The factory and readiness selector are not yet wired into `MemoWorkspaceViewModel` or the Work UI. `VerifiedWorkOutput.verifyObserved` validates hashes supplied by the adapter; it does not itself perform filesystem or vault I/O. The caller must compute the observed digest from persisted read-back before constructing it.
+**Still not implemented:** a scheduler loop/coordinator that repeatedly consumes decisions, capability-manifest digest binding, append-only transition history, runtime adapter dispatch, dynamic budget accounting, cancellation controls, pause/resume, adapter postcondition execution, and UI projection of per-node progress. The graph journal and transition APIs are now wired into MemoWorkspaceViewModel, but the Work UI and existing shared AgentExecutionEngine are not yet driving them. `VerifiedWorkOutput.verifyObserved` validates hashes supplied by the adapter; it does not itself perform filesystem or vault I/O. The caller must compute the observed digest from persisted read-back before constructing it.
 
-This is a persistence/reducer foundation only. It does not make the DAG executable and must not be presented as end-to-end Work execution.
+This is a durable transition API and reducer foundation. It makes each individual state change verifiable, but without runtime dispatch and a UI-driven scheduler it is not end-to-end Work execution and must not be presented as such.
