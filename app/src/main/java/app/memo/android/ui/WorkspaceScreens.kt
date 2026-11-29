@@ -124,6 +124,7 @@ import app.memo.android.data.OutcomeParser
 import app.memo.android.data.SelfModelFactualityGuard
 import app.memo.android.data.MemoWorkspaceViewModel
 import app.memo.android.data.WorkJobRecord
+import app.memo.android.data.AgentWorkPlanPolicy
 import app.memo.android.context.ContextCandidate
 import app.memo.android.context.WorkspaceContextRetriever
 import app.memo.android.runtime.RuntimeKind
@@ -1427,6 +1428,7 @@ private fun launchSharedWorkStepExecution(
     }
     val workflowNode = graph.nodes.singleOrNull { it.id == step.workflowNodeId }
     if (workflowNode == null ||
+        !AgentWorkPlanPolicy.matchesCheckpoint(step, workflowNode) ||
         workflowNode.participant != WorkflowParticipant.LOCAL_MODEL ||
         workflowNode.runtimeId != "app.models" ||
         workflowNode.requiredCapabilities != listOf("model.generate") ||
@@ -1503,7 +1505,10 @@ private fun launchSharedWorkStepExecution(
             ?.let { runCatching { WorkGraphExecutionRecord.fromJson(it).id }.getOrDefault("") }.orEmpty()
         val freshNode = runCatching { WorkflowGraph.fromJson(freshJob.workflowGraphJson) }
             .getOrNull()?.nodes?.singleOrNull { it.id == freshStep.workflowNodeId }
-        if (freshNode != workflowNode || freshStep.workflowNodeId != workflowNode.id) {
+        if (freshNode != workflowNode ||
+            freshStep.workflowNodeId != workflowNode.id ||
+            !AgentWorkPlanPolicy.matchesCheckpoint(freshStep, workflowNode)
+        ) {
             onShowMessage("The workflow node changed before execution. Reopen Work and review the plan.")
             return@launchAgentExecution
         }
