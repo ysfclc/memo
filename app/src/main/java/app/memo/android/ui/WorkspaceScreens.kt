@@ -1524,14 +1524,18 @@ private fun launchSharedWorkStepExecution(
             return@launchAgentExecution
         }
         val decision = viewModel.nextWorkGraphDecision(freshJob.id).getOrElse {
-            onShowMessage(it.message ?: "The Work scheduler could not inspect the persisted graph.")
+            val reason = it.message ?: "The Work scheduler could not inspect the persisted graph."
+            viewModel.updateJobStatus(freshJob.id, "WAITING_FOR_USER", reason)
+            onShowMessage(reason)
             return@launchAgentExecution
         }
         var readyDecision = decision
         if (decision is WorkGraphScheduler.Decision.Eligible && decision.node.id == workflowNode.id) {
             val marked = viewModel.markWorkGraphNodeReadyDurably(freshJob.id, graphExecutionId, workflowNode.id)
             if (marked.isFailure) {
-                onShowMessage(marked.exceptionOrNull()?.message ?: "The eligible graph node could not be made ready.")
+                val reason = marked.exceptionOrNull()?.message ?: "The eligible graph node could not be made ready."
+                viewModel.updateJobStatus(freshJob.id, "WAITING_FOR_USER", reason)
+                onShowMessage(reason)
                 return@launchAgentExecution
             }
             readyDecision = viewModel.nextWorkGraphDecision(freshJob.id).getOrElse {
@@ -1551,6 +1555,7 @@ private fun launchSharedWorkStepExecution(
                 WorkGraphScheduler.Decision.Completed -> "This workflow is already complete."
                 else -> "The scheduler selected a different graph node. This checkpoint was not dispatched."
             }
+            viewModel.updateJobStatus(freshJob.id, "WAITING_FOR_USER", reason)
             onShowMessage(reason)
             return@launchAgentExecution
         }
@@ -1596,7 +1601,9 @@ private fun launchSharedWorkStepExecution(
         if (freshStep.status == "PENDING") {
             val started = viewModel.startJobStep(freshJob.id, freshStep.id, runId)
             if (started.isFailure) {
-                onShowMessage(started.exceptionOrNull()?.message ?: "The Work checkpoint could not be started.")
+                val reason = started.exceptionOrNull()?.message ?: "The Work checkpoint could not be started."
+                viewModel.updateJobStatus(freshJob.id, "WAITING_FOR_USER", reason)
+                onShowMessage(reason)
                 return@launchAgentExecution
             }
         } else if (freshStep.status != "RUNNING") {
@@ -1607,16 +1614,18 @@ private fun launchSharedWorkStepExecution(
             freshJob.id, graphExecutionId, workflowNode.id, exactNodeInput
         )
         if (preparedNode.isFailure) {
-            viewModel.updateJobStep(freshJob.id, freshStep.id, "NEEDS_REVIEW",
-                preparedNode.exceptionOrNull()?.message ?: "The node input could not be durably prepared.")
-            onShowMessage(preparedNode.exceptionOrNull()?.message ?: "The node could not be prepared safely.")
+            val reason = preparedNode.exceptionOrNull()?.message ?: "The node could not be prepared safely."
+            viewModel.updateJobStep(freshJob.id, freshStep.id, "NEEDS_REVIEW", reason)
+            viewModel.updateJobStatus(freshJob.id, "WAITING_FOR_USER", reason)
+            onShowMessage(reason)
             return@launchAgentExecution
         }
         val startedNode = viewModel.startWorkGraphNodeDurably(freshJob.id, graphExecutionId, workflowNode.id)
         if (startedNode.isFailure) {
-            viewModel.updateJobStep(freshJob.id, freshStep.id, "NEEDS_REVIEW",
-                startedNode.exceptionOrNull()?.message ?: "The prepared node could not be durably started.")
-            onShowMessage(startedNode.exceptionOrNull()?.message ?: "The node could not be started safely.")
+            val reason = startedNode.exceptionOrNull()?.message ?: "The node could not be started safely."
+            viewModel.updateJobStep(freshJob.id, freshStep.id, "NEEDS_REVIEW", reason)
+            viewModel.updateJobStatus(freshJob.id, "WAITING_FOR_USER", reason)
+            onShowMessage(reason)
             return@launchAgentExecution
         }
         var artifactReference = ""
