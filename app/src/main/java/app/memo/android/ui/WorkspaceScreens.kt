@@ -1445,6 +1445,35 @@ private fun launchSharedWorkStepExecution(
     }
     val workInvocationId = existingGraphJournal?.invocations?.singleOrNull { it.nodeId == workflowNode.id }?.invocationId
         ?: java.util.UUID.randomUUID().toString()
+    if (existingGraphJournal != null) {
+        val scheduled = viewModel.nextWorkGraphDecision(job.id).getOrElse {
+            onShowMessage(it.message ?: "The persisted Work graph could not be scheduled.")
+            return
+        }
+        val matchesSelectedNode = when (scheduled) {
+            is WorkGraphScheduler.Decision.Eligible ->
+                scheduled.node.id == workflowNode.id && scheduled.invocationId == workInvocationId
+            is WorkGraphScheduler.Decision.Ready ->
+                scheduled.node.id == workflowNode.id && scheduled.invocationId == workInvocationId
+            else -> false
+        }
+        if (!matchesSelectedNode) {
+            val reason = when (scheduled) {
+                is WorkGraphScheduler.Decision.AwaitingApproval -> "A dependency is waiting for human approval."
+                is WorkGraphScheduler.Decision.AwaitingRecovery -> "A previous invocation has an uncertain outcome and requires review."
+                is WorkGraphScheduler.Decision.Blocked -> "This node is blocked by unfinished dependencies."
+                is WorkGraphScheduler.Decision.Stopped -> scheduled.reason
+                WorkGraphScheduler.Decision.Completed -> "This workflow is already complete."
+                else -> "The scheduler selected a different graph node. This checkpoint was not dispatched."
+            }
+            onShowMessage(reason)
+            return
+        }
+        if (viewModel.snapshot.value.agentRuns.any { it.id == workInvocationId }) {
+            onShowMessage("This graph node already has a Memo run record. Inspect that run before creating another invocation.")
+            return
+        }
+    }
     val selectedModelId = if (modelId.startsWith("local:")) modelId else "local:$modelId"
     val goal = buildString {
         append("Execute exactly one eligible Work checkpoint using Memo's shared execution engine.\n")
