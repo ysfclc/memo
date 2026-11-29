@@ -1481,13 +1481,22 @@ private fun launchSharedWorkStepExecution(
         }
     }
     val selectedModelId = if (modelId.startsWith("local:")) modelId else "local:$modelId"
+    val toolGrantSummary = workflowNode.toolCapabilities
+        .map { "${it.runtimeId}:${it.capabilityId}" }
+        .sorted()
+        .joinToString(", ")
     val goal = buildString {
-        append("Execute exactly one eligible Work checkpoint using Memo's shared execution engine.\n")
+        append("Execute exactly one eligible Work graph node through Memo's shared execution engine.\n")
         append("WORK ITEM: ").append(job.title).append("\n")
         append("OVERALL GOAL: ").append(job.goal.take(3_000)).append("\n")
+        append("NODE ID AND KIND: ").append(workflowNode.id).append(" / ").append(workflowNode.kind.name).append("\n")
         append("CHECKPOINT: ").append(step.title).append("\n")
-        append("INSTRUCTIONS: ").append(step.detail.take(2_000)).append("\n\n")
-        append("Create a concrete private draft artifact. You must call the registered workspace.save_artifact capability with the actual artifact title, type and complete content. A final text answer without a saved artifact is not a completed checkpoint. Do not claim external actions, browsing or app control. The artifact remains a draft for human review.")
+        append("USER INSTRUCTIONS: ").append(step.detail.take(2_000)).append("\n")
+        append("INPUT CONTRACT: ").append(workflowNode.inputContract).append("\n")
+        append("EXPECTED OUTPUT: ").append(workflowNode.outputContract).append("\n")
+        append("POSTCONDITION: ").append(workflowNode.postcondition).append("\n")
+        append("ONLY CALLABLE TOOLS: ").append(toolGrantSummary).append("\n\n")
+        append("Produce the complete deliverable described by the node contract. Persist it using workspace.save_artifact, which is explicitly granted for this artifact node. Do not claim an action or result that was not observed. Keep the output private for human review.")
     }.take(6_000)
     val launched = viewModel.launchAgentExecution(
         conversationId = sourceConversation.id,
@@ -1651,9 +1660,11 @@ private fun launchSharedWorkStepExecution(
         val executionResult = try {
             val tools = MemoWorkspaceAgentTools.buildWorkStep(
                 viewModel = viewModel,
+                contextCandidates = contextCandidates,
                 sourceConversationId = freshSource.id,
                 sourceMessageId = freshMessage.id,
-                sourceExcerpt = sourceExcerpt
+                sourceExcerpt = sourceExcerpt,
+                toolCapabilities = workflowNode.toolCapabilities
             )
             val engine = AgentExecutionEngine(
                 model = AgentModelProvider { systemPrompt, agentPrompt ->
@@ -1665,7 +1676,12 @@ private fun launchSharedWorkStepExecution(
                     )
                 },
                 adapters = tools,
-                config = AgentExecutionConfig(maxToolCalls = 1)
+                config = AgentExecutionConfig(
+                    maxModelCalls = graph.budget.maxModelCalls.coerceIn(1, 20),
+                    maxToolCalls = workflowNode.toolCapabilities.size.coerceIn(1, 16),
+                    maxDurationMs = workflowNode.timeoutMs.coerceIn(1_000L, 30 * 60 * 1_000L),
+                    toolTimeoutMs = workflowNode.timeoutMs.coerceIn(1_000L, 5 * 60 * 1_000L)
+                )
             )
             engine.executeWithRunId(
                 executionRunId = runId,
