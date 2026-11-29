@@ -1373,6 +1373,10 @@ class MemoWorkspaceViewModel(application: Application) : AndroidViewModel(applic
                     val current = _snapshot.value
                     val job = current.jobs.firstOrNull { it.id == jobId }
                         ?: return Result.failure(IllegalArgumentException("Work item no longer exists."))
+                    val source = current.conversations.firstOrNull { it.id == job.sourceConversationId }
+                    require(source?.messages?.any { it.id == job.sourceMessageId && it.role == "USER" } == true) {
+                        "The exact source USER message is no longer available; this Work graph cannot continue."
+                    }
                     val existing = job.executionJournalJson.takeIf { it.isNotBlank() }
                         ?.let { WorkGraphExecutionRecord.fromJson(it) }
                     if (expectedExecutionId == null) {
