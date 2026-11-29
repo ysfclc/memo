@@ -66,7 +66,11 @@ object CapabilityCompiler {
         }
         val requirements = tasks.flatMap { task ->
             require(task.runtimeId in runtimes) { "Task '${task.id}' targets an unregistered runtime '${task.runtimeId}'." }
-            task.requiredCapabilities.map { task.runtimeId to it }
+            require(task.toolCapabilities.all { it.runtimeId in runtimes }) {
+                "Task '${task.id}' grants a tool from an unregistered runtime."
+            }
+            task.requiredCapabilities.map { task.runtimeId to it } +
+                task.toolCapabilities.map { it.runtimeId to it.capabilityId }
         }.distinct().sortedWith(compareBy<Pair<String, String>> { it.first }.thenBy { it.second })
         val chosen = mutableListOf<CompiledCapability>()
         val missing = mutableListOf<String>()
