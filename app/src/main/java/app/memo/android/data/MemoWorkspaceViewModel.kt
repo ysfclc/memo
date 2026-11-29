@@ -1223,6 +1223,9 @@ class MemoWorkspaceViewModel(application: Application) : AndroidViewModel(applic
             require(existing == null && current.executionJournalJson.isBlank()) {
                 "This Work item already has an execution journal. Review it instead of starting a duplicate run."
             }
+            require(current.status in setOf("DRAFT", "READY")) {
+                "Only a draft or explicitly ready Work item can start a new graph execution."
+            }
             journal
         }
         return committed.map { it.id }
