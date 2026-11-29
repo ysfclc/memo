@@ -914,7 +914,7 @@ data class AppSnapshot(
                     todayPriority = row.safeString("todayPriority").takeIf { it in TODAY_PRIORITY_VALUES && row.safeString("todayPriorityDate").matches(Regex("\\d{4}-\\d{2}-\\d{2}")) } ?: "UNSORTED",
                     todayPriorityDate = row.safeString("todayPriorityDate").takeIf { it.matches(Regex("\\d{4}-\\d{2}-\\d{2}")) }.orEmpty()
                 )
-            }
+            }.map(AgentWorkPlanPolicy::bindLegacyCheckpointIdentities)
             jobs.forEach { job ->
                 if (job.executionJournalJson.isNotBlank()) WorkGraphExecutionRecord.fromJson(job.executionJournalJson).validateFor(job)
             }
