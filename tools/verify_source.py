@@ -763,7 +763,7 @@ if 'runtime.runPrompt(' in work_ui[helper_start:helper_end]:
 work_helper = work_ui[helper_start:helper_end]
 for before, after in (
     ("startWorkGraphNodeDurably(", "AgentExecutionEngine("),
-    ("val graphSettlement = if (finishError == null && settled.isSuccess && artifact != null)", "verifyWorkArtifactOutputDurably("),
+    ("val graphSettlement = if (finalResult.status == AgentRunStatus.FINISHED && finishError == null && settled.isSuccess && artifact != null)", "verifyWorkArtifactOutputDurably("),
     ("verifyWorkArtifactOutputDurably(", "WorkNodeInvocationRecord.STATUS_SUCCEEDED"),
 ):
     if work_helper.index(before) >= work_helper.index(after):
