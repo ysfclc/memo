@@ -731,6 +731,15 @@ for marker in (
     'finishAgentRunDurably(',
     'finishAgentWorkStepDurably(',
     'startJobStep(freshJob.id, freshStep.id, runId)',
+    'executionRunId = workInvocationId',
+    'workflowNodeId',
+    'WorkGraphScheduler.Decision.Eligible',
+    'startWorkGraphExecution(freshJob.id, workflowNode.id, runId)',
+    'markWorkGraphNodeReadyDurably(freshJob.id, graphExecutionId, workflowNode.id)',
+    'prepareWorkGraphNodeDurably(',
+    'startWorkGraphNodeDurably(freshJob.id, graphExecutionId, workflowNode.id)',
+    'finishWorkGraphNodeDurably(',
+    'verifyWorkArtifactOutputDurably(',
     'AgentExecutionConfig(maxToolCalls = 1)',
     'AgentExecutionEventType.TOOL_FINISHED',
     'val selectedModelId = if (modelId.startsWith("local:")) modelId else "local:$modelId"',
@@ -741,6 +750,14 @@ helper_start = work_ui.index('private fun launchSharedWorkStepExecution(')
 helper_end = work_ui.index('@Composable\nfun SelfModelStudioScreen(', helper_start)
 if 'runtime.runPrompt(' in work_ui[helper_start:helper_end]:
     fail("Work local-model execution must not bypass the shared AgentExecutionEngine")
+work_helper = work_ui[helper_start:helper_end]
+for before, after in (
+    ("startWorkGraphNodeDurably(", "AgentExecutionEngine("),
+    ("AgentExecutionEngine(", "verifyWorkArtifactOutputDurably("),
+    ("verifyWorkArtifactOutputDurably(", "finishWorkGraphNodeDurably("),
+):
+    if work_helper.index(before) >= work_helper.index(after):
+        fail(f"Work graph lifecycle ordering is unsafe: {before} must precede {after}")
 for marker in (
     "This run was interrupted or its outcome is uncertain.",
     "Inspect execution transcript",
