@@ -1295,6 +1295,49 @@ class MemoWorkspaceViewModel(application: Application) : AndroidViewModel(applic
     }.map { Unit }
 
     /**
+     * Reopen the encrypted vault and independently recompute a saved Studio artifact digest.
+     * This is the only supported output verifier for the first local-model Work adapter.
+     */
+    suspend fun verifyWorkArtifactOutputDurably(
+        artifactId: String,
+        runId: String,
+        sourceConversationId: String,
+        sourceMessageId: String
+    ): Result<VerifiedWorkOutput> {
+        if (!_vaultReady.value) return Result.failure(IllegalStateException("Unlock the workspace before verifying Work output."))
+        _vaultError.value?.let { return Result.failure(IllegalStateException("Encrypted workspace persistence is unavailable: $it")) }
+        return try {
+            vaultWriteMutex.lock()
+            try {
+                val persisted = withContext(Dispatchers.IO) { vault.read() }
+                    ?: throw IllegalStateException("The encrypted workspace could not be reopened to verify the Work artifact.")
+                val artifact = persisted.evidence.firstOrNull { it.id == artifactId && it.kind == "STUDIO_ARTIFACT" }
+                    ?: throw IllegalStateException("The saved Work artifact is missing from encrypted storage.")
+                val metadata = JSONObject(artifact.metadata)
+                require(metadata.optString("origin") == "MEMO_AGENT") { "The saved output was not created by the shared Memo agent." }
+                require(metadata.optString("runId") == runId) { "The saved output belongs to a different execution run." }
+                require(metadata.optString("sourceConversationId") == sourceConversationId &&
+                    metadata.optString("sourceMessageId") == sourceMessageId) {
+                    "The saved output is not bound to the exact source USER message."
+                }
+                val observed = StudioArtifactPolicy.prepare(
+                    artifact.title,
+                    metadata.optString("artifactType"),
+                    artifact.content
+                ).contentDigest
+                val expected = metadata.optString("contentDigest")
+                VerifiedWorkOutput.verifyObserved("evidence:${artifact.id}", expected, observed)
+            } finally {
+                vaultWriteMutex.unlock()
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Throwable) {
+            Result.failure(IllegalStateException(safeError(error, "The Work artifact could not be independently verified."), error))
+        }
+    }
+
+    /**
      * Serialize graph transitions, write the full encrypted snapshot, reopen it, and verify the
      * exact journal bytes and graph/source binding before reporting success to the dispatcher.
      */
