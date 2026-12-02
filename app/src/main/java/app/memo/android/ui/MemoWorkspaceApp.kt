@@ -592,6 +592,7 @@ fun MemoWorkspaceApp(
                         snapshot = snapshot,
                         viewModel = viewModel,
                         runtime = aiRuntime,
+                        browser = browser,
                         runtimeState = modelState,
                         initialSection = workSectionRequest,
                         onSectionChanged = { workSectionRequest = it },
