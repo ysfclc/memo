@@ -92,7 +92,11 @@ class MemoWorkspaceAgentToolsTest {
                 )
             )
         )
-        assertTrue(MemoWorkspaceAgentTools.supportsWorkPlanGraph(graph, "Research https://example.com and prepare a private report."))
+        val rejection = MemoWorkspaceAgentTools.workPlanGraphRejectionReason(
+            graph,
+            "Research https://example.com and prepare a private report."
+        )
+        assertTrue("Unexpected Work plan rejection: $rejection", rejection == null)
     }
 
     @Test
@@ -101,8 +105,16 @@ class MemoWorkspaceAgentToolsTest {
             goal = "Research the supplied page and prepare a private report.",
             nodes = listOf(artifactNode())
         )
-        assertTrue(!MemoWorkspaceAgentTools.supportsWorkPlanGraph(graph, "Research this subject and prepare a report."))
-        assertTrue(!MemoWorkspaceAgentTools.supportsWorkPlanGraph(graph, "Research http://example.com and prepare a report."))
+        val missingUrlReason = MemoWorkspaceAgentTools.workPlanGraphRejectionReason(
+            graph,
+            "Research this subject and prepare a report."
+        )
+        val insecureUrlReason = MemoWorkspaceAgentTools.workPlanGraphRejectionReason(
+            graph,
+            "Research http://example.com and prepare a report."
+        )
+        assertTrue(missingUrlReason?.contains("exact public HTTPS URL") == true)
+        assertTrue(insecureUrlReason?.contains("exact public HTTPS URL") == true)
     }
 
     @Test
