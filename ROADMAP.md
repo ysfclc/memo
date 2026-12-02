@@ -119,3 +119,11 @@ A task closes only with a real implementation, named tests, green CI and device/
 ## M7 — Sales Operations vertical slice
 
 Start with M7.A1: evidence-backed industrial account research inside Work, transparent ICP scoring with unknowns, duplicate-safe review and operator accept/reject. No outbound contact. Qualification, permissioned engagement, inbound/listening, proposal and delivery follow in the order defined by [the Sales Operations use cases](use-cases/sales-operations/README.md).
+
+## 2 December 2026 — Work browser evidence execution slice
+
+Draft PR #34 aligns Work graph declarations with the executor and reuses the existing Talk/Work execution engine and run journal. Local-model artifact nodes can now receive explicit workspace grants and a bounded read-only browser subset: exact public HTTPS URLs supplied in the original Talk message, visible-page evidence capture and same-origin observed-link navigation. Unsupported primary runtimes and external writes fail closed.
+
+This is not the general workflow engine. `TaskSpec.toolCapabilities` still means allowed grants, not mandatory tool calls; the graph cannot yet guarantee that every successful navigation is followed by captured and cited evidence. Frontier and Android runtime dispatch, universal DAG scheduling, per-node invocation recovery, cancellation/resume and physical-device acceptance remain open. PR #34 stays draft pending exact-head CI #1445 and Android device acceptance; persistent signing is not run by pull-request CI.
+
+**Next architecture package:** one app-owned execution host invoked by the existing ViewModel. Move model/tool/engine composition and durable event/approval handling out of Compose screens without creating another engine, run owner, scheduler or journal. Then add graph-level required-tool/postcondition contracts and broaden runtime adapters under the same capability/approval model. The first-class Social Platform remains a specified domain to build on this shared foundation, not a separate feature silo.
