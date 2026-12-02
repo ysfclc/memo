@@ -134,7 +134,7 @@ Regression tests cover the supported browser subset, evidence-grant dependency, 
 
 ## 6. Open change inventory — do not merge blindly
 
-Nine PRs were open at the audit time. A three-dot comparison of each head branch against current main shows that **all nine have diverged**; none is a clean fast-forward, and GitHub reports mergeability false. The differences are substantial:
+Nine pre-existing PRs were open before this audit and implementation work; new draft PRs #33 and #34 are the documentation and first code slice described here. A three-dot comparison of each head branch against current main shows that **all nine have diverged**; none is a clean fast-forward, and GitHub reports mergeability false. The differences are substantial:
 
 | PR | Topic | Head commits ahead of main | Main commits ahead of head | Changed files in comparison |
 |---|---|---:|---:|---:|
