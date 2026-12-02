@@ -60,6 +60,8 @@ class MemoWorkspaceViewModel(application: Application) : AndroidViewModel(applic
 
     private val _agentExecutionState = MutableStateFlow(AgentExecutionUiState())
     val agentExecutionState: StateFlow<AgentExecutionUiState> = _agentExecutionState.asStateFlow()
+    private val _agentBrowserConversationId = MutableStateFlow("")
+    val agentBrowserConversationId: StateFlow<String> = _agentBrowserConversationId.asStateFlow()
     private var agentExecutionJob: Job? = null
     private val agentApprovalWaiters = ConcurrentHashMap<String, CompletableDeferred<AgentApprovalGrant?>>()
 
@@ -109,6 +111,7 @@ class MemoWorkspaceViewModel(application: Application) : AndroidViewModel(applic
     fun clearSensitiveMemory() {
         stopAgentExecution()
         _snapshot.value = AppSnapshot()
+        _agentBrowserConversationId.value = ""
         _vaultReady.value = false
         _vaultError.value = null
     }
@@ -329,6 +332,14 @@ class MemoWorkspaceViewModel(application: Application) : AndroidViewModel(applic
     fun updateAgentExecutionStage(stage: String) {
         val current = _agentExecutionState.value
         if (current.running) _agentExecutionState.value = current.copy(stage = stage.take(800))
+    }
+
+    fun markAgentBrowserActivity(conversationId: String) {
+        if (conversationId.isNotBlank()) _agentBrowserConversationId.value = conversationId.take(128)
+    }
+
+    fun clearAgentBrowserPane() {
+        _agentBrowserConversationId.value = ""
     }
 
     fun stopAgentExecution() {

@@ -97,12 +97,11 @@ import androidx.compose.ui.unit.dp
 import app.memo.android.ai.AiRuntimeViewModel
 import app.memo.android.ai.ModelRuntimeUiState
 import app.memo.android.ai.REMOTE_MODEL_ID
+import app.memo.android.ai.MemoExecutionHost
+import app.memo.android.ai.MemoExecutionProfile
+import app.memo.android.ai.MemoExecutionRequest
 import app.memo.android.ai.MemoWorkspaceAgentTools
-import app.memo.android.ai.agentEventTranscriptMessage
-import app.memo.android.orchestration.AgentExecutionConfig
-import app.memo.android.orchestration.AgentExecutionEngine
 import app.memo.android.orchestration.AgentExecutionEventType
-import app.memo.android.orchestration.AgentModelProvider
 import app.memo.android.orchestration.AgentRunStatus
 import app.memo.android.orchestration.WorkflowGraph
 import app.memo.android.orchestration.WorkflowParticipant
@@ -148,6 +147,7 @@ fun ChatsWorkspaceScreen(
     runtimeState: ModelRuntimeUiState,
     viewModel: MemoWorkspaceViewModel,
     browser: BrowserSession,
+    executionHost: MemoExecutionHost,
     selectedConversationId: String?,
     onSelectConversation: (String?) -> Unit,
     initialPrompt: String = "",
@@ -165,8 +165,7 @@ fun ChatsWorkspaceScreen(
     val agentRunning = agentExecutionState.running
     val agentStage = agentExecutionState.stage
     val agentConversationId = agentExecutionState.conversationId
-    var showAgentBrowserPane by remember { mutableStateOf(false) }
-    var agentBrowserConversationId by remember { mutableStateOf("") }
+    val agentBrowserConversationId by viewModel.agentBrowserConversationId.collectAsState()
     var shareBrowserPageRemotely by remember(selectedConversationId) { mutableStateOf(false) }
     var search by remember { mutableStateOf("") }
     var showImport by remember { mutableStateOf(false) }
@@ -528,7 +527,7 @@ fun ChatsWorkspaceScreen(
                 }
             }
 
-            if (showAgentBrowserPane && agentBrowserConversationId == selectedConversation.id) {
+            if (agentBrowserConversationId == selectedConversation.id) {
                 MemoPanel {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
@@ -541,8 +540,11 @@ fun ChatsWorkspaceScreen(
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
-                        OutlinedButton(onClick = onOpenBrowser, enabled = browser.currentUrl.isNotBlank()) {
-                            Text("Open full browser")
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            TextButton(onClick = viewModel::clearAgentBrowserPane) { Text("Hide") }
+                            OutlinedButton(onClick = onOpenBrowser, enabled = browser.currentUrl.isNotBlank()) {
+                                Text("Open full browser")
+                            }
                         }
                     }
                     if (browser.agentNavigationActive || browser.isLoading) {
@@ -724,58 +726,24 @@ fun ChatsWorkspaceScreen(
                                                 }
                                             }
                                         }
-                                        val tools = MemoWorkspaceAgentTools.build(
-                                            viewModel = viewModel,
-                                            contextCandidates = agentContextCandidates,
-                                            includeWorkspaceSearch = useWorkspaceContext &&
-                                                (selectedModelId != REMOTE_MODEL_ID || shareWorkspaceContextRemotely),
-                                            sourceConversationId = selectedConversation.id,
-                                            sourceMessageId = sourceMessageId,
-                                            sourceExcerpt = userText,
-                                            browser = browser,
-                                            includeBrowserPageContent = includeBrowserPageContentForRequest
-                                        )
-                                        val engine = AgentExecutionEngine(
-                                            model = AgentModelProvider { systemPrompt, agentPrompt ->
-                                                runtime.generateAgentTurn(
-                                                    rawPrompt = agentPrompt,
-                                                    systemInstruction = systemPrompt,
-                                                    selectedModelId = selectedModelId,
-                                                    allowRemote = allowRemote
+                                        val result = executionHost.execute(
+                                            request = MemoExecutionRequest(
+                                                runId = runId,
+                                                conversationId = selectedConversation.id,
+                                                sourceMessageId = sourceMessageId,
+                                                goal = userText,
+                                                conversationContext = promptWithContext,
+                                                sourceExcerpt = userText,
+                                                selectedModelId = selectedModelId,
+                                                allowRemote = allowRemote,
+                                                language = uiLanguage,
+                                                contextCandidates = agentContextCandidates,
+                                                profile = MemoExecutionProfile.Talk(
+                                                    includeWorkspaceSearch = useWorkspaceContext &&
+                                                        (selectedModelId != REMOTE_MODEL_ID || shareWorkspaceContextRemotely),
+                                                    includeBrowserPageContent = includeBrowserPageContentForRequest
                                                 )
-                                            },
-                                            adapters = tools
-                                        )
-                                        val result = engine.executeWithRunId(
-                                            executionRunId = runId,
-                                            goal = userText,
-                                            conversationContext = promptWithContext,
-                                            onApprovalRequired = { request ->
-                                                viewModel.awaitAgentApproval(selectedConversation.id, request)
-                                            },
-                                            onEvent = { event ->
-                                                viewModel.updateAgentExecutionStage(event.summary)
-                                                if (event.toolId.startsWith("browser.")) {
-                                                    showAgentBrowserPane = true
-                                                    agentBrowserConversationId = selectedConversation.id
-                                                }
-                                                val transcript = agentEventTranscriptMessage(
-                                                    event = event,
-                                                    language = uiLanguage
-                                                )
-                                                val journalError = viewModel.appendAgentEventDurably(
-                                                    runId = runId,
-                                                    conversationId = selectedConversation.id,
-                                                    content = transcript,
-                                                    event = event,
-                                                    modelId = selectedModelId
-                                                )
-                                                if (journalError != null) {
-                                                    throw IllegalStateException(
-                                                        "Memo could not durably record its execution trace. No subsequent capability will be started. $journalError"
-                                                    )
-                                                }
-                                            }
+                                            )
                                         )
                                         val successfulResponse = result.status == AgentRunStatus.FINISHED
                                         val messageRole = if (successfulResponse) "ASSISTANT" else "SYSTEM"
@@ -1184,6 +1152,7 @@ fun WorkWorkspaceScreen(
     viewModel: MemoWorkspaceViewModel,
     runtime: AiRuntimeViewModel,
     browser: BrowserSession,
+    executionHost: MemoExecutionHost,
     runtimeState: ModelRuntimeUiState,
     initialSection: String = "TODAY",
     onSectionChanged: (String) -> Unit = {},
@@ -1308,7 +1277,7 @@ fun WorkWorkspaceScreen(
                                         onShowMessage("This checkpoint is not eligible for local-model execution.")
                                     currentStep.status !in setOf("PENDING", "RUNNING") ->
                                         onShowMessage("This checkpoint is not ready to run from ${currentStep.status}.")
-                                    else -> launchSharedWorkStepExecution(viewModel, runtime, browser, currentJob, currentStep, modelId, onShowMessage)
+                                    else -> launchSharedWorkStepExecution(viewModel, executionHost, currentJob, currentStep, modelId, onShowMessage)
                                 }
                             },
                             onOpenEvidence = onOpenEvidence
@@ -1412,8 +1381,7 @@ fun WorkWorkspaceScreen(
 
 private fun launchSharedWorkStepExecution(
     viewModel: MemoWorkspaceViewModel,
-    runtime: AiRuntimeViewModel,
-    browser: BrowserSession,
+    executionHost: MemoExecutionHost,
     job: WorkJobRecord,
     step: app.memo.android.data.JobStepRecord,
     modelId: String,
@@ -1678,55 +1646,28 @@ private fun launchSharedWorkStepExecution(
         }
         var artifactReference = ""
         val executionResult = try {
-            val tools = MemoWorkspaceAgentTools.buildWorkStep(
-                viewModel = viewModel,
-                contextCandidates = contextCandidates,
-                sourceConversationId = freshSource.id,
-                sourceMessageId = freshMessage.id,
-                sourceExcerpt = sourceExcerpt,
-                toolCapabilities = workflowNode.toolCapabilities,
-                browser = browser
-            )
-            val engine = AgentExecutionEngine(
-                model = AgentModelProvider { systemPrompt, agentPrompt ->
-                    runtime.generateAgentTurn(
-                        rawPrompt = agentPrompt,
-                        systemInstruction = systemPrompt,
-                        selectedModelId = selectedModelId,
-                        allowRemote = false
+            executionHost.execute(
+                request = MemoExecutionRequest(
+                    runId = runId,
+                    conversationId = freshSource.id,
+                    sourceMessageId = freshMessage.id,
+                    goal = goal,
+                    conversationContext = executionContext,
+                    sourceExcerpt = sourceExcerpt,
+                    selectedModelId = selectedModelId,
+                    allowRemote = false,
+                    language = viewModel.uiLanguage.value,
+                    contextCandidates = contextCandidates,
+                    profile = MemoExecutionProfile.WorkStep(
+                        toolCapabilities = workflowNode.toolCapabilities,
+                        budget = budgetAllowance
                     )
-                },
-                adapters = tools,
-                config = AgentExecutionConfig(
-                    maxModelCalls = budgetAllowance.maxModelCalls,
-                    maxToolCalls = budgetAllowance.maxToolCalls,
-                    maxDurationMs = budgetAllowance.maxDurationMs,
-                    modelTimeoutMs = budgetAllowance.modelTimeoutMs,
-                    toolTimeoutMs = budgetAllowance.toolTimeoutMs
-                )
-            )
-            engine.executeWithRunId(
-                executionRunId = runId,
-                goal = goal,
-                conversationContext = executionContext,
-                onApprovalRequired = { request -> viewModel.awaitAgentApproval(freshSource.id, request) },
+                ),
                 onEvent = { event ->
-                    viewModel.updateAgentExecutionStage(event.summary)
                     if (event.toolId == "workspace.save_artifact" &&
                         event.type == AgentExecutionEventType.TOOL_FINISHED &&
                         event.status == "SUCCEEDED"
                     ) artifactReference = event.evidenceReference
-                    val transcript = agentEventTranscriptMessage(event = event, language = viewModel.uiLanguage.value)
-                    val journalError = viewModel.appendAgentEventDurably(
-                        runId = runId,
-                        conversationId = freshSource.id,
-                        content = transcript,
-                        event = event,
-                        modelId = selectedModelId
-                    )
-                    if (journalError != null) {
-                        throw IllegalStateException("Memo could not durably record the Work execution trace. No subsequent capability will be started. $journalError")
-                    }
                 }
             )
         } catch (cancelled: CancellationException) {

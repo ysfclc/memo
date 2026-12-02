@@ -140,6 +140,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.memo.android.automation.TaskRules
 import app.memo.android.ai.AiRuntimeViewModel
+import app.memo.android.ai.MemoExecutionHost
 import app.memo.android.ai.ModelRuntimeUiState
 import app.memo.android.browser.BrowserSession
 import app.memo.android.browser.TaskCallbacks
@@ -290,6 +291,7 @@ fun MemoWorkspaceApp(
             onBrowserError = { message -> snack(message) }
         )
     }
+    val executionHost = remember(viewModel, aiRuntime, browser) { MemoExecutionHost(viewModel, aiRuntime, browser) }
     /** Stop active runtimes immediately; remote cancellation is explicitly best-effort. */
     fun stopActiveWork() {
         viewModel.stopAgentExecution()
@@ -558,6 +560,7 @@ fun MemoWorkspaceApp(
                         runtimeState = modelState,
                         viewModel = viewModel,
                         browser = browser,
+                        executionHost = executionHost,
                         selectedConversationId = activeConversationId,
                         onSelectConversation = { activeConversationId = it },
                         initialPrompt = pendingChatPrompt,
@@ -593,6 +596,7 @@ fun MemoWorkspaceApp(
                         viewModel = viewModel,
                         runtime = aiRuntime,
                         browser = browser,
+                        executionHost = executionHost,
                         runtimeState = modelState,
                         initialSection = workSectionRequest,
                         onSectionChanged = { workSectionRequest = it },
