@@ -118,8 +118,9 @@ object MemoWorkspaceAgentTools {
      * It must not advertise browser/Android runtimes as primary executors or include external
      * writes that this Work execution path cannot dispatch.
      */
-    fun supportsWorkPlanGraph(graph: WorkflowGraph): Boolean = runCatching {
+    fun supportsWorkPlanGraph(graph: WorkflowGraph, sourceExcerpt: String = ""): Boolean = runCatching {
         WorkflowGraphValidator.validate(graph)
+        val hasUserSuppliedHttpsUrl = BrowserUrlPolicy.explicitlySuppliedUrls(sourceExcerpt).isNotEmpty()
         graph.nodes.all { node ->
             if (node.participant == WorkflowParticipant.USER) {
                 node.runtimeId == "app.jobs" &&
@@ -128,7 +129,9 @@ object MemoWorkspaceAgentTools {
                     node.toolCapabilities.isEmpty() &&
                     !node.requiresApproval && !node.externalWrite && !node.externalSideEffect
             } else {
-                supportsWorkStepNode(node)
+                supportsWorkStepNode(node) &&
+                    (WorkflowCapabilityRef("runtime.browser", "browser.navigate_https") !in node.toolCapabilities ||
+                        hasUserSuppliedHttpsUrl)
             }
         }
     }.getOrDefault(false)
@@ -142,6 +145,7 @@ object MemoWorkspaceAgentTools {
         append(workStepToolGrants.sortedWith(compareBy<WorkflowCapabilityRef> { it.runtimeId }.thenBy { it.capabilityId })
             .joinToString { it.runtimeId + ":" + it.capabilityId })
         append(". If browser navigation or observed-link navigation is granted, also grant browser.capture_evidence. ")
+        append("Only grant browser.navigate_https when the original Talk message contains an exact public HTTPS URL; otherwise represent navigation as a manual USER step. ")
         append("Browser tools are read-only: navigate only to an exact HTTPS URL from the original user message, capture visible page evidence, and open only a same-origin link observed in that capture. ")
         append("Do not propose browser prompt submission, frontier-web, Android-app, code, file, media, or other unsupported runtime nodes. Represent work that requires those capabilities as manual USER steps on app.jobs with no tool grants. ")
         append("For each node provide observable input/output/postcondition contracts and dependencies. Never assume model.generate grants workspace or browser tools.")
@@ -1283,7 +1287,7 @@ object MemoWorkspaceAgentTools {
                 sourceIntent = sourceExcerpt,
                 registeredRuntimes = RuntimeRegistry().listRuntimes()
             )
-            require(MemoWorkspaceAgentTools.supportsWorkPlanGraph(graph)) {
+            require(MemoWorkspaceAgentTools.supportsWorkPlanGraph(graph, sourceExcerpt)) {
                 "This plan includes a runtime or action that Work cannot currently execute. Use local-model artifact nodes with the listed workspace/read-only browser tools, and represent unsupported work as manual user steps."
             }
             val outcome = viewModel.createAgentWorkPlan(
