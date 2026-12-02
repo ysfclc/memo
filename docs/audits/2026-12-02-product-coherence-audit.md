@@ -54,7 +54,7 @@ The current Talk adapter builder does not provide a general Android-app action a
 
 `IntentPlanner` still classifies text into fixed domains and emits template checkpoints. `MemoWorkspaceViewModel` calls it when creating/revising these Work plans. `CapabilityCompiler` maps those domains to static capability sets. This is not the final model-directed, capability-driven planner.
 
-Separately, model-proposed TaskSpec graphs can be validated and persisted as source-linked Work drafts. A durable per-node journal and scheduler foundation now exists. The current Work UI dispatches only a tightly constrained local-model node through the existing shared engine, with Memo workspace tools. It is not a general cross-runtime DAG executor, and it does not yet automatically run an arbitrary graph to completion.
+Separately, model-proposed TaskSpec graphs can be validated and persisted as source-linked Work drafts. A durable per-node journal and scheduler foundation now exists. The current Work UI dispatches only a tightly constrained local-model artifact node through the existing shared engine, with Memo workspace tools. It explicitly refuses other runtime/tool nodes as review-only rather than pretending they ran. The proposal parser/compiler currently validate against the broader `RuntimeRegistry`, while the Work dispatch preflight accepts only `app.workspace` adapters; consequently a graph can be structurally valid and reference a registered browser/Android runtime yet still be non-dispatchable in Work. This readiness mismatch must be resolved by composing proposals from actual runnable adapters, or marking unavailable nodes honestly before the plan is presented. It is not a general cross-runtime DAG executor, and it does not automatically run an arbitrary graph to completion.
 
 Relevant source:
 - [Intent planner](../../core/src/main/kotlin/app/memo/android/orchestration/IntentPlanner.kt)
@@ -92,7 +92,7 @@ The problem is not simply missing features. The repository has several foundatio
 
 1. **Two planning semantics:** deterministic domain/template Work planning and model-directed Talk execution.
 2. **More than one execution lifecycle:** shared Talk tool loop, constrained Work-node dispatch, specialist browser workflow and legacy Android workflow runner.
-3. **Capability truth is fragmented:** runtime descriptors, adapter catalogues and specialist workflow implementations do not yet form one versioned registry of callable capabilities.
+3. **Capability truth is fragmented:** the broad `RuntimeRegistry`, per-run Talk adapter builder, Work's workspace-only adapter preflight and specialist workflow implementations do not yet form one versioned registry of callable capabilities. The model-proposed Work graph path can validate against a broader descriptor set than the current executor can actually dispatch.
 4. **Execution ownership is split:** the ViewModel owns the durable run job, while the UI constructs and configures the engine and captures runtime/UI dependencies.
 5. **Persistence is split:** the encrypted primary workspace and native workflow store remain separate.
 6. **The main user journey is incomplete:** a narrow Talk-to-workspace/browser slice exists, but arbitrary user outcomes cannot yet compose all required real capabilities, inspect them in Live, recover safely and produce verified deliverables.
