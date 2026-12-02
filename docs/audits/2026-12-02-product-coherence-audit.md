@@ -150,16 +150,18 @@ Nine PRs were open at the audit time. A three-dot comparison of each head branch
 
 #31 and #28 both touch the graph decoder/parser and need overlap analysis. #20 and #8 are especially large integration branches; #25 and #10 also contain significant code changes. These are not safe to merge by title or wholesale. Inspect each PR's unique source delta against current main, recover only still-needed changes, then close or supersede stale branches deliberately. No PR is merged, closed or rewritten by this audit.
 
-No PR is merged, closed or rewritten by this audit.
+A direct content comparison confirms PR #20 is not a newer product baseline: current main's `MemoWorkspaceAgentTools.kt` contains 10 explicit postcondition verifiers versus 9 on PR #20; current main's `AgentExecutionEngine.kt` and `tools/verify_source.py` are also newer than that branch. PR #20 is therefore a stale integration snapshot, not a branch to rebase or merge wholesale. Current main remains the implementation baseline; recover only a demonstrably missing, still-valid capability from old branches.
 
-## 7. Verification baseline and environment limitation
+## 7. Verification baseline and environment
 
 - Current main: `da575a741caf30922e861334606921672ca896b8`.
-- Latest successful CI observed: run #1420, ID `46240689757`, on source commit `b3ef0a2d60266dbd13585fd8b11c480c2e1cba23`. Main's latest bot import commit updates build-status/source-checksum records; it is not itself the source commit named by that CI run.
+- Latest main CI baseline observed: run #1420, ID `46240689757`, on source commit `b3ef0a2d60266dbd13585fd8b11c480c2e1cba23`. Main's later bot import commit updates build-status/source-checksum records; it is not itself the source commit named by that CI run.
 - Device checklist: **0 of 59** checks marked complete in `DEVICE_ACCEPTANCE_CHECKLIST.md`.
-- The current execution environment has no `/testbed` directory. A public Git clone attempt failed because the environment could not resolve `github.com`. Source inspection was therefore performed through the connected GitHub repository interface. No local Gradle command, emulator test or physical-device test was run in this audit.
-- PR #33 triggered CI run [#1421 / 46883861830](https://github.com/ysfclc/memo/actions/runs/46883861830) on the first audit commit `6d0e0b9d65f7dca2158bfde2d7e27c62a95d0c11`. Its pull-request path explicitly validates the checked-out source without importing the historical ZIP, signing or repository writes. The audit was subsequently amended to `b9fb6baf5377eee6aea15695f7d9e261772e9135`; no exact-head Actions run for that amended commit was visible at the time of this update. The earlier run is not exact-head evidence for the amended branch.
-- This limitation must be removed before safe Kotlin/Android implementation and exact-head verification. Do not use GitHub's file-edit API as a substitute for a local working tree and build/test cycle for complex source changes.
+- `/testbed` was initially absent. It has now been reconstructed from the available `/tmp/memo-src` source snapshot. Six key runtime/UI/test/verifier files were verified by Git blob SHA against current main. A local Git baseline maps to main `da575a741caf30922e861334606921672ca896b8` (synthetic local history; not a full clone).
+- PR #34's four changed source/test files were applied locally and their Git blob hashes match the exact PR branch head `25157367bc87aa91e3be26223210945bddd4dd83` byte-for-byte. Local `git diff --check`, `python3 tools/verify_source.py`, and all 12 `remote-runner/tests` unittest cases pass.
+- No local Gradle installation or Android SDK is available, so Kotlin compilation and Android tests rely on exact-head GitHub Actions. Baseline run #1436 passed all gates including install-over-existing encrypted-store preservation; the follow-up URL-scope head is under exact-head run #1440. No physical-device test or release APK is claimed.
+- PR #33 triggered CI run [#1421 / 46883861830](https://github.com/ysfclc/memo/actions/runs/46883861830) on its first audit commit. That run validates the checked-out source without importing the historical ZIP, signing or repository writes. The audit branch has since been amended; the earlier run is not exact-head evidence for the latest documentation commit.
+- GitHub file-edit API was used to author the PR branch because a network clone was unavailable. Unlike the initial audit state, the branch is now mirrored in `/testbed`, source-level checks are run locally, and exact file hashes are reconciled. Remote Actions remains the build/test authority until a local Gradle/Android SDK is available.
 
 ## 8. Audit disposition
 
