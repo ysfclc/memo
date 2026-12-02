@@ -92,7 +92,17 @@ class MemoWorkspaceAgentToolsTest {
                 )
             )
         )
-        assertTrue(MemoWorkspaceAgentTools.supportsWorkPlanGraph(graph))
+        assertTrue(MemoWorkspaceAgentTools.supportsWorkPlanGraph(graph, "Research https://example.com and prepare a private report."))
+    }
+
+    @Test
+    fun workPlanRejectsBrowserNavigationWithoutAnExactUserSuppliedHttpsUrl() {
+        val graph = WorkflowGraph(
+            goal = "Research the supplied page and prepare a private report.",
+            nodes = listOf(artifactNode())
+        )
+        assertTrue(!MemoWorkspaceAgentTools.supportsWorkPlanGraph(graph, "Research this subject and prepare a report."))
+        assertTrue(!MemoWorkspaceAgentTools.supportsWorkPlanGraph(graph, "Research http://example.com and prepare a report."))
     }
 
     @Test
