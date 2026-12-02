@@ -128,7 +128,7 @@ The execution engine must support direct answers, one capability call and dynami
 
 Regression tests cover the supported browser subset, evidence-grant dependency, exact local artifact node shape, manual user steps, and rejection of unsupported browser/Android/approval paths.
 
-**Status at audit update:** PR #34 remains draft and unmerged. Latest source head is `373664c59a14a567ca23142e6af004b240b25a64`; exact-head Android CI run #1434 is pending. An earlier CI attempt caught a static source invariant that requires an explicit `workspace.save_artifact` grant check at the Work dispatch boundary. That check was restored; the verifier was not weakened. No device acceptance is claimed.
+**Status at audit update:** PR #34 remains draft and unmerged. Exact source head `8773eaa4ee722d43675db5e5e00f8eb5cbc4a547` passed Android CI run #1436: source invariants, remote-runner tests, app/core unit tests, debug/release lint and assembly, APK identity/signature checks, and install-over-existing encrypted-store preservation plus legacy recovery. Two early verifier failures exposed explicit dispatch guards that had to remain at the Work call site; both were restored without weakening the verifier. This is CI acceptance only. The physical-device journey remains untested, and no release APK was produced from this PR run.
 
 **Next package after this slice passes:** move engine/adapter composition out of Talk/Work Compose surfaces into one app-owned composition factory while preserving the existing ViewModel as the sole run owner and `AgentExecutionEngine` as the sole model-directed loop. Then expand the same capability registry and dispatcher to Android and general cross-runtime Work DAG nodes. Do not add a second engine or lifecycle owner.
 
