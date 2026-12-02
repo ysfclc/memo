@@ -70,6 +70,20 @@ The following should be completed in order. Update the rows above with exact pat
 6. **Device audit:** separate emulator evidence from real-device acceptance and list the steps requiring the user's phone.
 7. **Closeout:** replace stale dates/statuses only with fresh evidence; retain old records and explain changes.
 
+
+## 2 December 2026 source and CI update
+
+This addendum updates the 9 November initial register without erasing its historical baseline. The implementation status below is source/CI evidence only; it is not physical-device acceptance.
+
+- **MEMO-ORCH-001:** Talk can propose and persist typed Work graphs. Draft PR #34 now validates the graph against the actual Work executor profile and permits local-model artifact nodes to use explicit workspace grants plus bounded read-only browser navigation, evidence capture and same-origin observed-link navigation. Browser navigation is rejected unless the original Talk message contains an exact public HTTPS URL. General dynamic DAG scheduling, cross-runtime primary executors, per-node invocation recovery and graph-level required-tool enforcement remain open.
+- **MEMO-AGENT-001:** Talk and the first Work artifact path use the same `AgentExecutionEngine`, existing `MemoWorkspaceViewModel` run owner, encrypted event journal and approval path. Engine/tool composition is still initiated by Compose screens; centralizing it behind one app-owned execution host remains the next architecture package.
+- **MEMO-CAP-001:** Current main contains ten Talk adapters with explicit postcondition verification. Work reuses only the allowlisted workspace adapters and three read-only browser adapters; unsupported browser writes, Android actions and unsupported primary runtimes are rejected. Tool grants are allowed capabilities, not yet mandatory invocation requirements.
+- **MEMO-BROWSER-001:** Work can use exact user-supplied HTTPS navigation, visible-page evidence capture and same-origin navigation to an observed link from a local-model artifact node. It cannot submit prompts, click controls, fill forms or perform external writes. Talk's separately approved browser prompt path remains distinct.
+- **MEMO-SECURITY-001 / MEMO-CORE-001:** Exact-head CI #1436, #1440 and #1444 passed encrypted-store migration/legacy-recovery and install-over-existing preservation checks. Physical-device validation, complete store ownership mapping, backup/rollback UX and one transaction/event boundary remain open.
+- **MEMO-SOCIAL-001 through MEMO-SOCIAL-0xx:** No verified provider-backed social identity, feed, inbox, engagement or publishing implementation was added. The Social Platform specification remains specified, not implemented.
+
+**Evidence:** PR #34 baseline head `8773eaa4ee722d43675db5e5e00f8eb5cbc4a547` passed exact-head CI run #1436; URL-scope head `25157367bc87aa91e3be26223210945bddd4dd83` passed #1440; actionable validation implementation `054c2848` passed #1444. Latest diagnostic-test head `44f8df8848d78f8b15abe4d93584197f3262bc6b` is under #1445. No physical-device acceptance, persistent-signing run or release APK is claimed.
+
 ## Change record
 
 - 2026-11-09: initial stable requirement IDs and evidence-aware baseline created. Initial status labels reflect the existing feature audit, not a new source-code verification pass. Social requirements are specified but unimplemented.
