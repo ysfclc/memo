@@ -1,0 +1,162 @@
+# Memo product-coherence audit — 2 December 2026
+
+**Repository:** `ysfclc/memo`  
+**Audit branch:** `audit/product-coherence-2026-12-02`  
+**Baseline main commit:** `da575a741caf30922e861334606921672ca896b8`  
+**Source commit exercised by latest successful mainline CI:** `b3ef0a2d60266dbd13585fd8b11c480c2e1cba23`  
+**Latest successful run observed:** [Actions #1420 / 46240689757](https://github.com/ysfclc/memo/actions/runs/46240689757)  
+**Audit status:** source/document/PR audit in progress; no local Gradle build or device test was possible in this environment.
+
+This is an evidence-based baseline, not a declaration that the audit is complete or that any capability is accepted.
+
+## 1. Product contract — what the code must serve
+
+Memo's binding product statement is a personal AI operating agent on Android. The user expresses an outcome; Memo discovers the context, intelligence provider and real capabilities needed; it executes through one bounded lifecycle; observes and verifies actual outcomes; and retains the work with the user in control.
+
+The binding constraints are:
+
+- One outcome-first Talk entry point, not user-selected feature categories.
+- One shared execution control plane and lifecycle for every tool-using request.
+- Models are intelligence providers; browser, Android, workspace, code, files and media are separate callable capabilities.
+- A capability is available only when a real adapter, schema, readiness, policy, permissions and observable postcondition exist.
+- Plans and graphs are proposals, not execution.
+- Deterministic code owns permissions, approvals, budgets, cancellation, idempotency, recovery and verification.
+- Existing specialist implementations should become adapters; they must not become competing products or engines.
+
+Authoritative documents:
+- [Product contract](../MEMO_PRODUCT_CONTRACT.md)
+- [Execution invariants](../AI_EXECUTION_INVARIANTS.md)
+- [Repository constraints](../../AGENTS.md)
+- [Development governance](../../DEVELOPMENT_GOVERNANCE.md)
+
+## 2. What is genuinely present in source
+
+### 2.1 A real Talk execution foundation exists
+
+`WorkspaceScreens.kt` currently starts a `MemoWorkspaceViewModel.launchAgentExecution` run, constructs an `AgentExecutionEngine`, selects a model provider through `AiRuntimeViewModel`, supplies adapters from `MemoWorkspaceAgentTools`, persists execution events and waits for adapter postcondition verification before a successful terminal response.
+
+`AgentExecutionEngine.kt` is a genuine bounded model-directed decision/action/observation loop. It refreshes adapter readiness before model decisions, validates tool arguments, applies approval callbacks and requires a verified postcondition. This is valuable core work and should be retained, not rewritten merely for aesthetic cleanliness.
+
+Relevant source:
+- [Talk wiring](../../app/src/main/java/app/memo/android/ui/WorkspaceScreens.kt)
+- [Shared engine](../../core/src/main/kotlin/app/memo/android/orchestration/AgentExecutionEngine.kt)
+- [Talk adapters](../../app/src/main/java/app/memo/android/ai/MemoWorkspaceAgentTools.kt)
+
+### 2.2 The callable Talk surface is still narrow
+
+The current Talk adapter builder supplies Memo workspace operations (search, save note, save artifact, propose record, create Work plan) and a bounded browser subset (user-supplied HTTPS navigation, approved provider prompt submission, consent-gated response capture and observed same-origin link navigation).
+
+The current Talk adapter builder does not provide a general Android-app action adapter, general file/code execution, image/media/document generation, general browser interaction, or social-provider integrations. Those are product requirements, not implemented Talk capabilities. A runtime descriptor or a screen must not be counted as an executable adapter.
+
+### 2.3 Work planning and execution are not yet one general mechanism
+
+`IntentPlanner` still classifies text into fixed domains and emits template checkpoints. `MemoWorkspaceViewModel` calls it when creating/revising these Work plans. `CapabilityCompiler` maps those domains to static capability sets. This is not the final model-directed, capability-driven planner.
+
+Separately, model-proposed TaskSpec graphs can be validated and persisted as source-linked Work drafts. A durable per-node journal and scheduler foundation now exists. The current Work UI dispatches only a tightly constrained local-model node through the existing shared engine, with Memo workspace tools. It is not a general cross-runtime DAG executor, and it does not yet automatically run an arbitrary graph to completion.
+
+Relevant source:
+- [Intent planner](../../core/src/main/kotlin/app/memo/android/orchestration/IntentPlanner.kt)
+- [Capability compiler](../../core/src/main/kotlin/app/memo/android/orchestration/CapabilityCompiler.kt)
+- [Durable Work graph checkpoint](../checkpoints/2026-11-28-durable-work-dag-execution.md)
+
+### 2.4 Specialist execution paths remain alongside Talk
+
+The repository still contains:
+- a separate browser workflow model and UI in `BrowserWorkflow.kt`;
+- Council run/turn state and its own workflow in `AiRuntimeViewModel.kt`;
+- legacy native Android automation under `com.synthos.runtime`, including `AutomationAccessibilityService`, `WorkflowPolicy` and `SynthStore`;
+- a Talk execution engine and adapter set under `app.memo.android`.
+
+Some of these implementations are useful and should be retained behind adapters. Their coexistence is not automatically wrong during migration; treating them as one unified runtime before their lifecycles, data and capabilities are actually connected is wrong.
+
+### 2.5 Persistence is not one coherent transaction boundary
+
+The primary workspace is stored by Android Keystore-backed `EncryptedVault`. Native workflow definitions/run history are stored separately through `SynthStore`, with a separate file/key/storage path. Existing migration work intentionally preserves both stores. Do not combine, rename or discard either store without a versioned, authenticated, rollback-tested migration and install-over-existing evidence.
+
+Relevant source:
+- [Encrypted workspace vault](../../app/src/main/java/app/memo/android/data/EncryptedVault.kt)
+- [Legacy native store](../../app/src/main/java/com/synthos/runtime/data/SynthStore.java)
+- [Architecture map](../architecture/MEMO_SYSTEM_ARCHITECTURE.md)
+
+### 2.6 The execution composition boundary is too close to the UI
+
+The Talk Compose surface currently constructs the engine and adapter catalogue and supplies closures that capture screen/runtime state. The ViewModel owns the coroutine job and durable run record, but the engine composition and some runtime/UI callbacks originate in the screen.
+
+This creates a boundary to resolve: execution must remain valid while the user navigates between Talk and Live, and must not depend on a composable's lifetime. The application execution host/coordinator should own the run, provider selection, adapters, approval waiters, cancellation and event stream. Compose should render state and send user actions. This is a source-level architectural finding; navigation/process-death behavior still requires runtime tests.
+
+## 3. Product-coherence diagnosis
+
+The problem is not simply missing features. The repository has several foundations that are not yet one system:
+
+1. **Two planning semantics:** deterministic domain/template Work planning and model-directed Talk execution.
+2. **More than one execution lifecycle:** shared Talk tool loop, constrained Work-node dispatch, specialist browser workflow and legacy Android workflow runner.
+3. **Capability truth is fragmented:** runtime descriptors, adapter catalogues and specialist workflow implementations do not yet form one versioned registry of callable capabilities.
+4. **Execution ownership is split:** the ViewModel owns the durable run job, while the UI constructs and configures the engine and captures runtime/UI dependencies.
+5. **Persistence is split:** the encrypted primary workspace and native workflow store remain separate.
+6. **The main user journey is incomplete:** a narrow Talk-to-workspace/browser slice exists, but arbitrary user outcomes cannot yet compose all required real capabilities, inspect them in Live, recover safely and produce verified deliverables.
+
+This explains how the project can contain substantial code and passing CI while still feeling unlike the product described by the contract.
+
+## 4. Target architecture — constraints, not premature rewrites
+
+The target should have these boundaries:
+
+- **Application execution host:** one lifecycle owner for every run. It owns the existing execution engine; it is not a second orchestrator.
+- **One versioned capability registry:** each entry resolves to one concrete adapter and declares runtime, schema, readiness, permissions, risk, approval, timeout, cancellation, idempotency, evidence and postcondition/recovery behavior. Unavailable capabilities are omitted or truthfully reported unavailable.
+- **Separate intelligence providers:** local and permitted remote models implement a provider contract; they do not own action capabilities.
+- **One execution journal/control plane:** run identity, events, approvals, invocations, observations, cancellation and recovery use one lifecycle and one source of truth. Storage consolidation must preserve existing encrypted user data.
+- **Replaceable runtime adapters:** workspace, browser, Android, file/code, document/media and future social providers implement the same capability contract. A runtime is not callable merely because its name appears in a catalogue.
+- **One product data graph:** conversations, entities, tasks, projects, sources, evidence and artifacts retain provenance and are available across Talk, Live, Work and Studio.
+- **Thin UI:** Talk expresses intent, Live observes/controls execution, Work exposes durable records/plans, Studio edits deliverables. These are projections/actions over shared state, not independent engines or stores.
+
+The execution engine must support direct answers, one capability call and dynamically composed multi-step work without forcing trivial requests into DAGs. For complex work, a graph is an optional representation executed by the same dispatcher and run lifecycle.
+
+## 5. First engineering package after baseline audit
+
+**Proposed priority: move execution composition and lifecycle ownership out of the Talk screen, without replacing the existing engine.**
+
+Before changing code, complete the source-level dependency map and tests around the current Talk run. Then introduce an application-scoped execution host/coordinator that:
+- constructs the existing engine from a single capability registry;
+- receives immutable request/context/permission inputs;
+- owns run start, event persistence, approvals, cancellation and terminal recovery;
+- exposes a StateFlow/event projection consumed by Talk and Live;
+- never captures Compose state or depends on a destination remaining composed.
+
+Acceptance must cover:
+- direct response with no tool;
+- one real read-only capability;
+- a sequential multi-capability task with an observed result saved as an artifact;
+- capability unavailable/permission denied;
+- approval rejected and exact approval accepted;
+- stop/cancel during model and tool work;
+- navigate Talk → Live → Talk while a run is active;
+- process interruption before dispatch, after dispatch and with uncertain external outcome;
+- encrypted read-back of run/events/artifacts and truthful terminal status.
+
+This package must not add another engine, a new product screen, a domain-specific workflow, or a new persistence store.
+
+After it passes, migrate one existing specialist runtime at a time behind the same registry/dispatcher. Generalize Work graph scheduling only through that same execution host. Preserve all existing security, signing, package identity and encrypted-data constraints.
+
+## 6. Open change inventory — do not merge blindly
+
+Nine PRs were open at the audit time: #31, #28, #25, #20, #18, #15, #11, #8 and #10. Their recorded base commits are older than current main and their mergeability is reported false. Several branches are stacked or target older baselines. They must be inspected and reconciled against current main before any merge/cherry-pick; do not treat their titles or descriptions as evidence that the current main lacks or contains their changes.
+
+No PR is merged, closed or rewritten by this audit.
+
+## 7. Verification baseline and environment limitation
+
+- Current main: `da575a741caf30922e861334606921672ca896b8`.
+- Latest successful CI observed: run #1420, ID `46240689757`, on source commit `b3ef0a2d60266dbd13585fd8b11c480c2e1cba23`. Main's latest bot import commit updates build-status/source-checksum records; it is not itself the source commit named by that CI run.
+- Device checklist: **0 of 59** checks marked complete in `DEVICE_ACCEPTANCE_CHECKLIST.md`.
+- The current execution environment has no `/testbed` directory. A public Git clone attempt failed because the environment could not resolve `github.com`. Source inspection was therefore performed through the connected GitHub repository interface. No local Gradle command, emulator test or physical-device test was run in this audit.
+- This limitation must be removed before safe Kotlin/Android implementation and exact-head verification. Do not use GitHub's file-edit API as a substitute for a local working tree and build/test cycle for complex source changes.
+
+## 8. Audit disposition
+
+**Keep:** the existing model-directed Talk engine, strict proposal parser/graph validator, encrypted workspace, adapter postcondition model, exact approval ledger, evidence model, and useful browser/native implementations.
+
+**Refactor behind shared contracts:** engine construction/ownership, capability discovery/readiness, browser workflow, Council, Work graph dispatch, native Android runtime, event projection and persistence access.
+
+**Do not do yet:** rewrite the application, merge old PRs wholesale, unify encrypted stores without migration evidence, add more primary navigation destinations, add another workflow/agent framework, or implement more domain-specific screens.
+
+The next source audit must inspect the full product contract and requirement register against every current runtime and acceptance test, then inspect the open PR diffs. The first code change should follow the execution-host package above only after a real working tree and test runner are available.
