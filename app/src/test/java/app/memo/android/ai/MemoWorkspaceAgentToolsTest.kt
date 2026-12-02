@@ -49,6 +49,10 @@ class MemoWorkspaceAgentToolsTest {
         )))
         assertTrue(!MemoWorkspaceAgentTools.supportsWorkStepTools(listOf(
             WorkflowCapabilityRef("app.workspace", "workspace.save_artifact"),
+            WorkflowCapabilityRef("app.workspace", "workspace.create_work_plan")
+        )))
+        assertTrue(!MemoWorkspaceAgentTools.supportsWorkStepTools(listOf(
+            WorkflowCapabilityRef("app.workspace", "workspace.save_artifact"),
             WorkflowCapabilityRef("runtime.android.accessibility", "android.tap_exact_text")
         )))
     }
