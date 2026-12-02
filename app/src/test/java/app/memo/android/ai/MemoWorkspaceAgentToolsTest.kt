@@ -129,6 +129,25 @@ class MemoWorkspaceAgentToolsTest {
         assertTrue(!MemoWorkspaceAgentTools.supportsWorkPlanGraph(browserPrimary))
         assertTrue(!MemoWorkspaceAgentTools.supportsWorkPlanGraph(externalBrowserWrite))
         assertTrue(!MemoWorkspaceAgentTools.supportsWorkPlanGraph(androidPrimary))
+        val unsupportedApproval = WorkflowGraph(
+            goal = "Approve an external action.",
+            nodes = listOf(
+                TaskSpec(
+                    id = "approval",
+                    title = "Approve action",
+                    kind = WorkflowNodeKind.APPROVAL,
+                    participant = WorkflowParticipant.USER,
+                    runtimeId = "app.jobs",
+                    requiredCapabilities = emptyList(),
+                    dependsOn = emptyList(),
+                    inputContract = "The exact action proposal.",
+                    outputContract = "A human decision.",
+                    postcondition = "The decision is recorded.",
+                    idempotencyKey = "c".repeat(64)
+                )
+            )
+        )
+        assertTrue(!MemoWorkspaceAgentTools.supportsWorkPlanGraph(unsupportedApproval))
     }
 
     private fun artifactNode(
