@@ -80,9 +80,9 @@ Relevant source:
 
 ### 2.6 The execution composition boundary is too close to the UI
 
-The Talk Compose surface currently constructs the engine and adapter catalogue and supplies closures that capture screen/runtime state. The ViewModel owns the coroutine job and durable run record, but the engine composition and some runtime/UI callbacks originate in the screen.
+The Talk Compose surface currently constructs the engine and adapter catalogue and supplies the execution closure. The `MemoWorkspaceViewModel` launches that closure in its own ViewModel coroutine scope and owns the durable run record; this is **not** evidence that the run coroutine itself is Compose-owned. However, engine/adapters and some runtime/UI callbacks are still assembled at the Talk screen boundary, while the app root creates the browser session and model ViewModel. This is a split dependency-composition boundary.
 
-This creates a boundary to resolve: execution must remain valid while the user navigates between Talk and Live, and must not depend on a composable's lifetime. The application execution host/coordinator should own the run, provider selection, adapters, approval waiters, cancellation and event stream. Compose should render state and send user actions. The app root currently creates the browser session and model ViewModel, while Talk constructs the engine/adapters and the workspace ViewModel owns the coroutine/job record. This is a split composition boundary, not a fully centralized execution host. This is a source-level architectural finding; navigation/process-death behavior still requires runtime tests.
+The correction must preserve the existing single run owner (`MemoWorkspaceViewModel`) and single engine (`AgentExecutionEngine`). Do not introduce a second coordinator, run store or execution lifecycle. Move capability/model composition behind an injected app-owned execution factory/host that the existing ViewModel invokes; keep approval, cancellation, journaling and terminal-state ownership in the existing ViewModel. Compose should render state and submit immutable user intent/context/permission selections. This is a source-level architectural finding; navigation/process-death behavior still requires runtime tests.
 
 ## 3. Product-coherence diagnosis
 
@@ -113,14 +113,16 @@ The execution engine must support direct answers, one capability call and dynami
 
 ## 5. First engineering package after baseline audit
 
-**Proposed priority: move execution composition and lifecycle ownership out of the Talk screen, without replacing the existing engine.**
+**Proposed priority: centralize execution composition without creating a second run owner or engine.**
 
-Before changing code, complete the source-level dependency map and tests around the current Talk run. Then introduce an application-scoped execution host/coordinator that:
-- constructs the existing engine from a single capability registry;
-- receives immutable request/context/permission inputs;
-- owns run start, event persistence, approvals, cancellation and terminal recovery;
-- exposes a StateFlow/event projection consumed by Talk and Live;
-- never captures Compose state or depends on a destination remaining composed.
+Before changing code, complete the source-level dependency map and tests around the current Talk run. Then introduce an app-owned, injectable capability/model composition factory that the existing `MemoWorkspaceViewModel` invokes. Keep `MemoWorkspaceViewModel` as the one run/lifecycle/persistence owner and `AgentExecutionEngine` as the one model-directed tool loop. The factory should:
+- resolve the selected local/remote intelligence provider independently of action capabilities;
+- build the exact set of callable, ready adapters from one capability registry;
+- receive immutable request/context/permission inputs and app-owned runtime references;
+- contain no second run store, approval ledger, cancellation lifecycle or orchestration loop;
+- leave event persistence, approval waiters, cancellation and terminal recovery in the existing ViewModel;
+- expose actual run state to Talk and Live through the existing workspace snapshot/flows;
+- prevent engine/adapters from capturing transient Compose UI state.
 
 Acceptance must cover:
 - direct response with no tool;
@@ -133,7 +135,7 @@ Acceptance must cover:
 - process interruption before dispatch, after dispatch and with uncertain external outcome;
 - encrypted read-back of run/events/artifacts and truthful terminal status.
 
-This package must not add another engine, a new product screen, a domain-specific workflow, or a new persistence store.
+This package must not add another engine, run owner, journal, approval ledger, a new product screen, a domain-specific workflow, or a new persistence store.
 
 After it passes, migrate one existing specialist runtime at a time behind the same registry/dispatcher. Generalize Work graph scheduling only through that same execution host. Preserve all existing security, signing, package identity and encrypted-data constraints.
 
