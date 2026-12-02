@@ -113,33 +113,24 @@ The target should have these boundaries:
 
 The execution engine must support direct answers, one capability call and dynamically composed multi-step work without forcing trivial requests into DAGs. For complex work, a graph is an optional representation executed by the same dispatcher and run lifecycle.
 
-## 5. First engineering package after baseline audit
+## 5. First engineering package — PR #34
 
-**Proposed priority: centralize execution composition without creating a second run owner or engine.**
+**Goal: make Work plan capability declarations match the actual executor, then complete one safe cross-runtime vertical slice.**
 
-Before changing code, complete the source-level dependency map and tests around the current Talk run. Then introduce an app-owned, injectable capability/model composition factory that the existing `MemoWorkspaceViewModel` invokes. Keep `MemoWorkspaceViewModel` as the one run/lifecycle/persistence owner and `AgentExecutionEngine` as the one model-directed tool loop. The factory should:
-- resolve the selected local/remote intelligence provider independently of action capabilities;
-- build the exact set of callable, ready adapters from one capability registry;
-- receive immutable request/context/permission inputs and app-owned runtime references;
-- contain no second run store, approval ledger, cancellation lifecycle or orchestration loop;
-- leave event persistence, approval waiters, cancellation and terminal recovery in the existing ViewModel;
-- expose actual run state to Talk and Live through the existing workspace snapshot/flows;
-- prevent engine/adapters from capturing transient Compose UI state.
+[Draft PR #34](https://github.com/ysfclc/memo/pull/34) implements the first slice:
 
-Acceptance must cover:
-- direct response with no tool;
-- one real read-only capability;
-- a sequential multi-capability task with an observed result saved as an artifact;
-- capability unavailable/permission denied;
-- approval rejected and exact approval accepted;
-- stop/cancel during model and tool work;
-- navigate Talk → Live → Talk while a run is active;
-- process interruption before dispatch, after dispatch and with uncertain external outcome;
-- encrypted read-back of run/events/artifacts and truthful terminal status.
+- One explicit allowlist defines the tools a Work graph node can actually dispatch. The plan tool description is generated from that allowlist, and the same policy validates proposed graphs and Work-node preflight.
+- Automated Work nodes are constrained to local-model ARTIFACT nodes on `app.models`, with `model.generate` and an explicit `app.workspace:workspace.save_artifact` grant. Manual work is represented as USER steps on `app.jobs`.
+- A local-model Work node may optionally use the existing read-only browser adapters: `browser.navigate_https` (exact HTTPS URL from the original Talk message), `browser.capture_evidence` (encrypted, provenance-linked page capture), and `browser.open_observed_link` (same-origin link from the latest verified capture). Navigation/link traversal requires the evidence-capture grant.
+- The Work screen receives the existing app-root `BrowserSession` and builds only the adapters explicitly granted to that node. The exact tool grant list is now included in the durable node input record.
+- Browser prompt submission/response, external writes, Android automation, unsupported primary runtimes and nested Work-plan creation remain unavailable in Work. Unsupported work must be a manual user step rather than being presented as runnable.
+- The implementation reuses the existing `AgentExecutionEngine`, `MemoWorkspaceViewModel` run ownership, encrypted event journal, approval machinery and postcondition verification. It adds no engine, run store, schema or product screen.
 
-This package must not add another engine, run owner, journal, approval ledger, a new product screen, a domain-specific workflow, or a new persistence store.
+Regression tests cover the supported browser subset, evidence-grant dependency, exact local artifact node shape, manual user steps, and rejection of unsupported browser/Android/approval paths.
 
-After it passes, migrate one existing specialist runtime at a time behind the same registry/dispatcher. Generalize Work graph scheduling only through that same execution host. Preserve all existing security, signing, package identity and encrypted-data constraints.
+**Status at audit update:** PR #34 remains draft and unmerged. Latest source head is `373664c59a14a567ca23142e6af004b240b25a64`; exact-head Android CI run #1434 is pending. An earlier CI attempt caught a static source invariant that requires an explicit `workspace.save_artifact` grant check at the Work dispatch boundary. That check was restored; the verifier was not weakened. No device acceptance is claimed.
+
+**Next package after this slice passes:** move engine/adapter composition out of Talk/Work Compose surfaces into one app-owned composition factory while preserving the existing ViewModel as the sole run owner and `AgentExecutionEngine` as the sole model-directed loop. Then expand the same capability registry and dispatcher to Android and general cross-runtime Work DAG nodes. Do not add a second engine or lifecycle owner.
 
 ## 6. Open change inventory — do not merge blindly
 
