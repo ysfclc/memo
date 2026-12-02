@@ -1641,7 +1641,7 @@ private fun launchSharedWorkStepExecution(
             append("AGENT GOAL\n").append(goal).append("\n\n")
             append("AGENT CONTEXT\n").append(executionContext).append("\n")
             append("SELECTED MODEL\n").append(selectedModelId).append("\n")
-            append("ALLOWED TOOL\nworkspace.save_artifact")
+            append("ALLOWED TOOLS\n").append(toolGrantSummary)
         }.take(24_000)
         if (freshStep.status == "PENDING") {
             val started = viewModel.startJobStep(freshJob.id, freshStep.id, runId)
