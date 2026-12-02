@@ -13,6 +13,10 @@ import app.memo.android.data.StudioArtifactPolicy
 import app.memo.android.runtime.RuntimeRegistry
 import app.memo.android.orchestration.WorkflowTaskProposalParser
 import app.memo.android.orchestration.WorkflowCapabilityRef
+import app.memo.android.orchestration.WorkflowGraph
+import app.memo.android.orchestration.WorkflowGraphValidator
+import app.memo.android.orchestration.WorkflowNodeKind
+import app.memo.android.orchestration.WorkflowParticipant
 import app.memo.android.orchestration.AgentApprovalEnvelope
 import app.memo.android.orchestration.AgentApprovalGrant
 import app.memo.android.orchestration.AgentCapabilityAdapter
@@ -34,9 +38,11 @@ import java.util.Locale
  * Adapters over real Memo-owned operations.
  *
  * This catalogue intentionally contains only operations with callable implementations.
- * Browser support includes user-supplied HTTPS navigation, visible-page evidence capture and
- * exact same-origin navigation to links verified against the live DOM. Browser writes/prompt
- * submission, Android actions, code and media generation remain unavailable here.
+ * Browser support includes user-supplied HTTPS navigation, visible-page evidence capture,
+ * exact same-origin navigation to observed links, and exact-content prompt submission gated
+ * by one-use approval. Work graph nodes expose only the read-only browser subset; external
+ * prompt submission remains a Talk-only capability. Android actions, code and media generation
+ * are not exposed through this catalogue.
  */
 object MemoWorkspaceAgentTools {
     fun build(
@@ -72,24 +78,79 @@ object MemoWorkspaceAgentTools {
     }
 
 
-    private val workStepToolIds = setOf(
-        "workspace.search",
-        "workspace.save_note",
-        "workspace.save_artifact",
-        "workspace.propose_record",
-        "workspace.create_work_plan"
+    /**
+     * The single allowlist for tools that the current Work graph executor can actually dispatch.
+     * External browser writes, Android automation and specialist workflows are deliberately absent.
+     */
+    private val workStepToolGrants = setOf(
+        WorkflowCapabilityRef("app.workspace", "workspace.search"),
+        WorkflowCapabilityRef("app.workspace", "workspace.save_note"),
+        WorkflowCapabilityRef("app.workspace", "workspace.save_artifact"),
+        WorkflowCapabilityRef("app.workspace", "workspace.propose_record"),
+        WorkflowCapabilityRef("app.workspace", "workspace.create_work_plan"),
+        WorkflowCapabilityRef("runtime.browser", "browser.navigate_https"),
+        WorkflowCapabilityRef("runtime.browser", "browser.capture_evidence"),
+        WorkflowCapabilityRef("runtime.browser", "browser.open_observed_link")
     )
 
     /** Pure preflight used before creating a durable agent run or starting a graph invocation. */
-    fun supportsWorkStepTools(toolCapabilities: List<WorkflowCapabilityRef>): Boolean =
-        toolCapabilities.isNotEmpty() && toolCapabilities.all { grant ->
-            grant.runtimeId == "app.workspace" && grant.capabilityId in workStepToolIds
+    fun supportsWorkStepTools(toolCapabilities: List<WorkflowCapabilityRef>): Boolean {
+        if (toolCapabilities.isEmpty() || toolCapabilities.distinct().size != toolCapabilities.size) return false
+        if (!toolCapabilities.all { it in workStepToolGrants }) return false
+        val grants = toolCapabilities.toSet()
+        val browserNavigation = WorkflowCapabilityRef("runtime.browser", "browser.navigate_https") in grants ||
+            WorkflowCapabilityRef("runtime.browser", "browser.open_observed_link") in grants
+        return !browserNavigation ||
+            WorkflowCapabilityRef("runtime.browser", "browser.capture_evidence") in grants
+    }
+
+    /** The exact node shape the current Work UI and shared engine can execute. */
+    fun supportsWorkStepNode(node: app.memo.android.orchestration.WorkflowNodeSpec): Boolean =
+        node.kind == WorkflowNodeKind.ARTIFACT &&
+            node.participant == WorkflowParticipant.LOCAL_MODEL &&
+            node.runtimeId == "app.models" &&
+            node.requiredCapabilities == listOf("model.generate") &&
+            WorkflowCapabilityRef("app.workspace", "workspace.save_artifact") in node.toolCapabilities &&
+            !node.requiresApproval && !node.externalWrite && !node.externalSideEffect &&
+            supportsWorkStepTools(node.toolCapabilities)
+
+    /**
+     * A saved Work plan may contain executable local-model artifact nodes and manual user steps.
+     * It must not advertise browser/Android runtimes as primary executors or include external
+     * writes that this Work execution path cannot dispatch.
+     */
+    fun supportsWorkPlanGraph(graph: WorkflowGraph): Boolean = runCatching {
+        WorkflowGraphValidator.validate(graph)
+        graph.nodes.all { node ->
+            if (node.participant == WorkflowParticipant.USER) {
+                node.runtimeId == "app.jobs" &&
+                    node.requiredCapabilities.isEmpty() &&
+                    node.toolCapabilities.isEmpty() &&
+                    !node.requiresApproval && !node.externalWrite && !node.externalSideEffect
+            } else {
+                supportsWorkStepNode(node)
+            }
         }
+    }.getOrDefault(false)
+
+    private fun workPlanToolDescription(): String = buildString {
+        append("Create a dynamic, editable Work plan from the user's current Talk request. ")
+        append("The plan is saved as a DRAFT; no step runs during creation. ")
+        append("Every automated node must be an ARTIFACT task with participant LOCAL_MODEL, runtime app.models, ")
+        append("requiredCapabilities [model.generate], and an explicit app.workspace:workspace.save_artifact tool grant. ")
+        append("Optional toolCapabilities must use only these exact callable grants: ")
+        append(workStepToolGrants.sortedWith(compareBy<WorkflowCapabilityRef> { it.runtimeId }.thenBy { it.capabilityId })
+            .joinToString { it.runtimeId + ":" + it.capabilityId })
+        append(". If browser navigation or observed-link navigation is granted, also grant browser.capture_evidence. ")
+        append("Browser tools are read-only: navigate only to an exact HTTPS URL from the original user message, capture visible page evidence, and open only a same-origin link observed in that capture. ")
+        append("Do not propose browser prompt submission, frontier-web, Android-app, code, file, media, or other unsupported runtime nodes. Represent work that requires those capabilities as manual USER steps on app.jobs with no tool grants. ")
+        append("For each node provide observable input/output/postcondition contracts and dependencies. Never assume model.generate grants workspace or browser tools.")
+    }
 
     /**
      * Build the Work node's callable tool set from its explicit cross-runtime grants.
      * The intelligence provider is selected separately; an ungranted adapter is never exposed.
-     * This first Work adapter currently supports Memo workspace tools only.
+     * Only the exact workspace and read-only browser adapters in workStepToolGrants are supported.
      */
     fun buildWorkStep(
         viewModel: MemoWorkspaceViewModel,
@@ -97,7 +158,8 @@ object MemoWorkspaceAgentTools {
         sourceConversationId: String,
         sourceMessageId: String,
         sourceExcerpt: String,
-        toolCapabilities: List<WorkflowCapabilityRef>
+        toolCapabilities: List<WorkflowCapabilityRef>,
+        browser: BrowserSession? = null
     ): List<AgentCapabilityAdapter> {
         val requested = toolCapabilities.toSet()
         require(supportsWorkStepTools(toolCapabilities)) {
@@ -106,6 +168,7 @@ object MemoWorkspaceAgentTools {
         require(WorkflowCapabilityRef("app.workspace", "workspace.save_artifact") in requested) {
             "The local artifact node must explicitly grant workspace.save_artifact."
         }
+        val browserGrants = requested.filter { it.runtimeId == "runtime.browser" }.toSet()
         val catalog = buildList {
             if (WorkflowCapabilityRef("app.workspace", "workspace.search") in requested) {
                 add(WorkspaceSearchAdapter(viewModel, contextCandidates))
@@ -122,15 +185,45 @@ object MemoWorkspaceAgentTools {
             if (WorkflowCapabilityRef("app.workspace", "workspace.create_work_plan") in requested) {
                 add(CreateWorkPlanAdapter(viewModel, sourceConversationId, sourceMessageId, sourceExcerpt))
             }
+            if (browserGrants.isNotEmpty()) {
+                val session = requireNotNull(browser) {
+                    "The visible browser runtime is not attached to Work. Open the browser and retry."
+                }
+                val navigate = WorkflowCapabilityRef("runtime.browser", "browser.navigate_https") in requested
+                val capture = WorkflowCapabilityRef("runtime.browser", "browser.capture_evidence") in requested
+                val openObservedLink = WorkflowCapabilityRef("runtime.browser", "browser.open_observed_link") in requested
+                val userSuppliedUrls = BrowserUrlPolicy.explicitlySuppliedUrls(sourceExcerpt)
+                if (navigate) {
+                    require(userSuppliedUrls.isNotEmpty()) {
+                        "Work can navigate only to an exact public HTTPS URL supplied in the original Talk request."
+                    }
+                    require(session.canNavigateForAgent) {
+                        "The visible browser is busy. Wait for it to become idle before running this Work node."
+                    }
+                } else {
+                    require(capture && session.canCaptureForAgent) {
+                        "Work needs a settled visible HTTPS page before it can capture or follow observed links."
+                    }
+                }
+                val browserScope = BrowserAgentScope().apply {
+                    if (!navigate) {
+                        BrowserUrlPolicy.normalizeHttpsUrl(session.currentUrl)?.let { url ->
+                            lastOpenedPage = BrowserNavigationResult(url, session.pageTitle)
+                        }
+                    }
+                }
+                if (navigate) add(BrowserNavigateAdapter(session, userSuppliedUrls, browserScope))
+                if (capture) add(BrowserCaptureAdapter(session, viewModel, sourceConversationId, sourceMessageId, browserScope))
+                if (openObservedLink) add(BrowserOpenObservedLinkAdapter(session, browserScope))
+            }
         }
         val registered = catalog.map { WorkflowCapabilityRef(it.definition.runtimeId, it.definition.id) }.toSet()
         val unresolved = requested - registered
         require(unresolved.isEmpty()) {
-            "No callable Work adapter is currently available for: ${unresolved.joinToString { "${it.runtimeId}:${it.capabilityId}" }}."
+            "No callable Work adapter is currently available for: " + unresolved.joinToString { it.runtimeId + ":" + it.capabilityId } + "."
         }
         return catalog
     }
-
     private class BrowserAgentScope {
         var lastOpenedPage: BrowserNavigationResult? = null
         var capturedPageUrl: String = ""
@@ -1169,7 +1262,7 @@ object MemoWorkspaceAgentTools {
 
         override val definition = AgentToolDefinition(
             id = "workspace.create_work_plan",
-            description = "Create a dynamic, editable Work plan from the user's current Talk request. Propose a bounded dependency graph using only registered capabilities. For each task, requiredCapabilities belongs only to its primary runtime/provider; toolCapabilities is a separate array of {runtimeId, capabilityId} grants for callable tools the task may invoke across runtimes. Never assume that model.generate grants workspace, browser or Android tools. Include only exact registered capability/runtime pairs, and grant the minimum tools needed. An ARTIFACT task executed by a local model must explicitly grant app.workspace:workspace.save_artifact so Memo can persist and verify its deliverable. Include observable input/output/postcondition contracts for every step and explicit approval gates for consequential actions. This saves a DRAFT for review; it does not execute any step or perform external actions.",
+            description = MemoWorkspaceAgentTools.workPlanToolDescription(),
             inputSchemaJson = """{"type":"object","properties":{"title":{"type":"string","minLength":1,"maxLength":240},"proposalJson":{"type":"string","minLength":20,"maxLength":24000}},"required":["title","proposalJson"],"additionalProperties":false}""",
             executionClass = AgentToolExecutionClass.LOCAL_WRITE,
             runtimeId = "app.workspace"
@@ -1193,6 +1286,9 @@ object MemoWorkspaceAgentTools {
                 sourceIntent = sourceExcerpt,
                 registeredRuntimes = RuntimeRegistry().listRuntimes()
             )
+            require(MemoWorkspaceAgentTools.supportsWorkPlanGraph(graph)) {
+                "This plan includes a runtime or action that Work cannot currently execute. Use local-model artifact nodes with the listed workspace/read-only browser tools, and represent unsupported work as manual user steps."
+            }
             val outcome = viewModel.createAgentWorkPlan(
                 title = title,
                 graph = graph,
