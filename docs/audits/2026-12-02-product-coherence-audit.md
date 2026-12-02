@@ -67,7 +67,7 @@ The repository still contains:
 - legacy native Android automation under `com.synthos.runtime`, including `AutomationAccessibilityService`, `WorkflowPolicy` and `SynthStore`;
 - a Talk execution engine and adapter set under `app.memo.android`.
 
-Some of these implementations are useful and should be retained behind adapters. Their coexistence is not automatically wrong during migration; treating them as one unified runtime before their lifecycles, data and capabilities are actually connected is wrong.
+Some of these implementations are useful and should be retained behind adapters. Their coexistence is not automatically wrong during migration; treating them as one unified runtime before their lifecycles, data and capabilities are actually connected is wrong. The root-level `stopActiveWork()` currently fans cancellation out to `viewModel.stopAgentExecution()`, `browser.stopBrowserWorkflow()`, `browser.cancelPendingTask()`, `aiRuntime.cancelRun()` and `AutomationAccessibilityService.requestCancel()`, then separately reconciles external approvals. This is a useful emergency stop, but it is evidence that execution cancellation is still coordinated across several independent runtime APIs rather than represented by one canonical run lifecycle.
 
 ### 2.5 Persistence is not one coherent transaction boundary
 
@@ -82,7 +82,7 @@ Relevant source:
 
 The Talk Compose surface currently constructs the engine and adapter catalogue and supplies closures that capture screen/runtime state. The ViewModel owns the coroutine job and durable run record, but the engine composition and some runtime/UI callbacks originate in the screen.
 
-This creates a boundary to resolve: execution must remain valid while the user navigates between Talk and Live, and must not depend on a composable's lifetime. The application execution host/coordinator should own the run, provider selection, adapters, approval waiters, cancellation and event stream. Compose should render state and send user actions. This is a source-level architectural finding; navigation/process-death behavior still requires runtime tests.
+This creates a boundary to resolve: execution must remain valid while the user navigates between Talk and Live, and must not depend on a composable's lifetime. The application execution host/coordinator should own the run, provider selection, adapters, approval waiters, cancellation and event stream. Compose should render state and send user actions. The app root currently creates the browser session and model ViewModel, while Talk constructs the engine/adapters and the workspace ViewModel owns the coroutine/job record. This is a split composition boundary, not a fully centralized execution host. This is a source-level architectural finding; navigation/process-death behavior still requires runtime tests.
 
 ## 3. Product-coherence diagnosis
 
@@ -149,6 +149,7 @@ No PR is merged, closed or rewritten by this audit.
 - Latest successful CI observed: run #1420, ID `46240689757`, on source commit `b3ef0a2d60266dbd13585fd8b11c480c2e1cba23`. Main's latest bot import commit updates build-status/source-checksum records; it is not itself the source commit named by that CI run.
 - Device checklist: **0 of 59** checks marked complete in `DEVICE_ACCEPTANCE_CHECKLIST.md`.
 - The current execution environment has no `/testbed` directory. A public Git clone attempt failed because the environment could not resolve `github.com`. Source inspection was therefore performed through the connected GitHub repository interface. No local Gradle command, emulator test or physical-device test was run in this audit.
+- PR #33 triggered CI run [#1421 / 46883861830](https://github.com/ysfclc/memo/actions/runs/46883861830). Its pull-request path explicitly validates the checked-out source without importing the historical ZIP, signing or repository writes. At the time this note was prepared, its build job was still in progress.
 - This limitation must be removed before safe Kotlin/Android implementation and exact-head verification. Do not use GitHub's file-edit API as a substitute for a local working tree and build/test cycle for complex source changes.
 
 ## 8. Audit disposition
