@@ -87,7 +87,6 @@ object MemoWorkspaceAgentTools {
         WorkflowCapabilityRef("app.workspace", "workspace.save_note"),
         WorkflowCapabilityRef("app.workspace", "workspace.save_artifact"),
         WorkflowCapabilityRef("app.workspace", "workspace.propose_record"),
-        WorkflowCapabilityRef("app.workspace", "workspace.create_work_plan"),
         WorkflowCapabilityRef("runtime.browser", "browser.navigate_https"),
         WorkflowCapabilityRef("runtime.browser", "browser.capture_evidence"),
         WorkflowCapabilityRef("runtime.browser", "browser.open_observed_link")
@@ -181,9 +180,6 @@ object MemoWorkspaceAgentTools {
             }
             if (WorkflowCapabilityRef("app.workspace", "workspace.propose_record") in requested) {
                 add(ProposeRecordAdapter(viewModel, sourceConversationId, sourceMessageId, sourceExcerpt))
-            }
-            if (WorkflowCapabilityRef("app.workspace", "workspace.create_work_plan") in requested) {
-                add(CreateWorkPlanAdapter(viewModel, sourceConversationId, sourceMessageId, sourceExcerpt))
             }
             if (browserGrants.isNotEmpty()) {
                 val session = requireNotNull(browser) {
