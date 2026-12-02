@@ -1437,6 +1437,7 @@ private fun launchSharedWorkStepExecution(
     if (workflowNode == null ||
         !AgentWorkPlanPolicy.matchesCheckpoint(step, workflowNode) ||
         app.memo.android.orchestration.WorkflowCapabilityRef("app.workspace", "workspace.save_artifact") !in workflowNode.toolCapabilities ||
+        !MemoWorkspaceAgentTools.supportsWorkStepTools(workflowNode.toolCapabilities) ||
         !MemoWorkspaceAgentTools.supportsWorkStepNode(workflowNode)
     ) {
         onShowMessage("This checkpoint is not a supported local-model artifact node with currently callable workspace/read-only browser tools. No run was started.")
