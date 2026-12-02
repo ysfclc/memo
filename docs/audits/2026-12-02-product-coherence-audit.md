@@ -29,6 +29,8 @@ Authoritative documents:
 - [Repository constraints](../../AGENTS.md)
 - [Development governance](../../DEVELOPMENT_GOVERNANCE.md)
 
+The older [26 October architecture blueprint](../handoff/Memo_Architecture_Design_Blueprint.md) is explicitly a review draft and proposes a React Native/iOS direction. The later Product Contract identifies Memo for Android and explicitly makes older drafts subordinate. Its durable principles (conversation as interface, one record graph, explicit replaceable capabilities, deterministic policy, provenance and verified work) remain useful; its proposed stack and screen map are not binding. Do not restart a cross-platform rewrite or replace the current Android stack on the basis of that draft.
+
 ## 2. What is genuinely present in source
 
 ### 2.1 A real Talk execution foundation exists
