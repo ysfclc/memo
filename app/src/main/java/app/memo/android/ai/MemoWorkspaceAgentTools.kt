@@ -118,23 +118,39 @@ object MemoWorkspaceAgentTools {
      * It must not advertise browser/Android runtimes as primary executors or include external
      * writes that this Work execution path cannot dispatch.
      */
-    fun supportsWorkPlanGraph(graph: WorkflowGraph, sourceExcerpt: String = ""): Boolean = runCatching {
-        WorkflowGraphValidator.validate(graph)
+    fun workPlanGraphRejectionReason(graph: WorkflowGraph, sourceExcerpt: String = ""): String? {
+        val validationFailure = runCatching { WorkflowGraphValidator.validate(graph) }.exceptionOrNull()
+        if (validationFailure != null) {
+            return validationFailure.message ?: "The proposed Work graph failed structural validation."
+        }
         val hasUserSuppliedHttpsUrl = BrowserUrlPolicy.explicitlySuppliedUrls(sourceExcerpt).isNotEmpty()
-        graph.nodes.all { node ->
+        graph.nodes.forEach { node ->
             if (node.participant == WorkflowParticipant.USER) {
-                node.runtimeId == "app.jobs" &&
-                    node.kind != WorkflowNodeKind.APPROVAL &&
-                    node.requiredCapabilities.isEmpty() &&
-                    node.toolCapabilities.isEmpty() &&
-                    !node.requiresApproval && !node.externalWrite && !node.externalSideEffect
+                if (node.runtimeId != "app.jobs" || node.kind == WorkflowNodeKind.APPROVAL) {
+                    return "Manual Work steps must use the app.jobs runtime and cannot be approval checkpoints."
+                }
+                if (node.requiredCapabilities.isNotEmpty() || node.toolCapabilities.isNotEmpty()) {
+                    return "Manual Work steps cannot claim automated capability grants."
+                }
+                if (node.requiresApproval || node.externalWrite || node.externalSideEffect) {
+                    return "Manual Work steps cannot declare an external side effect or approval action."
+                }
             } else {
-                supportsWorkStepNode(node) &&
-                    (WorkflowCapabilityRef("runtime.browser", "browser.navigate_https") !in node.toolCapabilities ||
-                        hasUserSuppliedHttpsUrl)
+                if (!supportsWorkStepNode(node)) {
+                    return "Automated Work step " + node.id + " is not a supported local-model artifact node with currently callable tools."
+                }
+                if (WorkflowCapabilityRef("runtime.browser", "browser.navigate_https") in node.toolCapabilities &&
+                    !hasUserSuppliedHttpsUrl
+                ) {
+                    return "Browser navigation requires an exact public HTTPS URL in the original Talk message."
+                }
             }
         }
-    }.getOrDefault(false)
+        return null
+    }
+
+    fun supportsWorkPlanGraph(graph: WorkflowGraph, sourceExcerpt: String = ""): Boolean =
+        workPlanGraphRejectionReason(graph, sourceExcerpt) == null
 
     private fun workPlanToolDescription(): String = buildString {
         append("Create a dynamic, editable Work plan from the user's current Talk request. ")
@@ -1287,8 +1303,9 @@ object MemoWorkspaceAgentTools {
                 sourceIntent = sourceExcerpt,
                 registeredRuntimes = RuntimeRegistry().listRuntimes()
             )
-            require(MemoWorkspaceAgentTools.supportsWorkPlanGraph(graph, sourceExcerpt)) {
-                "This plan includes a runtime or action that Work cannot currently execute. Use local-model artifact nodes with the listed workspace/read-only browser tools, and represent unsupported work as manual user steps."
+            val rejectionReason = MemoWorkspaceAgentTools.workPlanGraphRejectionReason(graph, sourceExcerpt)
+            require(rejectionReason == null) {
+                rejectionReason ?: "This plan includes a runtime or action that Work cannot currently execute."
             }
             val outcome = viewModel.createAgentWorkPlan(
                 title = title,
