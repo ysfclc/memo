@@ -82,7 +82,7 @@ This addendum updates the 9 November initial register without erasing its histor
 - **MEMO-SECURITY-001 / MEMO-CORE-001:** Exact-head CI #1436, #1440 and #1444 passed encrypted-store migration/legacy-recovery and install-over-existing preservation checks. Physical-device validation, complete store ownership mapping, backup/rollback UX and one transaction/event boundary remain open.
 - **MEMO-SOCIAL-001 through MEMO-SOCIAL-009:** No verified provider-backed social identity, feed, inbox, engagement or publishing implementation was added. The Social Platform specification remains specified, not implemented.
 
-**Evidence:** PR #34 baseline head `8773eaa4ee722d43675db5e5e00f8eb5cbc4a547` passed exact-head CI run #1436; URL-scope head `25157367bc87aa91e3be26223210945bddd4dd83` passed #1440; actionable validation implementation `054c2848` passed #1444. Latest diagnostic-test head `44f8df8848d78f8b15abe4d93584197f3262bc6b` is under #1445. No physical-device acceptance, persistent-signing run or release APK is claimed.
+**Evidence:** PR #34 baseline head `8773eaa4ee722d43675db5e5e00f8eb5cbc4a547` passed exact-head CI run #1436; URL-scope head `25157367bc87aa91e3be26223210945bddd4dd83` passed #1440; actionable validation implementation `054c2848` passed #1444. Latest diagnostic-test head `44f8df8848d78f8b15abe4d93584197f3262bc6b` passed exact-head CI #1445. No physical-device acceptance, persistent-signing run or release APK is claimed.
 
 ## Change record
 
