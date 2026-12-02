@@ -123,6 +123,7 @@ object MemoWorkspaceAgentTools {
         graph.nodes.all { node ->
             if (node.participant == WorkflowParticipant.USER) {
                 node.runtimeId == "app.jobs" &&
+                    node.kind != WorkflowNodeKind.APPROVAL &&
                     node.requiredCapabilities.isEmpty() &&
                     node.toolCapabilities.isEmpty() &&
                     !node.requiresApproval && !node.externalWrite && !node.externalSideEffect
