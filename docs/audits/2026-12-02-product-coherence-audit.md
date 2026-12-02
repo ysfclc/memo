@@ -139,7 +139,21 @@ After it passes, migrate one existing specialist runtime at a time behind the sa
 
 ## 6. Open change inventory — do not merge blindly
 
-Nine PRs were open at the audit time: #31, #28, #25, #20, #18, #15, #11, #8 and #10. Their recorded base commits are older than current main and their mergeability is reported false. Several branches are stacked or target older baselines. They must be inspected and reconciled against current main before any merge/cherry-pick; do not treat their titles or descriptions as evidence that the current main lacks or contains their changes.
+Nine PRs were open at the audit time. A three-dot comparison of each head branch against current main shows that **all nine have diverged**; none is a clean fast-forward, and GitHub reports mergeability false. The differences are substantial:
+
+| PR | Topic | Head commits ahead of main | Main commits ahead of head | Changed files in comparison |
+|---|---|---:|---:|---:|
+| #31 | Strict Work graph decoding | 2 | 2 | 10 |
+| #28 | Strict graph/proposal decoding | 6 | 4 | 9 |
+| #25 | Safe continuation of interrupted Talk runs | 103 | 8 | 22 |
+| #20 | Product integration | 188 | 14 | 42 |
+| #18 | UI regression release gate | 3 | 16 | 3 |
+| #15 | Browser page capture sharing | 14 | 20 | 9 |
+| #11 | Browser workflow reliability | 38 | 20 | 18 |
+| #8 | Memo stabilization | 516 | 22 | 110 |
+| #10 | UI/UX recovery | 40 | 20 | 14 |
+
+#31 and #28 both touch the graph decoder/parser and need overlap analysis. #20 and #8 are especially large integration branches; #25 and #10 also contain significant code changes. These are not safe to merge by title or wholesale. Inspect each PR's unique source delta against current main, recover only still-needed changes, then close or supersede stale branches deliberately. No PR is merged, closed or rewritten by this audit.
 
 No PR is merged, closed or rewritten by this audit.
 
@@ -149,7 +163,7 @@ No PR is merged, closed or rewritten by this audit.
 - Latest successful CI observed: run #1420, ID `46240689757`, on source commit `b3ef0a2d60266dbd13585fd8b11c480c2e1cba23`. Main's latest bot import commit updates build-status/source-checksum records; it is not itself the source commit named by that CI run.
 - Device checklist: **0 of 59** checks marked complete in `DEVICE_ACCEPTANCE_CHECKLIST.md`.
 - The current execution environment has no `/testbed` directory. A public Git clone attempt failed because the environment could not resolve `github.com`. Source inspection was therefore performed through the connected GitHub repository interface. No local Gradle command, emulator test or physical-device test was run in this audit.
-- PR #33 triggered CI run [#1421 / 46883861830](https://github.com/ysfclc/memo/actions/runs/46883861830). Its pull-request path explicitly validates the checked-out source without importing the historical ZIP, signing or repository writes. At the time this note was prepared, its build job was still in progress.
+- PR #33 triggered CI run [#1421 / 46883861830](https://github.com/ysfclc/memo/actions/runs/46883861830) on the first audit commit `6d0e0b9d65f7dca2158bfde2d7e27c62a95d0c11`. Its pull-request path explicitly validates the checked-out source without importing the historical ZIP, signing or repository writes. The audit was subsequently amended to `b9fb6baf5377eee6aea15695f7d9e261772e9135`; no exact-head Actions run for that amended commit was visible at the time of this update. The earlier run is not exact-head evidence for the amended branch.
 - This limitation must be removed before safe Kotlin/Android implementation and exact-head verification. Do not use GitHub's file-edit API as a substitute for a local working tree and build/test cycle for complex source changes.
 
 ## 8. Audit disposition
