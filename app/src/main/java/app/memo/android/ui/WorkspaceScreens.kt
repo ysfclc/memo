@@ -1764,7 +1764,7 @@ private fun launchSharedWorkStepExecution(
             missingRequiredTools.isNotEmpty() ->
                 "Required tool invocations did not all produce verified evidence: " +
                     missingRequiredTools.joinToString { it.runtimeId + ":" + it.capabilityId } + ". " +
-                    if (artifact != null) "The private artifact was saved and remains reviewable." else "No verified artifact was saved." +
+                    (if (artifact != null) "The private artifact was saved and remains reviewable." else "No verified artifact was saved.") +
                     " This checkpoint requires review."
             artifact != null ->
                 "The shared Memo execution saved a private draft artifact. Open the artifact and review its contents before recording the checkpoint outcome."
