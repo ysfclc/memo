@@ -104,14 +104,24 @@ object MemoWorkspaceAgentTools {
     }
 
     /** The exact node shape the current Work UI and shared engine can execute. */
-    fun supportsWorkStepNode(node: app.memo.android.orchestration.WorkflowNodeSpec): Boolean =
-        node.kind == WorkflowNodeKind.ARTIFACT &&
+    fun supportsWorkStepNode(node: app.memo.android.orchestration.WorkflowNodeSpec): Boolean {
+        val grants = node.toolCapabilities.toSet()
+        val required = node.requiredToolCapabilities.toSet()
+        val navigate = WorkflowCapabilityRef("runtime.browser", "browser.navigate_https")
+        val capture = WorkflowCapabilityRef("runtime.browser", "browser.capture_evidence")
+        val observedLink = WorkflowCapabilityRef("runtime.browser", "browser.open_observed_link")
+        return node.kind == WorkflowNodeKind.ARTIFACT &&
             node.participant == WorkflowParticipant.LOCAL_MODEL &&
             node.runtimeId == "app.models" &&
             node.requiredCapabilities == listOf("model.generate") &&
-            WorkflowCapabilityRef("app.workspace", "workspace.save_artifact") in node.toolCapabilities &&
+            WorkflowCapabilityRef("app.workspace", "workspace.save_artifact") in grants &&
+            WorkflowCapabilityRef("app.workspace", "workspace.save_artifact") in required &&
+            required.isNotEmpty() && required.all { it in grants } &&
+            (navigate !in grants || (navigate in required && capture in required)) &&
+            (observedLink !in grants || (observedLink in required && capture in required)) &&
             !node.requiresApproval && !node.externalWrite && !node.externalSideEffect &&
             supportsWorkStepTools(node.toolCapabilities)
+    }
 
     /**
      * A saved Work plan may contain executable local-model artifact nodes and manual user steps.
@@ -160,7 +170,10 @@ object MemoWorkspaceAgentTools {
         append("Optional toolCapabilities must use only these exact callable grants: ")
         append(workStepToolGrants.sortedWith(compareBy<WorkflowCapabilityRef> { it.runtimeId }.thenBy { it.capabilityId })
             .joinToString { it.runtimeId + ":" + it.capabilityId })
-        append(". If browser navigation or observed-link navigation is granted, also grant browser.capture_evidence. ")
+        append("Every executable artifact node must set requiredToolCapabilities to include app.workspace:workspace.save_artifact; this is a mandatory invocation, not merely permission. ")
+        append("requiredToolCapabilities must be a subset of toolCapabilities and lists the exact tools that must each finish successfully with verified evidence before the node can be accepted. ")
+        append("If browser.navigate_https is granted, requiredToolCapabilities must include both runtime.browser:browser.navigate_https and runtime.browser:browser.capture_evidence. ")
+        append("If browser.open_observed_link is granted, requiredToolCapabilities must include both runtime.browser:browser.open_observed_link and runtime.browser:browser.capture_evidence. ")
         append("Only grant browser.navigate_https when the original Talk message contains an exact public HTTPS URL; otherwise represent navigation as a manual USER step. ")
         append("Browser tools are read-only: navigate only to an exact HTTPS URL from the original user message, capture visible page evidence, and open only a same-origin link observed in that capture. ")
         append("Do not propose browser prompt submission, frontier-web, Android-app, code, file, media, or other unsupported runtime nodes. Represent work that requires those capabilities as manual USER steps on app.jobs with no tool grants. ")
