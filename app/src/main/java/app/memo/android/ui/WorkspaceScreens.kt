@@ -1762,9 +1762,10 @@ private fun launchSharedWorkStepExecution(
         )
         val stepDetail = when {
             missingRequiredTools.isNotEmpty() ->
-                "The artifact may exist, but required tool invocations did not all produce verified evidence: " +
-                    missingRequiredTools.joinToString { it.runtimeId + ":" + it.capabilityId } +
-                    ". Inspect the durable execution transcript; this checkpoint requires review."
+                "Required tool invocations did not all produce verified evidence: " +
+                    missingRequiredTools.joinToString { it.runtimeId + ":" + it.capabilityId } + ". " +
+                    if (artifact != null) "The private artifact was saved and remains reviewable." else "No verified artifact was saved." +
+                    " This checkpoint requires review."
             artifact != null ->
                 "The shared Memo execution saved a private draft artifact. Open the artifact and review its contents before recording the checkpoint outcome."
             else ->
@@ -1774,7 +1775,7 @@ private fun launchSharedWorkStepExecution(
             jobId = freshJob.id,
             stepId = freshStep.id,
             runId = runId,
-            artifactId = if (missingRequiredTools.isEmpty()) artifact?.id.orEmpty() else "",
+            artifactId = artifact?.id.orEmpty(),
             detail = stepDetail
         )
         val graphSettlement = if (finalResult.status == AgentRunStatus.FINISHED && finishError == null && settled.isSuccess && artifact != null) {
@@ -1817,6 +1818,8 @@ private fun launchSharedWorkStepExecution(
         }
         if (finalResult.status == AgentRunStatus.FINISHED && settled.isSuccess && artifact != null) {
             onShowMessage("The shared Memo engine saved a private draft to Evidence. Review it before accepting this checkpoint.")
+        } else if (missingRequiredTools.isNotEmpty()) {
+            onShowMessage("Work did not accept this checkpoint because required tools did not all produce verified evidence. The node remains for review.")
         } else {
             onShowMessage(settled.exceptionOrNull()?.message ?: "The Work checkpoint did not produce a verified artifact. Inspect the run transcript.")
         }
