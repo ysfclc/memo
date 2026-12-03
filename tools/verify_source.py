@@ -336,6 +336,7 @@ for marker in (
     "requiredToolCapabilities",
     "missingRequiredTools",
     "observedExecutionEvents += event",
+    "REQUIRED TOOL INVOCATIONS",
     "budget = budgetAllowance",
     'WorkflowCapabilityRef("app.workspace", "workspace.save_artifact") !in workflowNode.toolCapabilities',
     "supportsWorkStepTools(workflowNode.toolCapabilities)",
@@ -368,7 +369,6 @@ for marker in (
     "crossRuntimeToolGrantsAreResolvedAndPersistedSeparatelyFromTheModelRuntime",
     "toolGrantsCannotBorrowCapabilitiesFromAnotherRuntime",
     "malformedToolGrantCollectionsAreRejectedInsteadOfSilentlyIgnored",
-    "requiredToolPolicyAcceptsOnlySuccessfulToolFinishedEventsWithEvidence",
     "rejectsNodeTimeoutsBelowTheExecutionEngineMinimum",
     "externalSideEffectToolGrantRequiresApprovalDependencyAndCannotRetry",
 ):
@@ -379,6 +379,8 @@ if "toolCapabilityGrantsAreVisibleAndBoundIntoTheCheckpointProjection" not in wo
 work_tool_test = (ROOT / "app/src/test/java/app/memo/android/ai/MemoWorkspaceAgentToolsTest.kt").read_text()
 if "workToolPreflightAcceptsOnlyRegisteredWorkspaceAdapterGrants" not in work_tool_test:
     fail("Work tool preflight lacks unsupported-runtime regression coverage")
+if "requiredToolPolicyAcceptsOnlySuccessfulToolFinishedEventsWithEvidence" not in work_tool_test:
+    fail("Work required-tool contract lacks verified-evidence regression coverage")
 print("PASS: workflow proposals bind callable tools to exact runtimes separately from intelligence providers")
 
 work_budget = (ROOT / "core/src/main/kotlin/app/memo/android/orchestration/WorkGraphBudgetPolicy.kt").read_text()
