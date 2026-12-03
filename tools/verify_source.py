@@ -325,11 +325,17 @@ for marker in (
     "val unresolved = requested - registered",
     "fun supportsWorkStepTools(",
     "workspace.save_artifact",
+    "requiredToolCapabilities",
+    "requiredToolCapabilities.all { it in node.toolCapabilities }",
+    "WorkflowRequiredToolPolicy",
 ):
     if marker not in work_tool_adapters:
         fail(f"Work adapter catalogue is missing exact capability filtering: {marker}")
 for marker in (
     "toolCapabilities = workflowNode.toolCapabilities",
+    "requiredToolCapabilities",
+    "missingRequiredTools",
+    "observedExecutionEvents += event",
     "budget = budgetAllowance",
     'WorkflowCapabilityRef("app.workspace", "workspace.save_artifact") !in workflowNode.toolCapabilities',
     "supportsWorkStepTools(workflowNode.toolCapabilities)",
@@ -362,6 +368,7 @@ for marker in (
     "crossRuntimeToolGrantsAreResolvedAndPersistedSeparatelyFromTheModelRuntime",
     "toolGrantsCannotBorrowCapabilitiesFromAnotherRuntime",
     "malformedToolGrantCollectionsAreRejectedInsteadOfSilentlyIgnored",
+    "requiredToolPolicyAcceptsOnlySuccessfulToolFinishedEventsWithEvidence",
     "rejectsNodeTimeoutsBelowTheExecutionEngineMinimum",
     "externalSideEffectToolGrantRequiresApprovalDependencyAndCannotRetry",
 ):
@@ -617,19 +624,19 @@ if "localInferenceAndRemoteProviderConsentAreDifferentCapabilities" not in runti
     fail("local and remote model approval policy test is missing")
 if "humanApprovalInboxIsARegisteredRuntimeDistinctFromTheJobWorkbench" not in runtime_registry_tests:
     fail("human approval runtime isolation test is missing")
-for marker in ("data class TaskSpec(", "externalSideEffect: Boolean = false", "typealias WorkflowNodeSpec = TaskSpec", "fun compile(\n        goal: String", "Workflow model-call budget exceeded", "Workflow total timeout exceeds", "approval-gated capability", "dedicated approval checkpoint", "cannot be automatically retried", "User checkpoints must target"):
+for marker in ("data class TaskSpec(", "externalSideEffect: Boolean = false", "requiredToolCapabilities: List<WorkflowCapabilityRef> = emptyList()", "put(\"requiredToolCapabilities\"", "Required tool capabilities must be unique", "typealias WorkflowNodeSpec = TaskSpec", "fun compile(\n        goal: String", "Workflow model-call budget exceeded", "Workflow total timeout exceeds", "approval-gated capability", "dedicated approval checkpoint", "cannot be automatically retried", "User checkpoints must target"):
     if marker not in task_spec_source:
         fail(f"typed dynamic workflow graph contract is missing: {marker}")
 for marker in ("fun compileForTasks(", "task.runtimeId to it", "externalSideEffect = capability.externalSideEffect", "unresolvedRequirements = missing", "registeredRuntimeIds = registeredRuntimes.map", "mode=task-spec"):
     if marker not in capability_source:
         fail(f"dynamic capability assembly is missing: {marker}")
-for marker in ("MAX_RAW_CHARS = 64_000", "UUID.randomUUID()", "CapabilityCompiler.compileForTasks", "WorkflowGraphCompiler.compile", "private fun integer(", "numeric % 1.0 == 0.0"):
+for marker in ("MAX_RAW_CHARS = 64_000", "UUID.randomUUID()", "capabilityRefs(row, \"requiredToolCapabilities\")", "requiredToolCapabilities = requiredToolCapabilities", "CapabilityCompiler.compileForTasks", "WorkflowGraphCompiler.compile", "private fun integer(", "numeric % 1.0 == 0.0"):
     if marker not in proposal_parser:
         fail(f"untrusted TaskSpec proposal parser is missing: {marker}")
-for marker in ("dynamicTaskSpecsCompileIntoAValidatedFanOutAndJoinDag", "NeverBorrowsAnIdenticallyNamedCapability", "dynamicGraphRejectsModelAndDurationBudgetOverruns"):
+for marker in ("dynamicTaskSpecsCompileIntoAValidatedFanOutAndJoinDag", "requiredToolContractsRoundTripRejectUngrantableAndLoadLegacyGraphs", "requiredToolPolicyRejectsStartedFailedAndEvidenceFreeEvents", "NeverBorrowsAnIdenticallyNamedCapability", "dynamicGraphRejectsModelAndDurationBudgetOverruns"):
     if marker not in task_graph_tests:
         fail(f"dynamic workflow graph regression coverage is missing: {marker}")
-for marker in ("parsesDynamicTaskSpecsAndCreatesFreshAppOwnedIdempotencyKeys", "rejectsCapabilitiesThatExistOnlyOnAnotherRuntime", "rejectsAnUnregisteredRuntimeEvenWhenTheTaskNeedsNoCapabilities", "approvalGatedCapabilitiesRequireAnExplicitApprovalTask", "remoteModelConsentUsesApprovalWithoutBeingClassifiedAsExternalWrite", "externalSideEffect", "rejectsCyclesAndUnapprovedExternalWrites", "rejectsMalformedAndOversizedTaskFields"):
+for marker in ("parsesDynamicTaskSpecsAndCreatesFreshAppOwnedIdempotencyKeys", "requiredToolCapabilitiesAreParsedPersistedAndMustBeExplicitlyGranted", "rejectsCapabilitiesThatExistOnlyOnAnotherRuntime", "rejectsAnUnregisteredRuntimeEvenWhenTheTaskNeedsNoCapabilities", "approvalGatedCapabilitiesRequireAnExplicitApprovalTask", "remoteModelConsentUsesApprovalWithoutBeingClassifiedAsExternalWrite", "externalSideEffect", "rejectsCyclesAndUnapprovedExternalWrites", "rejectsMalformedAndOversizedTaskFields"):
     if marker not in proposal_tests:
         fail(f"TaskSpec proposal parser regression coverage is missing: {marker}")
 print("PASS: typed TaskSpec proposals compile into bounded DAGs with exact-runtime capability resolution and fail-closed validation")
