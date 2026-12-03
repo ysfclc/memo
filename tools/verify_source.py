@@ -311,8 +311,10 @@ for marker in (
 ):
     if marker not in workflow_graph:
         fail(f"workflow graph is missing explicit cross-runtime tool grant support: {marker}")
-if "capabilityRefs(row)" not in workflow_parser or "toolCapabilities = toolCapabilities" not in workflow_parser:
+if 'capabilityRefs(row, "toolCapabilities")' not in workflow_parser or "toolCapabilities = toolCapabilities" not in workflow_parser:
     fail("untrusted workflow parser does not preserve cross-runtime tool grants")
+if 'capabilityRefs(row, "requiredToolCapabilities")' not in workflow_parser or "requiredToolCapabilities = requiredToolCapabilities" not in workflow_parser:
+    fail("untrusted workflow parser does not preserve required tool evidence contracts")
 if "task.toolCapabilities.map { it.runtimeId to it.capabilityId }" not in capability_compiler:
     fail("capability manifest does not bind tool grants to their exact runtime IDs")
 if "Tool capabilities:" not in work_plan_policy or "legacyLocalModelProjection" not in work_plan_policy:
