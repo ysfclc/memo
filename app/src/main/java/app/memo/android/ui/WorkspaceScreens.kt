@@ -1610,7 +1610,10 @@ private fun launchSharedWorkStepExecution(
             append("AGENT GOAL\n").append(goal).append("\n\n")
             append("AGENT CONTEXT\n").append(executionContext).append("\n")
             append("SELECTED MODEL\n").append(selectedModelId).append("\n")
-            append("ALLOWED TOOLS\n").append(toolGrantSummary)
+            append("ALLOWED TOOLS\n").append(toolGrantSummary).append("\n")
+            append("REQUIRED TOOL INVOCATIONS\n")
+            append(workflowNode.requiredToolCapabilities.joinToString("\n") { it.runtimeId + ":" + it.capabilityId })
+            append("\nEvery required tool must actually be invoked and finish with a verified evidence reference. Do not claim completion if any required tool is skipped or fails.")
         }.take(24_000)
         if (freshStep.status == "PENDING") {
             val started = viewModel.startJobStep(freshJob.id, freshStep.id, runId)
