@@ -159,6 +159,15 @@ class AgentWorkPlanPolicyTest {
             ) else step
         })
         assertTrue(!AgentWorkPlanPolicy.hasValidCheckpointProjection(tampered))
+        val requiredTampered = job.copy(steps = job.steps.map { step ->
+            if (step.workflowNodeId == "draft") step.copy(
+                detail = step.detail.replace(
+                    "Required tool invocations: app.workspace:workspace.save_artifact",
+                    "Required tool invocations: app.workspace:workspace.save_note"
+                )
+            ) else step
+        })
+        assertTrue(!AgentWorkPlanPolicy.hasValidCheckpointProjection(requiredTampered))
     }
 
     @Test
