@@ -135,6 +135,65 @@ class WorkflowGraphTest {
         }.isFailure)
     }
 
+    @Test fun requiredToolContractsRoundTripRejectUngrantableAndLoadLegacyGraphs() {
+        val saveArtifact = WorkflowCapabilityRef("app.workspace", "workspace.save_artifact")
+        val node = task(
+            "draft",
+            WorkflowNodeKind.ARTIFACT,
+            WorkflowParticipant.LOCAL_MODEL,
+            "app.models",
+            listOf("model.generate")
+        ).copy(
+            toolCapabilities = listOf(saveArtifact),
+            requiredToolCapabilities = listOf(saveArtifact)
+        )
+        val graph = WorkflowGraph(goal = "Prepare a source-backed artifact", nodes = listOf(node))
+        assertEquals(graph, WorkflowGraph.fromJson(graph.toJson()))
+
+        val ungranted = graph.copy(nodes = listOf(node.copy(
+            requiredToolCapabilities = listOf(WorkflowCapabilityRef("app.workspace", "workspace.search"))
+        )))
+        assertTrue(runCatching { WorkflowGraphValidator.validate(ungranted) }.isFailure)
+
+        val legacyJson = org.json.JSONObject(graph.toJson()).apply {
+            val rows = getJSONArray("nodes")
+            rows.getJSONObject(0).remove("requiredToolCapabilities")
+        }.toString()
+        assertTrue(WorkflowGraph.fromJson(legacyJson).nodes.single().requiredToolCapabilities.isEmpty())
+    }
+
+    @Test fun requiredToolPolicyRejectsStartedFailedAndEvidenceFreeEvents() {
+        val saveArtifact = WorkflowCapabilityRef("app.workspace", "workspace.save_artifact")
+        val node = task(
+            "draft",
+            WorkflowNodeKind.ARTIFACT,
+            WorkflowParticipant.LOCAL_MODEL,
+            "app.models",
+            listOf("model.generate")
+        ).copy(
+            toolCapabilities = listOf(saveArtifact),
+            requiredToolCapabilities = listOf(saveArtifact)
+        )
+        val success = AgentExecutionEvent(
+            runId = "run-1",
+            type = AgentExecutionEventType.TOOL_FINISHED,
+            summary = "Artifact verified",
+            toolId = "workspace.save_artifact",
+            status = "SUCCEEDED",
+            evidenceReference = "evidence-1"
+        )
+        assertTrue(WorkflowRequiredToolPolicy.missingRequiredTools(node, listOf(success)).isEmpty())
+        assertEquals(listOf(saveArtifact), WorkflowRequiredToolPolicy.missingRequiredTools(
+            node, listOf(success.copy(type = AgentExecutionEventType.TOOL_STARTED))
+        ))
+        assertEquals(listOf(saveArtifact), WorkflowRequiredToolPolicy.missingRequiredTools(
+            node, listOf(success.copy(status = "FAILED"))
+        ))
+        assertEquals(listOf(saveArtifact), WorkflowRequiredToolPolicy.missingRequiredTools(
+            node, listOf(success.copy(evidenceReference = ""))
+        ))
+    }
+
     @Test fun cyclesUnknownDependenciesAndUnapprovedWritesFailClosed() {
         val base = WorkflowGraphCompiler.compile(
             IntentPlanner.plan("Organize these notes"),

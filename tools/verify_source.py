@@ -33,6 +33,7 @@ REQUIRED = [
     "app/src/main/java/app/memo/android/notifications/MemoNotificationCenter.kt",
     "app/src/main/res/drawable/ic_notification.xml",
     "app/src/main/java/app/memo/android/ui/WorkspaceScreens.kt",
+    "app/src/main/java/app/memo/android/ai/MemoExecutionHost.kt",
     "app/src/main/java/app/memo/android/ui/MemoWorkspaceApp.kt",
     "app/src/main/java/app/memo/android/ui/LiveWorkspaceScreen.kt",
     "app/src/main/java/app/memo/android/ui/MemoTheme.kt",
@@ -112,6 +113,7 @@ if "could not be confirmed" not in app_navigation or "Verify its final state" no
 print("PASS: top-level stop requests local AI/browser/native cancellation, marks uncertain external actions for review, and reports remote cancellation honestly")
 
 agent_broker = (ROOT / "app/src/main/java/app/memo/android/data/MemoWorkspaceViewModel.kt").read_text()
+execution_host = (ROOT / "app/src/main/java/app/memo/android/ai/MemoExecutionHost.kt").read_text()
 talk_screen = (ROOT / "app/src/main/java/app/memo/android/ui/WorkspaceScreens.kt").read_text()
 for marker in (
     "fun launchAgentExecution(",
@@ -125,13 +127,23 @@ for marker in (
         fail(f"durable Talk approval broker is missing: {marker}")
 for marker in (
     "viewModel.launchAgentExecution(selectedConversation.id, userText, selectedModelId)",
-    "onApprovalRequired = { request ->",
-    "viewModel.awaitAgentApproval(selectedConversation.id, request)",
-    "viewModel.updateAgentExecutionStage(event.summary)",
+    "executionHost.execute(",
+    "MemoExecutionProfile.Talk(",
     "viewModel.stopAgentExecution()",
 ):
     if marker not in talk_screen:
-        fail(f"Talk execution lifecycle is not ViewModel-owned or brokered: {marker}")
+        fail(f"Talk execution lifecycle is not submitted through the app-owned host: {marker}")
+for marker in (
+    "onApprovalRequired = { approval -> viewModel.awaitAgentApproval(request.conversationId, approval) }",
+    "viewModel.updateAgentExecutionStage(event.summary)",
+    "viewModel.appendAgentEventDurably(",
+    "agentEventTranscriptMessage(event, request.language)",
+):
+    if marker not in execution_host:
+        fail(f"The shared execution host is missing its durable Talk/Work event contract: {marker}")
+for forbidden in ("AgentExecutionEngine(", "AgentModelProvider", "MemoWorkspaceAgentTools.build(", "MemoWorkspaceAgentTools.buildWorkStep("):
+    if forbidden in talk_screen:
+        fail(f"Compose screens must not construct engines or compose capability adapters: {forbidden}")
 if "agentScope.launch" in talk_screen or "var agentJob" in talk_screen:
     fail("Talk execution is still owned by the disposable composable destination scope")
 for marker in ("Approve exact action", "onApproveAgentAction", "onRejectAgentAction", "agent-run:"):
@@ -187,13 +199,15 @@ for marker in (
         fail(f"Talk durable run journal is missing: {marker}")
 for marker in (
     "viewModel.launchAgentExecution(selectedConversation.id, userText, selectedModelId)",
-    "engine.executeWithRunId(",
-    "executionRunId = runId",
-    "viewModel.appendAgentEventDurably(",
+    "executionHost.execute(",
+    "runId = runId",
     "viewModel.finishAgentRunDurably(",
 ):
     if marker not in talk_screen:
-        fail(f"Talk execution is not bound to its durable run journal: {marker}")
+        fail(f"Talk execution is not submitted through its durable execution host: {marker}")
+for marker in ("engine.executeWithRunId(", "viewModel.appendAgentEventDurably("):
+    if marker not in execution_host:
+        fail(f"The app-owned execution host is not bound to the durable run journal: {marker}")
 for marker in ("Memo executions", "AgentRunSummary(", "run.recoveryReason", "Open conversation", "FINALIZING", "Saving result"):
     if marker not in live_screen:
         fail(f"Live does not expose persisted Memo run state: {marker}")
@@ -297,12 +311,14 @@ for marker in (
 ):
     if marker not in workflow_graph:
         fail(f"workflow graph is missing explicit cross-runtime tool grant support: {marker}")
-if "capabilityRefs(row)" not in workflow_parser or "toolCapabilities = toolCapabilities" not in workflow_parser:
+if 'capabilityRefs(row, "toolCapabilities")' not in workflow_parser or "toolCapabilities = toolCapabilities" not in workflow_parser:
     fail("untrusted workflow parser does not preserve cross-runtime tool grants")
+if 'capabilityRefs(row, "requiredToolCapabilities")' not in workflow_parser or "requiredToolCapabilities = requiredToolCapabilities" not in workflow_parser:
+    fail("untrusted workflow parser does not preserve required tool evidence contracts")
 if "task.toolCapabilities.map { it.runtimeId to it.capabilityId }" not in capability_compiler:
     fail("capability manifest does not bind tool grants to their exact runtime IDs")
-if "Tool capabilities:" not in work_plan_policy or "legacyLocalModelProjection" not in work_plan_policy:
-    fail("Work checkpoint projection does not bind tool grants or preserve legacy review-only records")
+if "Tool capabilities:" not in work_plan_policy or "Required tool invocations:" not in work_plan_policy or "node.requiredToolCapabilities" not in work_plan_policy or "legacyLocalModelProjection" not in work_plan_policy:
+    fail("Work checkpoint projection does not expose mandatory tool invocations or preserve legacy review-only records")
 work_tool_adapters = (ROOT / "app/src/main/java/app/memo/android/ai/MemoWorkspaceAgentTools.kt").read_text()
 work_ui = (ROOT / "app/src/main/java/app/memo/android/ui/WorkspaceScreens.kt").read_text()
 for marker in (
@@ -311,18 +327,46 @@ for marker in (
     "val unresolved = requested - registered",
     "fun supportsWorkStepTools(",
     "workspace.save_artifact",
+    "requiredToolCapabilities",
+    "required.isNotEmpty()",
+    "required.all { it in grants }",
 ):
     if marker not in work_tool_adapters:
         fail(f"Work adapter catalogue is missing exact capability filtering: {marker}")
 for marker in (
     "toolCapabilities = workflowNode.toolCapabilities",
-    "ONLY CALLABLE TOOLS:",
-    "maxToolCalls = budgetAllowance.maxToolCalls",
+    "requiredToolCapabilities",
+    "missingRequiredTools",
+    "observedExecutionEvents += event",
+    "REQUIRED TOOL INVOCATIONS",
+    "budget = budgetAllowance",
     'WorkflowCapabilityRef("app.workspace", "workspace.save_artifact") !in workflowNode.toolCapabilities',
     "supportsWorkStepTools(workflowNode.toolCapabilities)",
+    "executionHost.execute(",
 ):
     if marker not in work_ui:
-        fail(f"Work dispatch does not bind its shared engine to node tool grants: {marker}")
+        fail(f"Work dispatch does not bind its shared execution host to node tool grants: {marker}")
+if "ONLY CALLABLE TOOLS:" not in work_ui:
+    fail("Work planner does not receive the exact callable tool catalogue")
+for marker in (
+    "class MemoExecutionHost(",
+    "AgentExecutionEngine(",
+    "AgentModelProvider",
+    "MemoWorkspaceAgentTools.build(",
+    "MemoWorkspaceAgentTools.buildWorkStep(",
+    "AgentExecutionConfig(",
+    "runtime.generateAgentTurn(",
+    "awaitAgentApproval(",
+    "appendAgentEventDurably(",
+    "agentEventTranscriptMessage(",
+    "executeWithRunId(",
+    "markAgentBrowserActivity(",
+):
+    if marker not in execution_host:
+        fail(f"The app-owned execution host is missing its shared run contract: {marker}")
+for forbidden in ("AgentExecutionEngine(", "AgentModelProvider", "MemoWorkspaceAgentTools.build(", "MemoWorkspaceAgentTools.buildWorkStep("):
+    if forbidden in work_ui:
+        fail(f"Compose screens must not construct engines or compose capability adapters: {forbidden}")
 for marker in (
     "crossRuntimeToolGrantsAreResolvedAndPersistedSeparatelyFromTheModelRuntime",
     "toolGrantsCannotBorrowCapabilitiesFromAnotherRuntime",
@@ -332,11 +376,13 @@ for marker in (
 ):
     if marker not in workflow_parser_test:
         fail(f"cross-runtime tool grant parser regression coverage is missing: {marker}")
-if "toolCapabilityGrantsAreVisibleAndBoundIntoTheCheckpointProjection" not in work_plan_policy_test:
-    fail("Work checkpoint projection lacks exact tool-grant integrity regression coverage")
+if "toolCapabilityGrantsAreVisibleAndBoundIntoTheCheckpointProjection" not in work_plan_policy_test or "Required tool invocations:" not in work_plan_policy_test:
+    fail("Work checkpoint projection lacks visible mandatory-tool and exact grant integrity regression coverage")
 work_tool_test = (ROOT / "app/src/test/java/app/memo/android/ai/MemoWorkspaceAgentToolsTest.kt").read_text()
 if "workToolPreflightAcceptsOnlyRegisteredWorkspaceAdapterGrants" not in work_tool_test:
     fail("Work tool preflight lacks unsupported-runtime regression coverage")
+if "requiredToolPolicyAcceptsOnlySuccessfulToolFinishedEventsWithEvidence" not in work_tool_test:
+    fail("Work required-tool contract lacks verified-evidence regression coverage")
 print("PASS: workflow proposals bind callable tools to exact runtimes separately from intelligence providers")
 
 work_budget = (ROOT / "core/src/main/kotlin/app/memo/android/orchestration/WorkGraphBudgetPolicy.kt").read_text()
@@ -357,7 +403,7 @@ for marker in (
 ):
     if marker not in work_budget_test:
         fail(f"Work graph budget regression coverage is missing: {marker}")
-if "WorkGraphBudgetPolicy.allowance(" not in work_ui or "maxModelCalls = budgetAllowance.maxModelCalls" not in work_ui:
+if "WorkGraphBudgetPolicy.allowance(" not in work_ui or "budget = budgetAllowance" not in work_ui:
     fail("Work node dispatch does not enforce the remaining durable graph budget")
 if "import app.memo.android.orchestration.AgentExecutionEventType" not in agent_broker:
     fail("the ViewModel run closeout must import the engine event types it compares")
@@ -439,6 +485,9 @@ for marker in ("pendingChatPrompt = clean", "activeConversationId = id", "tab = 
 for marker in ("initialPrompt", "onInitialPromptConsumed", "draft = initialPrompt.take(6_000)"):
     if marker not in chat:
         fail(f"home-to-chat draft handoff is missing marker: {marker}")
+for marker in ("val executionHost = remember(viewModel, aiRuntime, browser)", "executionHost = executionHost"):
+    if marker not in home:
+        fail(f"Memo app root must own and pass one shared execution host: {marker}")
 if "MainActivity.notifyRuntimeChanged" in (ROOT / "app/src/main/java/com/synthos/runtime/engine/AutomationAccessibilityService.java").read_text():
     fail("accessibility runtime still targets legacy Activity helpers")
 if "var tab by remember { mutableStateOf(AppTab.HOME) }" not in home:
@@ -459,7 +508,7 @@ view_model = (ROOT / "app/src/main/java/app/memo/android/data/MemoWorkspaceViewM
 for marker in ('sourceConversationId: String = ""', 'sourceConversationId = sourceId'):
     if marker not in view_model:
         fail(f"Work-plan source conversation linkage is missing: {marker}")
-for marker in ("Start with Memo", "AgentExecutionEngine(", "onOpenCouncil", "onStartConversation"):
+for marker in ("Start with Memo", "executionHost.execute(", "onOpenCouncil", "onStartConversation"):
     if marker not in chat:
         fail(f"Talk entry/composer is missing: {marker}")
 print("PASS: one Memo Activity, universal Talk intent router, linked source conversations, four product surfaces, and safe draft handoff")
@@ -579,19 +628,19 @@ if "localInferenceAndRemoteProviderConsentAreDifferentCapabilities" not in runti
     fail("local and remote model approval policy test is missing")
 if "humanApprovalInboxIsARegisteredRuntimeDistinctFromTheJobWorkbench" not in runtime_registry_tests:
     fail("human approval runtime isolation test is missing")
-for marker in ("data class TaskSpec(", "externalSideEffect: Boolean = false", "typealias WorkflowNodeSpec = TaskSpec", "fun compile(\n        goal: String", "Workflow model-call budget exceeded", "Workflow total timeout exceeds", "approval-gated capability", "dedicated approval checkpoint", "cannot be automatically retried", "User checkpoints must target"):
+for marker in ("data class TaskSpec(", "externalSideEffect: Boolean = false", "requiredToolCapabilities: List<WorkflowCapabilityRef> = emptyList()", "put(\"requiredToolCapabilities\"", "Required tool capabilities must be unique", "object WorkflowRequiredToolPolicy", "node.requiredToolCapabilities.all { it in node.toolCapabilities }", "it.type == AgentExecutionEventType.TOOL_FINISHED", 'it.status == "SUCCEEDED"', "it.evidenceReference.isNotBlank()", "typealias WorkflowNodeSpec = TaskSpec", "fun compile(\n        goal: String", "Workflow model-call budget exceeded", "Workflow total timeout exceeds", "approval-gated capability", "dedicated approval checkpoint", "cannot be automatically retried", "User checkpoints must target"):
     if marker not in task_spec_source:
         fail(f"typed dynamic workflow graph contract is missing: {marker}")
 for marker in ("fun compileForTasks(", "task.runtimeId to it", "externalSideEffect = capability.externalSideEffect", "unresolvedRequirements = missing", "registeredRuntimeIds = registeredRuntimes.map", "mode=task-spec"):
     if marker not in capability_source:
         fail(f"dynamic capability assembly is missing: {marker}")
-for marker in ("MAX_RAW_CHARS = 64_000", "UUID.randomUUID()", "CapabilityCompiler.compileForTasks", "WorkflowGraphCompiler.compile", "private fun integer(", "numeric % 1.0 == 0.0"):
+for marker in ("MAX_RAW_CHARS = 64_000", "UUID.randomUUID()", "capabilityRefs(row, \"requiredToolCapabilities\")", "requiredToolCapabilities = requiredToolCapabilities", "CapabilityCompiler.compileForTasks", "WorkflowGraphCompiler.compile", "private fun integer(", "numeric % 1.0 == 0.0"):
     if marker not in proposal_parser:
         fail(f"untrusted TaskSpec proposal parser is missing: {marker}")
-for marker in ("dynamicTaskSpecsCompileIntoAValidatedFanOutAndJoinDag", "NeverBorrowsAnIdenticallyNamedCapability", "dynamicGraphRejectsModelAndDurationBudgetOverruns"):
+for marker in ("dynamicTaskSpecsCompileIntoAValidatedFanOutAndJoinDag", "requiredToolContractsRoundTripRejectUngrantableAndLoadLegacyGraphs", "requiredToolPolicyRejectsStartedFailedAndEvidenceFreeEvents", "NeverBorrowsAnIdenticallyNamedCapability", "dynamicGraphRejectsModelAndDurationBudgetOverruns"):
     if marker not in task_graph_tests:
         fail(f"dynamic workflow graph regression coverage is missing: {marker}")
-for marker in ("parsesDynamicTaskSpecsAndCreatesFreshAppOwnedIdempotencyKeys", "rejectsCapabilitiesThatExistOnlyOnAnotherRuntime", "rejectsAnUnregisteredRuntimeEvenWhenTheTaskNeedsNoCapabilities", "approvalGatedCapabilitiesRequireAnExplicitApprovalTask", "remoteModelConsentUsesApprovalWithoutBeingClassifiedAsExternalWrite", "externalSideEffect", "rejectsCyclesAndUnapprovedExternalWrites", "rejectsMalformedAndOversizedTaskFields"):
+for marker in ("parsesDynamicTaskSpecsAndCreatesFreshAppOwnedIdempotencyKeys", "requiredToolCapabilitiesAreParsedPersistedAndMustBeExplicitlyGranted", "rejectsCapabilitiesThatExistOnlyOnAnotherRuntime", "rejectsAnUnregisteredRuntimeEvenWhenTheTaskNeedsNoCapabilities", "approvalGatedCapabilitiesRequireAnExplicitApprovalTask", "remoteModelConsentUsesApprovalWithoutBeingClassifiedAsExternalWrite", "externalSideEffect", "rejectsCyclesAndUnapprovedExternalWrites", "rejectsMalformedAndOversizedTaskFields"):
     if marker not in proposal_tests:
         fail(f"TaskSpec proposal parser regression coverage is missing: {marker}")
 print("PASS: typed TaskSpec proposals compile into bounded DAGs with exact-runtime capability resolution and fail-closed validation")
@@ -643,9 +692,11 @@ for marker in ("observedLinksCannotEscapeCapturedOrigin", "isSameOriginHttpsLink
     if marker not in browser_url_tests:
         fail(f"observed-link origin policy regression test is missing: {marker}")
 talk_ui = (ROOT / "app/src/main/java/app/memo/android/ui/WorkspaceScreens.kt").read_text()
-for marker in ("shareBrowserPageRemotely", "includeBrowserPageContent", "AndroidView(", "browser.webView", "showAgentBrowserPane"):
+for marker in ("shareBrowserPageRemotely", "includeBrowserPageContent", "AndroidView(", "browser.webView", "agentBrowserConversationId"):
     if marker not in talk_ui:
         fail(f"Talk browser visibility or separate remote-page privacy control is missing: {marker}")
+if "markAgentBrowserActivity(" not in execution_host:
+    fail("browser activity from a background execution must update ViewModel-owned visibility, not composable-local state")
 for marker in (
     "data class AgentToolPostconditionVerification(",
     "suspend fun verifyPostcondition(",
@@ -814,10 +865,8 @@ for marker in (
 for marker in (
     'launchSharedWorkStepExecution(',
     'viewModel.launchAgentExecution(',
-    'AgentExecutionEngine(',
-    'MemoWorkspaceAgentTools.buildWorkStep(',
-    'runtime.generateAgentTurn(',
-    'appendAgentEventDurably(',
+    'executionHost.execute(',
+    'MemoExecutionProfile.WorkStep(',
     'finishAgentRunDurably(',
     'finishAgentWorkStepDurably(',
     'startJobStep(freshJob.id, freshStep.id, runId)',
@@ -837,10 +886,8 @@ for marker in (
     'startWorkGraphNodeDurably(freshJob.id, graphExecutionId, workflowNode.id)',
     'finishWorkGraphNodeDurably(',
     'verifyWorkArtifactOutputDurably(',
-    'AgentExecutionConfig(',
-    'maxToolCalls = budgetAllowance.maxToolCalls',
     'toolCapabilities = workflowNode.toolCapabilities',
-    'MemoWorkspaceAgentTools.buildWorkStep(',
+    'budget = budgetAllowance',
     'AgentExecutionEventType.TOOL_FINISHED',
     'val selectedModelId = if (modelId.startsWith("local:")) modelId else "local:$modelId"',
 ):
@@ -852,7 +899,7 @@ if 'runtime.runPrompt(' in work_ui[helper_start:helper_end]:
     fail("Work local-model execution must not bypass the shared AgentExecutionEngine")
 work_helper = work_ui[helper_start:helper_end]
 for before, after in (
-    ("startWorkGraphNodeDurably(", "AgentExecutionEngine("),
+    ("startWorkGraphNodeDurably(", "executionHost.execute("),
     ("val graphSettlement = if (finalResult.status == AgentRunStatus.FINISHED && finishError == null && settled.isSuccess && artifact != null)", "verifyWorkArtifactOutputDurably("),
     ("verifyWorkArtifactOutputDurably(", "WorkNodeInvocationRecord.STATUS_SUCCEEDED"),
 ):
@@ -864,7 +911,7 @@ for marker in (
 ):
     if marker not in work_ui:
         fail(f"Interrupted Work checkpoints must remain review-only: {marker}")
-print("PASS: Work local-model artifact nodes use explicit tool grants, the shared durable Talk engine, event journal and review-only completion boundary")
+print("PASS: Talk and Work use one app-owned execution host, durable event journal and review-only completion boundary")
 
 for marker in (
     'RuntimeCapability("browser.submit_prompt"',

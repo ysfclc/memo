@@ -82,6 +82,38 @@ class WorkflowTaskProposalParserTest {
         assertEquals(graph, WorkflowGraph.fromJson(graph.toJson()))
     }
 
+    @Test fun requiredToolCapabilitiesAreParsedPersistedAndMustBeExplicitlyGranted() {
+        val saveArtifact = JSONObject()
+            .put("runtimeId", "app.workspace")
+            .put("capabilityId", "workspace.save_artifact")
+        val search = JSONObject()
+            .put("runtimeId", "app.workspace")
+            .put("capabilityId", "workspace.search")
+        val draft = task("draft", "LOCAL_MODEL", "app.models", listOf("model.generate"))
+            .put("toolCapabilities", JSONArray(listOf(search, saveArtifact)))
+            .put("requiredToolCapabilities", JSONArray(listOf(saveArtifact)))
+        val graph = WorkflowTaskProposalParser.parse(
+            proposal(listOf(draft)),
+            "Prepare a source-backed deliverable",
+            runtimes
+        )
+        assertEquals(listOf("workspace.save_artifact"), graph.nodes.single().requiredToolCapabilities.map { it.capabilityId })
+        assertEquals(graph, WorkflowGraph.fromJson(graph.toJson()))
+
+        val ungranted = task("draft", "LOCAL_MODEL", "app.models", listOf("model.generate"))
+            .put("toolCapabilities", JSONArray(listOf(saveArtifact)))
+            .put("requiredToolCapabilities", JSONArray(listOf(search)))
+        assertTrue(runCatching {
+            WorkflowTaskProposalParser.parse(proposal(listOf(ungranted)), "Prepare a deliverable", runtimes)
+        }.isFailure)
+
+        val malformed = task("draft", "LOCAL_MODEL", "app.models", listOf("model.generate"))
+            .put("requiredToolCapabilities", "app.workspace:workspace.save_artifact")
+        assertTrue(runCatching {
+            WorkflowTaskProposalParser.parse(proposal(listOf(malformed)), "Prepare a deliverable", runtimes)
+        }.isFailure)
+    }
+
     @Test fun malformedToolGrantCollectionsAreRejectedInsteadOfSilentlyIgnored() {
         val malformed = task("draft", "LOCAL_MODEL", "app.models", listOf("model.generate"))
             .put("toolCapabilities", "app.workspace:workspace.save_artifact")

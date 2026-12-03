@@ -46,7 +46,9 @@ data class TaskSpec(
     val maxRetries: Int = 0,
     val idempotencyKey: String,
     /** Explicit cross-runtime action tools the node may invoke; never inferred from its model/provider. */
-    val toolCapabilities: List<WorkflowCapabilityRef> = emptyList()
+    val toolCapabilities: List<WorkflowCapabilityRef> = emptyList(),
+    /** Granted tools that must each finish with verified evidence before this node can succeed. */
+    val requiredToolCapabilities: List<WorkflowCapabilityRef> = emptyList()
 )
 
 /** Source compatibility for existing v1 graph readers and callers. */
@@ -80,6 +82,11 @@ data class WorkflowGraph(
                         put("requiredCapabilities", JSONArray(node.requiredCapabilities))
                         put("toolCapabilities", JSONArray().apply {
                             node.toolCapabilities.forEach { grant ->
+                                put(JSONObject().put("runtimeId", grant.runtimeId).put("capabilityId", grant.capabilityId))
+                            }
+                        })
+                        put("requiredToolCapabilities", JSONArray().apply {
+                            node.requiredToolCapabilities.forEach { grant ->
                                 put(JSONObject().put("runtimeId", grant.runtimeId).put("capabilityId", grant.capabilityId))
                             }
                         })
@@ -132,6 +139,21 @@ data class WorkflowGraph(
                                     ?: throw IllegalArgumentException("Workflow tool grant runtimeId must be text."),
                                 capabilityId = (grant.opt("capabilityId") as? String)?.take(120)
                                     ?: throw IllegalArgumentException("Workflow tool grant capabilityId must be text.")
+                            )
+                        }
+                    },
+                    requiredToolCapabilities = (if (row.has("requiredToolCapabilities")) {
+                        row.optJSONArray("requiredToolCapabilities")
+                            ?: throw IllegalArgumentException("Workflow node requiredToolCapabilities must be an array.")
+                    } else JSONArray()).let { required ->
+                        require(required.length() <= 20) { "Workflow node has too many required tool capabilities." }
+                        (0 until required.length()).map { requiredIndex ->
+                            val grant = required.getJSONObject(requiredIndex)
+                            WorkflowCapabilityRef(
+                                runtimeId = (grant.opt("runtimeId") as? String)?.take(120)
+                                    ?: throw IllegalArgumentException("Required tool runtimeId must be text."),
+                                capabilityId = (grant.opt("capabilityId") as? String)?.take(120)
+                                    ?: throw IllegalArgumentException("Required tool capabilityId must be text.")
                             )
                         }
                     },
@@ -216,6 +238,11 @@ object WorkflowGraphValidator {
                         grant.capabilityId.matches(Regex("[a-z0-9._-]{1,120}"))
                 }
             ) { "Workflow tool capability grants are invalid, duplicated or exceed their limit." }
+            require(node.requiredToolCapabilities.size <= 20 &&
+                node.requiredToolCapabilities.map { it.runtimeId to it.capabilityId }.distinct().size == node.requiredToolCapabilities.size &&
+                node.requiredToolCapabilities.map { it.capabilityId }.distinct().size == node.requiredToolCapabilities.size &&
+                node.requiredToolCapabilities.all { it in node.toolCapabilities }
+            ) { "Required tool capabilities must be unique and included in the node's explicit grants." }
             require(node.dependsOn.distinct().size == node.dependsOn.size && node.id !in node.dependsOn && node.dependsOn.all { it in known }) { "Workflow dependencies contain an unknown, duplicate or self reference." }
             require(node.requiredCapabilities.size <= 20 && node.requiredCapabilities.all { it.matches(Regex("[a-z0-9._-]{1,120}")) }) { "Invalid workflow capability requirement." }
             require(node.timeoutMs in 1_000..600_000 && node.maxRetries in 0..3) { "Workflow node execution limits are outside safe bounds." }
@@ -242,6 +269,27 @@ object WorkflowGraphValidator {
 
         }
         require(graph.nodes.count { it.externalWrite } <= graph.budget.maxExternalWrites) { "Workflow external-write budget exceeded." }
+    }
+}
+
+/**
+ * Required-tool completion is evaluated from the shared engine's verified TOOL_FINISHED events.
+ * A started, failed, unverified or evidence-free invocation never satisfies the node contract.
+ */
+object WorkflowRequiredToolPolicy {
+    fun missingRequiredTools(
+        node: TaskSpec,
+        events: List<AgentExecutionEvent>
+    ): List<WorkflowCapabilityRef> {
+        val completedWithEvidence = events.asSequence()
+            .filter {
+                it.type == AgentExecutionEventType.TOOL_FINISHED &&
+                    it.status == "SUCCEEDED" &&
+                    it.evidenceReference.isNotBlank()
+            }
+            .map { it.toolId }
+            .toSet()
+        return node.requiredToolCapabilities.filterNot { it.capabilityId in completedWithEvidence }
     }
 }
 

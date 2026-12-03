@@ -142,6 +142,9 @@ class AgentWorkPlanPolicyTest {
             if (node.id == "draft") node.copy(
                 toolCapabilities = listOf(
                     app.memo.android.orchestration.WorkflowCapabilityRef("app.workspace", "workspace.save_artifact")
+                ),
+                requiredToolCapabilities = listOf(
+                    app.memo.android.orchestration.WorkflowCapabilityRef("app.workspace", "workspace.save_artifact")
                 )
             ) else node
         })
@@ -149,12 +152,22 @@ class AgentWorkPlanPolicyTest {
         assertTrue(AgentWorkPlanPolicy.hasValidCheckpointProjection(job))
         val draft = job.steps.single { it.workflowNodeId == "draft" }
         assertTrue(draft.detail.contains("Tool capabilities: app.workspace:workspace.save_artifact"))
+        assertTrue(draft.detail.contains("Required tool invocations: app.workspace:workspace.save_artifact"))
         val tampered = job.copy(steps = job.steps.map { step ->
             if (step.workflowNodeId == "draft") step.copy(
                 detail = step.detail.replace("workspace.save_artifact", "workspace.save_note")
             ) else step
         })
         assertTrue(!AgentWorkPlanPolicy.hasValidCheckpointProjection(tampered))
+        val requiredTampered = job.copy(steps = job.steps.map { step ->
+            if (step.workflowNodeId == "draft") step.copy(
+                detail = step.detail.replace(
+                    "Required tool invocations: app.workspace:workspace.save_artifact",
+                    "Required tool invocations: app.workspace:workspace.save_note"
+                )
+            ) else step
+        })
+        assertTrue(!AgentWorkPlanPolicy.hasValidCheckpointProjection(requiredTampered))
     }
 
     @Test
