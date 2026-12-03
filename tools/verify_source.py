@@ -326,8 +326,8 @@ for marker in (
     "fun supportsWorkStepTools(",
     "workspace.save_artifact",
     "requiredToolCapabilities",
-    "requiredToolCapabilities.all { it in node.toolCapabilities }",
-    "WorkflowRequiredToolPolicy",
+    "required.isNotEmpty()",
+    "required.all { it in grants }",
 ):
     if marker not in work_tool_adapters:
         fail(f"Work adapter catalogue is missing exact capability filtering: {marker}")
@@ -626,7 +626,7 @@ if "localInferenceAndRemoteProviderConsentAreDifferentCapabilities" not in runti
     fail("local and remote model approval policy test is missing")
 if "humanApprovalInboxIsARegisteredRuntimeDistinctFromTheJobWorkbench" not in runtime_registry_tests:
     fail("human approval runtime isolation test is missing")
-for marker in ("data class TaskSpec(", "externalSideEffect: Boolean = false", "requiredToolCapabilities: List<WorkflowCapabilityRef> = emptyList()", "put(\"requiredToolCapabilities\"", "Required tool capabilities must be unique", "typealias WorkflowNodeSpec = TaskSpec", "fun compile(\n        goal: String", "Workflow model-call budget exceeded", "Workflow total timeout exceeds", "approval-gated capability", "dedicated approval checkpoint", "cannot be automatically retried", "User checkpoints must target"):
+for marker in ("data class TaskSpec(", "externalSideEffect: Boolean = false", "requiredToolCapabilities: List<WorkflowCapabilityRef> = emptyList()", "put(\"requiredToolCapabilities\"", "Required tool capabilities must be unique", "object WorkflowRequiredToolPolicy", "node.requiredToolCapabilities.all { it in node.toolCapabilities }", "typealias WorkflowNodeSpec = TaskSpec", "fun compile(\n        goal: String", "Workflow model-call budget exceeded", "Workflow total timeout exceeds", "approval-gated capability", "dedicated approval checkpoint", "cannot be automatically retried", "User checkpoints must target"):
     if marker not in task_spec_source:
         fail(f"typed dynamic workflow graph contract is missing: {marker}")
 for marker in ("fun compileForTasks(", "task.runtimeId to it", "externalSideEffect = capability.externalSideEffect", "unresolvedRequirements = missing", "registeredRuntimeIds = registeredRuntimes.map", "mode=task-spec"):
