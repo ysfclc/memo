@@ -1645,6 +1645,7 @@ private fun launchSharedWorkStepExecution(
             return@launchAgentExecution
         }
         var artifactReference = ""
+        val observedExecutionEvents = mutableListOf<app.memo.android.orchestration.AgentExecutionEvent>()
         val executionResult = try {
             executionHost.execute(
                 request = MemoExecutionRequest(
@@ -1664,6 +1665,7 @@ private fun launchSharedWorkStepExecution(
                     )
                 ),
                 onEvent = { event ->
+                    observedExecutionEvents += event
                     if (event.toolId == "workspace.save_artifact" &&
                         event.type == AgentExecutionEventType.TOOL_FINISHED &&
                         event.status == "SUCCEEDED"
@@ -1731,12 +1733,23 @@ private fun launchSharedWorkStepExecution(
                         metadata.optString("sourceMessageId") == freshMessage.id
                 }.getOrDefault(false)
             }
-        val finalResult = if (executionResult.status == AgentRunStatus.FINISHED && artifact == null) {
-            executionResult.copy(
-                status = AgentRunStatus.FAILED,
-                finalMessage = "The model returned a final response without saving a read-back-verified Work artifact. The checkpoint was not completed."
-            )
-        } else executionResult
+        val missingRequiredTools = app.memo.android.orchestration.WorkflowRequiredToolPolicy
+            .missingRequiredTools(workflowNode, observedExecutionEvents)
+        val finalResult = when {
+            executionResult.status == AgentRunStatus.FINISHED && missingRequiredTools.isNotEmpty() ->
+                executionResult.copy(
+                    status = AgentRunStatus.FAILED,
+                    finalMessage = "Required tools did not each produce a successful, verified evidence event: " +
+                        missingRequiredTools.joinToString { it.runtimeId + ":" + it.capabilityId } +
+                        ". The node cannot be accepted."
+                )
+            executionResult.status == AgentRunStatus.FINISHED && artifact == null ->
+                executionResult.copy(
+                    status = AgentRunStatus.FAILED,
+                    finalMessage = "The model returned a final response without saving a read-back-verified Work artifact. The checkpoint was not completed."
+                )
+            else -> executionResult
+        }
         val finishError = viewModel.finishAgentRunDurably(
             runId = runId,
             result = finalResult,
@@ -1744,16 +1757,21 @@ private fun launchSharedWorkStepExecution(
             modelId = selectedModelId,
             sourceType = if (finalResult.status == AgentRunStatus.FINISHED) "LOCAL" else "AGENT_${finalResult.status.name}"
         )
-        val stepDetail = if (artifact != null) {
-            "The shared Memo execution saved a private draft artifact. Open the artifact and review its contents before recording the checkpoint outcome."
-        } else {
-            "No artifact with verified run and source provenance was saved. Inspect the durable Talk execution transcript; this checkpoint was not completed or automatically retried. ${finalResult.finalMessage.take(500)}"
+        val stepDetail = when {
+            missingRequiredTools.isNotEmpty() ->
+                "The artifact may exist, but required tool invocations did not all produce verified evidence: " +
+                    missingRequiredTools.joinToString { it.runtimeId + ":" + it.capabilityId } +
+                    ". Inspect the durable execution transcript; this checkpoint requires review."
+            artifact != null ->
+                "The shared Memo execution saved a private draft artifact. Open the artifact and review its contents before recording the checkpoint outcome."
+            else ->
+                "No artifact with verified run and source provenance was saved. Inspect the durable Talk execution transcript; this checkpoint was not completed or automatically retried. ${finalResult.finalMessage.take(500)}"
         }
         val settled = viewModel.finishAgentWorkStepDurably(
             jobId = freshJob.id,
             stepId = freshStep.id,
             runId = runId,
-            artifactId = artifact?.id.orEmpty(),
+            artifactId = if (missingRequiredTools.isEmpty()) artifact?.id.orEmpty() else "",
             detail = stepDetail
         )
         val graphSettlement = if (finalResult.status == AgentRunStatus.FINISHED && finishError == null && settled.isSuccess && artifact != null) {
@@ -1775,6 +1793,9 @@ private fun launchSharedWorkStepExecution(
             }
         } else {
             val reviewReason = when {
+                missingRequiredTools.isNotEmpty() ->
+                    "Required tools did not each produce a successful verified evidence event: " +
+                        missingRequiredTools.joinToString { it.runtimeId + ":" + it.capabilityId } + "."
                 artifact == null -> "No exact source-bound artifact was available after the shared agent run."
                 finalResult.status != AgentRunStatus.FINISHED -> "The agent run ended with ${finalResult.status}; inspect the saved artifact and transcript before accepting the node."
                 finishError != null -> "The final agent-run record could not be durably closed: $finishError"
@@ -1791,7 +1812,7 @@ private fun launchSharedWorkStepExecution(
             onShowMessage(graphSettlement.exceptionOrNull()?.message ?: "The graph result could not be durably settled.")
             return@launchAgentExecution
         }
-        if (settled.isSuccess && artifact != null) {
+        if (finalResult.status == AgentRunStatus.FINISHED && settled.isSuccess && artifact != null) {
             onShowMessage("The shared Memo engine saved a private draft to Evidence. Review it before accepting this checkpoint.")
         } else {
             onShowMessage(settled.exceptionOrNull()?.message ?: "The Work checkpoint did not produce a verified artifact. Inspect the run transcript.")
