@@ -317,8 +317,8 @@ if 'capabilityRefs(row, "requiredToolCapabilities")' not in workflow_parser or "
     fail("untrusted workflow parser does not preserve required tool evidence contracts")
 if "task.toolCapabilities.map { it.runtimeId to it.capabilityId }" not in capability_compiler:
     fail("capability manifest does not bind tool grants to their exact runtime IDs")
-if "Tool capabilities:" not in work_plan_policy or "legacyLocalModelProjection" not in work_plan_policy:
-    fail("Work checkpoint projection does not bind tool grants or preserve legacy review-only records")
+if "Tool capabilities:" not in work_plan_policy or "Required tool invocations:" not in work_plan_policy or "node.requiredToolCapabilities" not in work_plan_policy or "legacyLocalModelProjection" not in work_plan_policy:
+    fail("Work checkpoint projection does not expose mandatory tool invocations or preserve legacy review-only records")
 work_tool_adapters = (ROOT / "app/src/main/java/app/memo/android/ai/MemoWorkspaceAgentTools.kt").read_text()
 work_ui = (ROOT / "app/src/main/java/app/memo/android/ui/WorkspaceScreens.kt").read_text()
 for marker in (
@@ -376,8 +376,8 @@ for marker in (
 ):
     if marker not in workflow_parser_test:
         fail(f"cross-runtime tool grant parser regression coverage is missing: {marker}")
-if "toolCapabilityGrantsAreVisibleAndBoundIntoTheCheckpointProjection" not in work_plan_policy_test:
-    fail("Work checkpoint projection lacks exact tool-grant integrity regression coverage")
+if "toolCapabilityGrantsAreVisibleAndBoundIntoTheCheckpointProjection" not in work_plan_policy_test or "Required tool invocations:" not in work_plan_policy_test:
+    fail("Work checkpoint projection lacks visible mandatory-tool and exact grant integrity regression coverage")
 work_tool_test = (ROOT / "app/src/test/java/app/memo/android/ai/MemoWorkspaceAgentToolsTest.kt").read_text()
 if "workToolPreflightAcceptsOnlyRegisteredWorkspaceAdapterGrants" not in work_tool_test:
     fail("Work tool preflight lacks unsupported-runtime regression coverage")
