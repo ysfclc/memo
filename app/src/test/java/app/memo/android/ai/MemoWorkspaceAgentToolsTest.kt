@@ -7,6 +7,7 @@ import app.memo.android.orchestration.TaskSpec
 import app.memo.android.orchestration.WorkflowGraph
 import app.memo.android.orchestration.WorkflowNodeKind
 import app.memo.android.orchestration.WorkflowParticipant
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -68,6 +69,23 @@ class MemoWorkspaceAgentToolsTest {
         assertTrue(!MemoWorkspaceAgentTools.supportsWorkStepNode(artifactNode(
             requiresApproval = true,
             externalSideEffect = true
+        )))
+        val saveArtifact = WorkflowCapabilityRef("app.workspace", "workspace.save_artifact")
+        val navigate = WorkflowCapabilityRef("runtime.browser", "browser.navigate_https")
+        val capture = WorkflowCapabilityRef("runtime.browser", "browser.capture_evidence")
+        assertTrue(!MemoWorkspaceAgentTools.supportsWorkStepNode(artifactNode(
+            requiredToolCapabilities = listOf(saveArtifact)
+        )))
+        assertTrue(!MemoWorkspaceAgentTools.supportsWorkStepNode(artifactNode(
+            requiredToolCapabilities = listOf(saveArtifact, navigate)
+        )))
+        assertTrue(MemoWorkspaceAgentTools.supportsWorkStepNode(artifactNode(
+            toolCapabilities = listOf(saveArtifact),
+            requiredToolCapabilities = listOf(saveArtifact)
+        )))
+        assertTrue(MemoWorkspaceAgentTools.supportsWorkStepNode(artifactNode(
+            toolCapabilities = listOf(saveArtifact, navigate, capture),
+            requiredToolCapabilities = listOf(saveArtifact, navigate, capture)
         )))
     }
 
@@ -181,6 +199,11 @@ class MemoWorkspaceAgentToolsTest {
             WorkflowCapabilityRef("runtime.browser", "browser.navigate_https"),
             WorkflowCapabilityRef("runtime.browser", "browser.capture_evidence")
         ),
+        requiredToolCapabilities: List<WorkflowCapabilityRef> = listOf(
+            WorkflowCapabilityRef("app.workspace", "workspace.save_artifact"),
+            WorkflowCapabilityRef("runtime.browser", "browser.navigate_https"),
+            WorkflowCapabilityRef("runtime.browser", "browser.capture_evidence")
+        ),
         requiresApproval: Boolean = false,
         externalSideEffect: Boolean = false
     ) = TaskSpec(
@@ -197,8 +220,39 @@ class MemoWorkspaceAgentToolsTest {
         requiresApproval = requiresApproval,
         externalSideEffect = externalSideEffect,
         idempotencyKey = "a".repeat(64),
-        toolCapabilities = toolCapabilities
+        toolCapabilities = toolCapabilities,
+        requiredToolCapabilities = requiredToolCapabilities
     )
+
+    @Test
+    fun requiredToolPolicyAcceptsOnlySuccessfulToolFinishedEventsWithEvidence() {
+        val node = artifactNode()
+        val required = node.requiredToolCapabilities
+        val completed = required.map { capability ->
+            AgentExecutionEvent(
+                runId = "run-1",
+                type = AgentExecutionEventType.TOOL_FINISHED,
+                summary = "Verified ${capability.capabilityId}",
+                toolId = capability.capabilityId,
+                status = "SUCCEEDED",
+                evidenceReference = "evidence-${capability.capabilityId}"
+            )
+        }
+        assertTrue(app.memo.android.orchestration.WorkflowRequiredToolPolicy
+            .missingRequiredTools(node, completed).isEmpty())
+
+        val withoutCapture = completed.filterNot { it.toolId == "browser.capture_evidence" }
+        assertTrue(app.memo.android.orchestration.WorkflowRequiredToolPolicy
+            .missingRequiredTools(node, withoutCapture).contains(
+                WorkflowCapabilityRef("runtime.browser", "browser.capture_evidence")
+            ))
+        val startedOnly = completed.map { it.copy(type = AgentExecutionEventType.TOOL_STARTED) }
+        assertEquals(required, app.memo.android.orchestration.WorkflowRequiredToolPolicy
+            .missingRequiredTools(node, startedOnly))
+        val evidenceFree = completed.map { it.copy(evidenceReference = "") }
+        assertEquals(required, app.memo.android.orchestration.WorkflowRequiredToolPolicy
+            .missingRequiredTools(node, evidenceFree))
+    }
 
     @Test
     fun transcriptExplainsAllApprovalLifecycleEvents() {
