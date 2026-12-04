@@ -32,6 +32,13 @@ object MemoLocalization {
 
         "Android does not allow silent access to other apps' private model folders. Use Import only for a file outside Memo's scanned folders that Android lets you access." to ("Android nie pozwala na cichy dostęp do prywatnych folderów modeli innych aplikacji. Użyj Importuj tylko dla pliku spoza skanowanych folderów Memo, do którego Android pozwala uzyskać dostęp." to "Android, diğer uygulamaların özel model klasörlerine sessiz erişime izin vermez. Memo'nun taradığı klasörler dışındaki, Android'in erişim izni verdiği bir dosya için İçe Aktar seçeneğini kullan."),
         "Discard" to ("Odrzuć" to "Sil"),
+        "Capture not saved" to ("Nie zapisano przechwycenia" to "Yakalama kaydedilmedi"),
+        "Memo has kept this capture pending in memory. It has not been classified or added to your records. Retry the encrypted save or discard this capture." to ("Memo zachowało przechwycenie w pamięci. Nie zostało sklasyfikowane ani dodane do rekordów. Ponów szyfrowany zapis lub odrzuć przechwycenie." to "Memo bu yakalamayı bellekte bekletti. Sınıflandırılmadı veya kayıtlarına eklenmedi. Şifreli kaydetmeyi yeniden dene ya da yakalamayı sil."),
+        "Retry save" to ("Ponów zapis" to "Kaydetmeyi yeniden dene"),
+        "Discard capture" to ("Odrzuć przechwycenie" to "Yakalamayı sil"),
+        "Captured from" to ("Przechwycono z" to "Şuradan yakalandı"),
+        "Unclassified source capture" to ("Niesklasyfikowane przechwycenie źródła" to "Sınıflandırılmamış kaynak yakalaması"),
+        "Capture was truncated to fit Memo's evidence limit." to ("Przechwycenie skrócono, aby zmieściło się w limicie materiałów Memo." to "Yakalama, Memo kanıt sınırına sığması için kısaltıldı.")
         "Import one model file" to ("Importuj jeden plik modelu" to "Bir model dosyası içe aktar"),
         "Memo scans its private model folder and app-owned external model folders automatically. Weights download only when you tap Install and are never included inside the APK." to ("Memo automatycznie skanuje prywatny folder modeli oraz zewnętrzne foldery należące do aplikacji. Wagi są pobierane dopiero po naciśnięciu Instaluj i nie są dołączane do APK." to "Memo özel model klasörünü ve uygulamaya ait harici model klasörlerini otomatik tarar. Model ağırlıkları yalnızca Yükle'ye dokunduğunda indirilir ve APK içine eklenmez."),
         "Pause and keep progress" to ("Wstrzymaj i zachowaj postęp" to "Duraklat ve ilerlemeyi koru"),

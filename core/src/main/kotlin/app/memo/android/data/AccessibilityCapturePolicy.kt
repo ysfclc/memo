@@ -10,7 +10,7 @@ import java.util.UUID
  */
 object AccessibilityCapturePolicy {
     const val KIND = "ACCESSIBILITY_CAPTURE"
-    private const val MAX_CONTENT_CHARS = 24_000
+    private const val MAX_CONTENT_CHARS = 15_000
     private val packagePattern = Regex("^[A-Za-z0-9_]+(?:\\\\.[A-Za-z0-9_]+)+$")
 
     fun create(
@@ -38,6 +38,8 @@ object AccessibilityCapturePolicy {
             .put("sourcePackage", packageName)
             .put("capturedAt", capturedAt)
             .put("contentDigest", digest)
+            .put("originalContentLength", content.length)
+            .put("truncated", content.length > MAX_CONTENT_CHARS)
             .put("classification", "UNCLASSIFIED")
             .toString()
 
@@ -47,7 +49,7 @@ object AccessibilityCapturePolicy {
             sourceUrl = "",
             kind = KIND,
             content = capturedContent,
-            summary = "Accessible labels captured from $label. Editable field values and passwords were excluded. This source has not been classified.",
+            summary = "",
             capturedAt = capturedAt,
             metadata = metadata
         )

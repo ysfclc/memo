@@ -53,8 +53,9 @@ class AccessibilityCapturePolicyTest {
     @Test
     fun truncatesOversizedCaptureWithoutChangingItsEvidenceType() {
         val evidence = AccessibilityCapturePolicy.create("Browser", "com.example.browser", "x".repeat(30_000), 100L)
-        assertEquals(24_000, evidence.content.length)
+        assertEquals(15_000, evidence.content.length)
         assertEquals(AccessibilityCapturePolicy.KIND, evidence.kind)
         assertTrue(JSONObject(evidence.metadata).getString("contentDigest").isNotBlank())
+        assertTrue(JSONObject(evidence.metadata).getBoolean("truncated"))
     }
 }
