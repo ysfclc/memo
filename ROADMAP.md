@@ -15,6 +15,14 @@ Memo is a personal AI operating agent. One intent entry point connects Talk, Liv
 
 This is not a browser-first app, chatbot skin, static planner or disconnected dashboard.
 
+## Verified current integration baseline — 4 December 2026
+
+- PR #37 merged the shared Talk/Work execution host and mandatory Work tool-evidence contract.
+- Merged source commit: `84c962c02acbeab5e7b8ebe2009`; subsequent main source-import handoff: `ed6d0e7d607944dfb8a2bec7ec6d2eb248340fde`.
+- PR exact-head CI #1461 and main CI [#1462](https://github.com/ysfclc/memo/actions/runs/47221477160) passed. Main CI includes source invariants, remote-runner tests, Android unit tests, lint, debug/release APK assembly, identity/signature checks and API 35 install-over-existing encrypted-store instrumentation. The isolated pinned-certificate signing job and APK artifact upload passed.
+- This is verified CI/emulator evidence, not physical-device acceptance. No actual-phone upgrade, store release or general DAG/runtime completeness is claimed.
+- Still open: physical-device install-over-existing and end-to-end journey; dependency vulnerability assessment; coverage comparison; APK/native resource budget; generalized cross-runtime scheduling, cancellation, pause/resume and recovery.
+
 ## Verified source/build baseline — 5 November 2026
 
 - Source snapshot: `382c65c1bf6dbc37d87fd766bf4796a2e76a400d`
@@ -46,12 +54,12 @@ The active shell is now Talk / Live / Work / Studio. Talk has one text/voice ent
 - [ ] Keep model, capability, permission and diagnostics management in supporting settings, not primary navigation.
 
 ### P2 — Implement the real orchestrator
-- [~] Typed TaskSpec proposal contract, exact-runtime capability assembly and bounded dynamic DAG validation are in core with parser/tests; Talk still uses the deterministic domain-template planner and no DAG executor is wired.
+- [~] Typed TaskSpec proposal contract, exact-runtime capability assembly and bounded dynamic DAG validation are in core. Talk can create source-linked model-proposed Work drafts; the shared Talk/Work execution host is integrated. General arbitrary DAG execution remains incomplete.
 - [ ] Dynamic capability assembly from a versioned registry; inspectable manifest, gaps, trust, runtime readiness and budgets.
 - [ ] Unified runtime routing for deterministic tools, local model, frontier website/app sessions, browser, native app and human checkpoints.
-- [ ] Shared durable run state/event journal with pause, resume, cancellation, process-death recovery and idempotency.
+- [~] Shared execution host and durable run/event foundations are integrated across Talk and Work. General per-node scheduling, pause/resume, cancellation, process-death recovery and idempotency across every runtime remain open.
 - [ ] One content/destination/scope-bound approval policy across every external/destructive runtime.
-- [ ] Postcondition and evidence protocol; no model-asserted completion.
+- [~] Talk adapters have postcondition verification; Work now requires successful evidence-backed invocation of each mandatory tool before completion. Universal adapter/runtime coverage, interruption recovery and physical-device acceptance remain open.
 
 ### P3 — Make Talk intelligent and useful
 - [ ] Continuous multi-chat UX with a single multimodal composer, selected context and visible context manifest.

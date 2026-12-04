@@ -1,5 +1,14 @@
 # Changelog
 
+## 4 December 2026 — Shared Talk/Work execution host and verified Work tool evidence
+
+- Merged PR #37 (`010c14f4629709fce5a75a3a21cdd738466ba885`): Talk and Work use the app-owned execution host, and executable Work nodes declare mandatory tool invocations separately from allowed grants.
+- Work graph validation requires mandatory capabilities to be unique and included in the node's exact runtime-scoped grants. Executable artifact nodes require `workspace.save_artifact`; browser navigation grants require the corresponding navigation tool and `browser.capture_evidence`.
+- Work completion now requires successful `TOOL_FINISHED` events and non-empty postcondition evidence references for every mandatory invocation. Missing invocations or evidence leave the checkpoint for review; saved artifacts are retained for inspection.
+- PR exact-head CI run #1461 passed. Main-branch run #1462 on source commit `84c962c02acbeab5e7b8ebe2009` passed source invariants, remote-runner tests, Android unit tests, lint, debug/release assembly, APK identity/signature checks and API 35 install-over-existing encrypted-store instrumentation. Its isolated pinned-certificate signing job and APK artifact upload also succeeded.
+- Main's subsequent source-import handoff commit is `ed6d0e7d607944dfb8a2bec7ec6d2eb248340fde`. CI/emulator evidence is not physical-device acceptance. No Play/store release or actual-phone upgrade is claimed.
+- Remaining release gates: physical-device install-over-existing and core-journey acceptance, dependency vulnerability assessment, coverage comparison, APK/resource budget and documented rollback/device acceptance. Legacy executable Work graphs without an explicit mandatory-tool contract fail closed until reviewed/replanned.
+
 ## 8 November 2026 — Typed workflow proposal foundation
 
 - Added canonical TaskSpec records and dynamic DAG compilation while preserving schema-v1 graph serialization compatibility.
