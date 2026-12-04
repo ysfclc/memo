@@ -309,7 +309,8 @@ fun MemoWorkspaceApp(
             onSuccess = { saved ->
                 captureSaveError = null
                 evidenceDetail = saved
-                tab = AppTab.WORK
+                toolSection = ToolSection.EVIDENCE
+                tab = AppTab.BROWSER
                 onCaptureConsumed()
             },
             onFailure = { error ->

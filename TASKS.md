@@ -261,7 +261,7 @@ The following keeps Claude's task families and ordering while requiring Memo 1-s
 
 - [ ] **M3.7.A1** Reminders, timers, alarms and reliable scheduling through platform interfaces.
 - [ ] **M3.7.A2** Time-intent resolution with locale/timezone correctness and tests in EN/PL/TR.
-- [ ] **M3.7.B1** Capture from anywhere with explicit Android sharing/overlay permissions and safe fallback.
+- [~] **M3.7.B1** Capture from anywhere — first Accessibility source-preservation slice. The floating capture now saves immutable, source-labelled `ACCESSIBILITY_CAPTURE` evidence in the existing encrypted workspace, records source package/label/time/method/SHA-256 and `UNCLASSIFIED`, verifies exact read-back, and retains failed captures for retry/discard. The existing serializer's 15,000-character bound is enforced and truncation is disclosed. Still missing: a discoverable first-class Library, screenshot/OCR/file/URI capture, share-multiple, durable pending handoff across process death before vault save, semantic extraction/review and physical-device acceptance.
 - [ ] **M3.7.B2** Source ingestion, indexing, chunking, deduplication and retrieval with traceable references.
 - [ ] **M3.7.B3** Memory graph with tested bounded layout, explicit relationships and user correction.
 - [ ] **M3.7.C1** Today, briefings, driving mode and quiet hours; notification policy honors user settings.

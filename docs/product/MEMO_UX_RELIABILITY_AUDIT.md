@@ -13,7 +13,7 @@ Do not redesign by adding more cards, buttons, tabs, or decorative dashboard met
 Inspected the active Android Compose source on this security branch, based on ysfclc-patch-1.
 
 1. **Navigation is conceptually four-surface but implementation routes are broader.** The bottom bar exposes Talk, Live, Work and Studio, while Browser, Apps, Approvals, Council, Models and Settings are secondary destinations. This is directionally consistent with the product contract. The header's More route is the entry to system functions; keep those secondary.
-2. **Talk entry and legacy home are not yet a single clean mental model.** The Talk destination currently routes to a HomeScreen with workspace search, a capture composer, conversation shortcuts, connected-work shortcuts, Studio shortcut, metrics, review status and recent items; the separate ChatsWorkspaceScreen is another route. This creates a home/dashboard layer between the primary Talk surface and the actual conversation list/composer. The user should not have to understand that internal distinction.
+2. **The earlier dashboard diagnosis is stale.** On current main, `AppTab.HOME` renders `ChatsWorkspaceScreen`; the private legacy `HomeScreen` composable has no active route. The live Talk landing is a conversation index with Council and Import buttons, a large Start-with-Memo composer, a separate conversation search field and repeated conversation panels. Do not redesign the dead HomeScreen. Simplify the active ChatsWorkspaceScreen instead.
 3. **The entry screen has competing actions.** The capture composer is the main action, but Conversations, Connected work and Self Model & Artifact Studio appear directly below it, alongside global search and dashboard sections. This competes with the single-intent-entry principle and makes the first screen longer and more administrative than it needs to be.
 4. **Global search is a local in-memory scan, not a unified indexed search.** It searches conversations/messages, entities, jobs and evidence directly from the current snapshot, caps each result type at three, and returns different destinations (entities go to Work rather than the matching record). The field is honestly labelled local in its result state, but "Search everything" can imply broader coverage. Search needs one result model, stable deep links, type filters and an explicit scope/coverage statement.
 5. **More is too implementation-facing.** It exposes a runtime registry and raw capability descriptors. That may help diagnostics, but it is not an everyday user task. Keep diagnostics available under an advanced/system section, and present user-facing controls in terms of what the user can accomplish.
@@ -83,3 +83,48 @@ The Talk capture handoff previously cleared the composer before the parent had c
 - Do not add placeholder screens, fake metrics, inert controls or generic dashboard cards.
 - Preserve encrypted workspace data, signing identity, migrations, English/Polish/Turkish support and the user's existing workflows.
 - Treat the current audit as source inspection only. CI, emulator and physical-device acceptance are still required.
+
+
+## Current-main re-audit — 4 December 2026
+
+**Inspected baseline:** `ed6d0e7d607944dfb8a2bec7ec6d2eb248340fde`. This section supersedes stale route descriptions above; it is source inspection, not visual/device acceptance.
+
+### Active experience
+
+- Primary destinations are Talk, Live, Work and Studio. Browser, Apps, Approvals, Council, Models and Settings are secondary destinations.
+- Talk is `ChatsWorkspaceScreen`, not the unused legacy `HomeScreen`. Its landing places Council and Import at equal prominence above the main composer, then a separate conversation search and a card-heavy conversation list. In a selected conversation, model selection, remote/context permissions and execution controls compete for attention with the message composer.
+- Work is organized around Today, Entities, Archive and Plans. The Entities surface is a generic record-administration view: entity search, Account creation, generic add, proposed-outcome review and cards with Approve/Reject. The structure exposes internal storage vocabulary instead of the user's projects, commitments, sources and people.
+- `EntityCard` offers only Approve/Reject for proposals. `EntityEditDialog` edits title, description and properties but not type. A semantically wrong type therefore cannot be corrected in place.
+- The Signal & Graphite tokens/primitives exist. This is an information-architecture and workflow problem, not a missing palette problem.
+
+### Capture and classification trace
+
+1. `AutomationAccessibilityService.captureCurrentSurface` reads Android Accessibility labels from the visible third-party app. It explicitly excludes editable field values and passwords. This is not a screenshot, OCR, full page extraction or access to private app data.
+2. `MemoRuntimeBridge.openForExternalCapture` passed the source package, app label and text to `MainActivity`.
+3. Before the new isolated branch change, `MainActivity.captureShareIntent` put this text into the same pending share-sheet fields used for generic imported conversations. `MemoWorkspaceApp` then called `importConversation(title, "Android share sheet", text)`. Source package identity was embedded in a title string rather than a structured source-evidence record.
+4. The legacy `CaptureRecord`/`SynthStore.saveCapture` API has no active call site in the current repository search. It must not be mistaken for the live encrypted workspace capture path.
+5. The current `OutcomeParser` accepts PROJECT, TASK, DECISION, KNOWLEDGE, PERSON, ORGANIZATION, ARTIFACT and SELF_MODEL_FACT. It rejects OFFER/OPPORTUNITY. Its source check proves that an excerpt exists, not that the model's chosen type is semantically correct. Existing tests cover exact source excerpts, invalid types and duplicate names, but not semantic classification accuracy.
+6. The legacy `MemoRecord.OPPORTUNITY` type belongs to the separate `com.synthos` runtime model; the active Talk `OutcomeParser` does not use it. The reported “everything becomes offer” behavior is therefore not reproduced by the current main extraction allowlist. It may refer to a different capture route or an installed APK that does not match this source baseline.
+
+### First corrective slice
+
+Branch `ux/capture-as-evidence-2026-12-04` changes the floating Accessibility Capture handoff to save an immutable `ACCESSIBILITY_CAPTURE` EvidenceRecord in the existing encrypted workspace. It stores source label/package/time/method/digest and `UNCLASSIFIED`; no entity, task or opportunity is created. The ViewModel verifies exact read-back before acknowledging the capture. Failed writes remain pending for retry or explicit discard. The capture opens the existing Evidence section after save.
+
+This is source-verified only. Gradle, Android UI tests, emulator, APK and physical-device acceptance are still open.
+
+### Product repair direction
+
+- **Talk:** one unmistakable intent composer; conversation history stays in the same surface. Council, Import, model configuration and advanced context controls become contextual/secondary, not equal primary actions.
+- **Live:** one honest run timeline, actual execution state, approval and intervention.
+- **Work:** show outcomes users understand (Today, projects, tasks, people/organizations and review queue); keep raw sources separate from inferred records. Do not make generic entity CRUD the default experience.
+- **Library:** a discoverable home for immutable captures and evidence, with source identity, timestamp, integrity, preview and explicit follow-on actions.
+- **Studio:** deliverables and revisions, not a generic record dashboard.
+- **Capture/extraction:** preserve first, interpret second. Extraction is opt-in and produces a reviewable proposal with source quote, type rationale and uncertainty. Low-confidence material stays unclassified. The user must be able to reclassify a proposal before approval.
+
+### Acceptance gates
+
+- A screen capture survives navigation/recomposition and is read-back verified in the encrypted vault; source metadata and truncation are visible; no entity is silently created.
+- Mixed-content fixtures (email, product page, job listing, social post, personal note, invoice, task list and irrelevant screen) produce distinct, source-grounded proposals; unrelated content is never forced into OFFER/OPPORTUNITY.
+- Proposal review supports edit/reclassify/approve/reject; wrong-type records can be corrected without deleting/recreating them.
+- Compose journey tests cover Talk → capture → Library → source review → optional extraction → type correction.
+- Light/dark, EN/PL/TR, TalkBack, 48dp touch targets, empty/loading/error/offline/vault-locked states and physical Redmi-class phone acceptance are recorded before calling the UX work complete.

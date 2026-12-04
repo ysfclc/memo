@@ -1,5 +1,15 @@
 # Changelog
 
+## 4 December 2026 — Preserve Android captures as unclassified evidence
+
+- The floating Accessibility Capture path previously forwarded its readable-label snapshot through the generic Android share-sheet import, turning a source capture into a chat transcript. The source app/package identity was only embedded in the title string; the capture did not enter the encrypted Evidence library as its own record.
+- Changed the handoff so the capture is saved as an immutable `ACCESSIBILITY_CAPTURE` EvidenceRecord in the existing encrypted workspace. Source label, package, capture timestamp, capture method, SHA-256 content digest and explicit `UNCLASSIFIED` status are stored as metadata.
+- Capture identity is deterministic across retries. The ViewModel acknowledges the capture only after exact encrypted-vault read-back. Failed writes keep the pending capture for retry or explicit discard.
+- Content is bounded to the existing 15,000-character Evidence serialization limit; truncation is recorded and shown. The evidence detail view no longer offers a dead Source action when no HTTPS source URL exists.
+- Generic Android share-sheet text remains a conversation import. No model extraction, opportunity/entity creation, external transmission, schema migration or new store was introduced.
+- Added core policy tests for source provenance, unclassified type, stable retry identity, invalid source rejection and bounded content.
+- **Verification boundary:** pure Kotlin policy harness and remote source invariants passed; Android Gradle compilation, app/core unit suites, lint, emulator and physical-device behavior remain unverified. No APK was built or distributed. The change remains isolated on `ux/capture-as-evidence-2026-12-04`.
+
 ## 8 November 2026 — Typed workflow proposal foundation
 
 - Added canonical TaskSpec records and dynamic DAG compilation while preserving schema-v1 graph serialization compatibility.
