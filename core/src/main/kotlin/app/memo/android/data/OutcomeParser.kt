@@ -89,7 +89,7 @@ object OutcomeParser {
         val seen = mutableSetOf<String>()
         val processLimit = maxItems * 3
 
-        fun reject(index: Int, row: JSONObject?, rawValue: String, reason: String, rawType: String = "", title: String = "", evidence: String = "") {
+        fun reject(index: Int, rawValue: String, reason: String, rawType: String = "", title: String = "", evidence: String = "") {
             triage += OutcomeTriageItem(
                 index = index,
                 rawType = rawType.take(64),
@@ -104,7 +104,7 @@ object OutcomeParser {
             val value = rows.opt(index)
             val row = value as? JSONObject
             if (row == null) {
-                reject(index, null, value?.toString().orEmpty(), "Candidate row is not a JSON object.")
+                reject(index, value?.toString().orEmpty(), "Candidate row is not a JSON object.")
                 continue
             }
 
@@ -119,7 +119,7 @@ object OutcomeParser {
             val evidence = (rawEvidenceValue as? String).orEmpty().trim()
 
             if (rawTypeValue !is String) {
-                reject(index, row, rawRow, "Candidate type is missing or is not text.", rawType, title, evidence)
+                reject(index, rawRow, "Candidate type is missing or is not text.", rawType, title, evidence)
                 continue
             }
             val type = EntityTypeRegistry.normalize(rawType)
@@ -192,8 +192,11 @@ object OutcomeParser {
                 continue
             }
 
+            if (results.size >= maxItems) {
+                reject(index, rawRow, "The extraction reached its $maxItems-proposal limit; this candidate was not saved.", rawType, title, evidence)
+                continue
+            }
             results += OutcomeProposal(type, title, description, properties, evidence)
-            if (results.size >= maxItems) break
         }
 
         return OutcomeParseResult(
