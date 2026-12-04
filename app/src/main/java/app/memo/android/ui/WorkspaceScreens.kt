@@ -624,29 +624,54 @@ fun ChatsWorkspaceScreen(
                                                 )
                                             )
                                         }
-                                        val triageCount = parseResult.triage.size + parseResult.unprocessedCount
+                                        var triageCount = parseResult.triage.size + parseResult.unprocessedCount
                                         val availableEvidenceSlots = (150 - viewModel.snapshot.value.evidence.size).coerceAtLeast(0)
                                         val triageRecords = parseResult.toEvidenceRecords(jobId, sourceConversationId = current.id).take(availableEvidenceSlots)
                                         triageRecords.forEach(viewModel::addEvidence)
-                                        val triageNotSaved = (triageCount - triageRecords.size).coerceAtLeast(0)
+                                        var triageEvidenceSaved = triageRecords.size
+                                        var triageNotSaved = (triageCount - triageRecords.size).coerceAtLeast(0)
                                         val proposals = parseResult.proposals
                                         if (proposals.isNotEmpty()) {
                                             var saved = 0
-                                            proposals.forEach { proposal ->
+                                            var duplicates = 0
+                                            fun preserveProposalForTriage(proposal: app.memo.android.data.OutcomeProposal, index: Int, reason: String) {
+                                                triageCount++
+                                                val item = app.memo.android.data.OutcomeTriageItem(
+                                                    index = parseResult.triage.size + index,
+                                                    rawType = proposal.type,
+                                                    title = proposal.title,
+                                                    evidence = proposal.evidence,
+                                                    reason = reason,
+                                                    rawCandidate = "type=${proposal.type}\\ntitle=${proposal.title}\\nevidence=${proposal.evidence}"
+                                                )
+                                                if (viewModel.snapshot.value.evidence.size < 150) {
+                                                    viewModel.addEvidence(item.toEvidenceRecord(jobId, sourceConversationId = current.id))
+                                                    triageEvidenceSaved++
+                                                } else {
+                                                    triageNotSaved++
+                                                }
+                                            }
+                                            proposals.forEachIndexed { index, proposal ->
                                                 val normalizeEvidence: (String) -> String = { it.trim().replace(Regex("\\s+"), " ").lowercase(Locale.ROOT) }
                                                 val sourceMessage = current.messages.firstOrNull { normalizeEvidence(it.content).contains(normalizeEvidence(proposal.evidence)) }
+                                                if (sourceMessage == null) {
+                                                    preserveProposalForTriage(proposal, index, "The excerpt did not match one exact saved conversation message.")
+                                                    return@forEachIndexed
+                                                }
                                                 val createError = viewModel.createEntity(
                                                     type = proposal.type,
                                                     title = proposal.title,
                                                     description = proposal.description,
                                                     properties = proposal.properties,
                                                     sourceConversationId = current.id,
-                                                    sourceMessageId = sourceMessage?.id.orEmpty(),
+                                                    sourceMessageId = sourceMessage.id,
                                                     sourceJobId = jobId,
                                                     sourceExcerpt = proposal.evidence,
                                                     reviewStatus = "PROPOSED"
                                                 )
                                                 if (createError == null) saved++
+                                                else if (createError.contains("already exists", ignoreCase = true)) duplicates++
+                                                else preserveProposalForTriage(proposal, index, createError)
                                             }
                                             if (saved == 0 && triageCount > 0) {
                                                 val detail = "No new proposals were saved. $triageCount candidate(s) remain in capture triage; $triageNotSaved could not be copied to Evidence because its capacity is full."
@@ -655,14 +680,14 @@ fun ChatsWorkspaceScreen(
                                                 viewModel.updateJobStatus(jobId, "WAITING_FOR_USER", detail)
                                                 onShowMessage("No entity was committed. $triageCount candidate(s) need classification review.")
                                                 onOpenWork()
-                                            } else if (saved == 0) {
-                                                job?.steps?.getOrNull(2)?.let { viewModel.updateJobStep(jobId, it.id, "FAILED", "All candidates were duplicates or failed validation.") }
-                                                viewModel.updateJobStatus(jobId, "FAILED", "No new proposals were saved; candidates were duplicates or failed validation.")
-                                                onShowMessage("No new outcomes were saved. Check existing entities for duplicates.")
+                                            } else if (saved == 0 && duplicates > 0) {
+                                                job?.steps?.getOrNull(2)?.let { viewModel.updateJobStep(jobId, it.id, "COMPLETED", "All $duplicates validated candidate(s) already exist. No duplicate records were created.") }
+                                                viewModel.updateJobStatus(jobId, "SUCCEEDED", "All validated candidates already exist; duplicates were not created.")
+                                                onShowMessage("No new outcomes were created because all validated candidates already exist.")
                                             } else {
                                                 val triageSummary = if (triageCount > 0) "; $triageCount candidate(s) preserved for classification review" else ""
                                                 val stepStatus = if (triageCount > 0) "NEEDS_REVIEW" else "COMPLETED"
-                                                val stepEvidence = "proposal-count:$saved;triage-count:$triageCount;triage-evidence-saved:${triageRecords.size};triage-evidence-unpersisted:$triageNotSaved"
+                                                val stepEvidence = "proposal-count:$saved;triage-count:$triageCount;triage-evidence-saved:${triageEvidenceSaved};triage-evidence-unpersisted:$triageNotSaved"
                                                 job?.steps?.getOrNull(2)?.let { viewModel.updateJobStep(jobId, it.id, stepStatus, "$saved proposal(s) passed validation and were saved in review state$triageSummary.", stepEvidence) }
                                                 job?.steps?.getOrNull(3)?.let { viewModel.updateJobStep(jobId, it.id, "NEEDS_REVIEW", "Review proposals and any CAPTURE_TRIAGE evidence in Work.", stepEvidence) }
                                                 viewModel.updateJobStatus(jobId, "WAITING_FOR_USER", "$saved source-grounded proposal(s) saved. $triageCount candidate(s) need classification review. Nothing is approved until you confirm it.")
@@ -1999,7 +2024,7 @@ fun SelfModelStudioScreen(
                 viewModel.updateJobStatus(jobId, "SUCCEEDED", reason)
                 onShowMessage("No profile facts were imported. Nothing was approved.")
             } else {
-                val stepEvidence = "proposals:$savedCount;triage-count:$triageCount;triage-evidence-saved:${triageRecords.size};triage-evidence-unpersisted:$triageNotSaved"
+                val stepEvidence = "proposals:$savedCount;triage-count:$triageCount;triage-evidence-saved:${triageEvidenceSaved};triage-evidence-unpersisted:$triageNotSaved"
                 job?.steps?.getOrNull(2)?.let { viewModel.updateJobStep(jobId, it.id, if (triageCount > 0) "NEEDS_REVIEW" else "COMPLETED", "$savedCount candidate(s) passed exact-source checks; $triageCount candidate(s) need classification review.", stepEvidence) }
                 job?.steps?.getOrNull(3)?.let { viewModel.updateJobStep(jobId, it.id, "NEEDS_REVIEW", "Review each claim and inspect any CAPTURE_TRIAGE evidence before approving.", stepEvidence) }
                 viewModel.updateJobStatus(jobId, "WAITING_FOR_USER", "$savedCount source-matched profile claims need your approval. $triageCount candidate(s) need classification review. No claims were accepted automatically.")
