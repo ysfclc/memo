@@ -1927,6 +1927,61 @@ class MemoWorkspaceViewModel(application: Application) : AndroidViewModel(applic
         }
     }
 
+    /**
+     * Atomically append capture-triage evidence and verify every record after encrypted read-back.
+     * Extraction flows must use this instead of addEvidence(), whose queue is intentionally
+     * best-effort and does not provide a durability acknowledgement.
+     */
+    suspend fun saveEvidenceBatchDurably(records: List<EvidenceRecord>): Result<List<EvidenceRecord>> {
+        if (records.isEmpty()) return Result.success(emptyList())
+        if (!_vaultReady.value) return Result.failure(IllegalStateException("Unlock the workspace before preserving capture evidence."))
+        _vaultError.value?.let { return Result.failure(IllegalStateException("Encrypted workspace persistence is unavailable: $it")) }
+
+        val current = _snapshot.value
+        if (current.evidence.size + records.size > 150) {
+            return Result.failure(IllegalStateException("Evidence capacity is full. Export a backup and make room before preserving these candidates."))
+        }
+        val recordIds = records.map { it.id }
+        if (recordIds.distinct().size != recordIds.size || recordIds.any { id -> current.evidence.any { it.id == id } }) {
+            return Result.failure(IllegalArgumentException("The evidence batch contains a duplicate record identity."))
+        }
+
+        val next = current.copy(evidence = records.asReversed() + current.evidence)
+            .withActivity("Capture evidence batch added: ${records.size} record(s)")
+        _snapshot.value = next
+
+        return try {
+            val persisted = withContext(Dispatchers.IO) { persistLatestSnapshotAndReadSafely() }
+            val savedById = persisted?.evidence?.associateBy { it.id }.orEmpty()
+            val verified = records.all { expected ->
+                savedById[expected.id]?.let { actual ->
+                    actual.id == expected.id &&
+                        actual.taskId == expected.taskId &&
+                        actual.title == expected.title &&
+                        actual.sourceUrl == expected.sourceUrl &&
+                        actual.kind == expected.kind &&
+                        actual.content == expected.content &&
+                        actual.summary == expected.summary &&
+                        actual.capturedAt == expected.capturedAt &&
+                        actual.metadata == expected.metadata
+                } == true
+            }
+            if (verified) {
+                Result.success(records.map { savedById.getValue(it.id) })
+            } else {
+                val message = "Capture evidence could not be verified after encrypted workspace read-back."
+                _vaultError.value = message
+                Result.failure(IllegalStateException(message))
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Throwable) {
+            val message = safeError(error, "Memo could not preserve capture evidence in the encrypted workspace.")
+            _vaultError.value = message
+            Result.failure(IllegalStateException(message, error))
+        }
+    }
+
     /** Preserve a rejected model candidate as source-linked evidence and verify encrypted read-back. */
     suspend fun saveCaptureTriageDurably(
         item: OutcomeTriageItem,
