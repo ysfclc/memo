@@ -1344,8 +1344,8 @@ fun WorkWorkspaceScreen(
 
     if (showCreateEntity) CreateEntityDialog(
         onDismiss = { showCreateEntity = false },
-        onCreate = { type, title, description ->
-            val error = viewModel.createEntity(type, title, description, reviewStatus = "APPROVED")
+        onCreate = { type, title, description, properties ->
+            val error = viewModel.createEntity(type, title, description, properties = properties, reviewStatus = "APPROVED")
             if (error == null) { showCreateEntity = false; onShowMessage("Entity created.") } else onShowMessage(error)
         }
     )
@@ -2557,11 +2557,16 @@ private fun EntityEditDialog(entity: EntityRecord, onDismiss: () -> Unit, onSave
 }
 
 @Composable
-private fun CreateEntityDialog(onDismiss: () -> Unit, onCreate: (String, String, String) -> Unit) {
-    val types = listOf("PROJECT", "TASK", "DECISION", "KNOWLEDGE", "PERSON", "ORGANIZATION", "ARTIFACT", "PLACE", "PRODUCT", "CUSTOM")
+private fun CreateEntityDialog(
+    onDismiss: () -> Unit,
+    onCreate: (String, String, String, Map<String, String>) -> Unit
+) {
+    val types = listOf("PROJECT", "TASK", "OPPORTUNITY", "APPLICATION", "PERSON", "ORGANIZATION", "DECISION", "NOTE")
+    val opportunityKinds = listOf("JOB", "COMMERCIAL")
     var type by remember { mutableStateOf("PROJECT") }
     var typeMenu by remember { mutableStateOf(false) }
-    var customType by remember { mutableStateOf("") }
+    var opportunityKind by remember { mutableStateOf("JOB") }
+    var opportunityKindMenu by remember { mutableStateOf(false) }
     var title by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
     AlertDialog(
@@ -2570,17 +2575,29 @@ private fun CreateEntityDialog(onDismiss: () -> Unit, onCreate: (String, String,
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Box {
-                    OutlinedButton(onClick = { typeMenu = true }, modifier = Modifier.fillMaxWidth()) { Text(if (type == "CUSTOM") "Custom type" else type) }
+                    OutlinedButton(onClick = { typeMenu = true }, modifier = Modifier.fillMaxWidth()) { Text(type) }
                     DropdownMenu(expanded = typeMenu, onDismissRequest = { typeMenu = false }) {
                         types.forEach { candidate -> DropdownMenuItem(text = { Text(candidate) }, onClick = { type = candidate; typeMenu = false }) }
                     }
                 }
-                if (type == "CUSTOM") OutlinedTextField(customType, { customType = it.take(64) }, label = { Text("Entity type") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                if (type == "OPPORTUNITY") {
+                    Box {
+                        OutlinedButton(onClick = { opportunityKindMenu = true }, modifier = Modifier.fillMaxWidth()) { Text("Opportunity kind · $opportunityKind") }
+                        DropdownMenu(expanded = opportunityKindMenu, onDismissRequest = { opportunityKindMenu = false }) {
+                            opportunityKinds.forEach { candidate -> DropdownMenuItem(text = { Text(candidate) }, onClick = { opportunityKind = candidate; opportunityKindMenu = false }) }
+                        }
+                    }
+                }
                 OutlinedTextField(title, { title = it.take(240) }, label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(description, { if (it.length <= 12_000) description = it }, label = { Text("Description / context") }, minLines = 3, maxLines = 7, modifier = Modifier.fillMaxWidth())
             }
         },
-        confirmButton = { Button(onClick = { onCreate(if (type == "CUSTOM") customType else type, title, description) }, enabled = title.isNotBlank() && (type != "CUSTOM" || customType.isNotBlank())) { Text("Create entity") } },
+        confirmButton = {
+            Button(
+                onClick = { onCreate(type, title, description, if (type == "OPPORTUNITY") mapOf("opportunityKind" to opportunityKind) else emptyMap()) },
+                enabled = title.trim().length >= 2
+            ) { Text("Create entity") }
+        },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
     )
 }
