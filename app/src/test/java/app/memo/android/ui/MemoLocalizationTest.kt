@@ -125,6 +125,22 @@ class MemoLocalizationTest {
     }
 
     @Test
+    fun captureReviewStatesTranslateInPolishAndTurkish() {
+        assertEquals("Przegląd przechwyconych danych", MemoLocalization.translate("Capture review", "PL"))
+        assertEquals("Yakalama incelemesi", MemoLocalization.translate("Capture review", "TR"))
+        assertEquals("Przejrzyj", MemoLocalization.translate("Review", "PL"))
+        assertEquals("İncele", MemoLocalization.translate("Review", "TR"))
+        assertEquals(
+            "Źródło zachowane · Wymagane sprawdzenie przez człowieka",
+            MemoLocalization.translate("Source retained · Human review required", "PL")
+        )
+        assertEquals(
+            "Kaynak korundu · İnsan incelemesi gerekli",
+            MemoLocalization.translate("Source retained · Human review required", "TR")
+        )
+    }
+
+    @Test
     fun userContentAndUnknownStringsRemainUntouched() {
         val userText = "I met a person called Deniz at the event."
         assertEquals(userText, MemoLocalization.translate(userText, "TR"))

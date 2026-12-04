@@ -537,14 +537,21 @@ class MemoWorkspaceViewModel(application: Application) : AndroidViewModel(applic
     ): Result<EntityRecord> {
         if (!_vaultReady.value) return Result.failure(IllegalStateException("Unlock the workspace before creating a record."))
         _vaultError.value?.let { return Result.failure(IllegalStateException("Encrypted workspace persistence is unavailable: $it")) }
+        val canonicalType = EntityTypeRegistry.normalize(type)
+            ?: return Result.failure(IllegalArgumentException("Unsupported entity type."))
         val source = _snapshot.value.conversations.firstOrNull { it.id == sourceConversationId }
             ?: return Result.failure(IllegalStateException("The source conversation no longer exists."))
-        if (source.messages.none { it.id == sourceMessageId }) {
-            return Result.failure(IllegalStateException("The source message no longer exists in that conversation."))
+        val sourceMessage = source.messages.firstOrNull { it.id == sourceMessageId }
+            ?: return Result.failure(IllegalStateException("The source message no longer exists in that conversation."))
+        if (sourceExcerpt.length !in 8..2_000 || !OutcomeParser.sourceExcerptMatches(sourceMessage.content, sourceExcerpt)) {
+            return Result.failure(IllegalArgumentException("The proposed record needs an exact excerpt from its selected source message."))
+        }
+        EntityTypeRegistry.validateModelProposal(canonicalType, title, description, properties)?.let { reason ->
+            return Result.failure(IllegalArgumentException(reason))
         }
         val priorIds = _snapshot.value.entities.mapTo(mutableSetOf()) { it.id }
         val createError = createEntity(
-            type = type,
+            type = canonicalType,
             title = title,
             description = description,
             properties = properties,
@@ -554,7 +561,7 @@ class MemoWorkspaceViewModel(application: Application) : AndroidViewModel(applic
             reviewStatus = "PROPOSED"
         )
         if (createError != null) return Result.failure(IllegalStateException(createError))
-        val normalizedType = type.trim().uppercase(Locale.ROOT).replace(Regex("[^A-Z0-9_]+"), "_").trim('_')
+        val normalizedType = canonicalType
         val normalizedTitle = title.trim()
         val created = _snapshot.value.entities.firstOrNull {
             it.id !in priorIds &&
@@ -703,20 +710,36 @@ class MemoWorkspaceViewModel(application: Application) : AndroidViewModel(applic
         sourceMessageId: String = "",
         sourceJobId: String = "",
         sourceExcerpt: String = "",
-        reviewStatus: String = "APPROVED"
+        reviewStatus: String
     ): String? {
-        val normalizedType = type.trim().uppercase(Locale.ROOT).replace(Regex("[^A-Z0-9_]+"), "_").trim('_').take(64)
-        val cleanTitle = title.trim().take(240)
-        if (!normalizedType.matches(Regex("[A-Z][A-Z0-9_]{1,63}"))) return "Choose a valid entity type."
-        if (cleanTitle.isBlank()) return "Give the entity a name."
-        if (description.trim().length > 12_000) return "The description is too long."
+        val normalizedType = EntityTypeRegistry.normalize(type)
+            ?: return "Unsupported entity type. Choose a type from Memo's registered entity catalogue."
+        val cleanTitle = title.trim()
+        val cleanDescription = description.trim()
+        EntityTypeRegistry.validateApplicationCreation(normalizedType, cleanTitle, cleanDescription, properties)?.let { return it }
+        val cleanProperties = EntityTypeRegistry.canonicalizeProperties(normalizedType, properties)
+            .entries.associate { it.key.trim() to it.value.trim() }
+        val cleanReviewStatus = reviewStatus.trim().uppercase(Locale.ROOT)
+        if (cleanReviewStatus !in setOf("PROPOSED", "APPROVED")) {
+            return "Choose an explicit review status: PROPOSED or APPROVED."
+        }
+        if (sourceExcerpt.length > 2_000) return "The source excerpt is too long."
         val current = _snapshot.value
-        if (sourceConversationId.isNotBlank() && current.conversations.none { it.id == sourceConversationId }) return "The source conversation no longer exists."
+        val sourceConversation = if (sourceConversationId.isNotBlank()) {
+            current.conversations.firstOrNull { it.id == sourceConversationId }
+                ?: return "The source conversation no longer exists."
+        } else null
+        if (sourceMessageId.isNotBlank()) {
+            val sourceMessage = sourceConversation?.messages?.firstOrNull { it.id == sourceMessageId }
+                ?: return "The source message no longer exists in that conversation."
+            if (sourceExcerpt.isNotBlank() && !OutcomeParser.sourceExcerptMatches(sourceMessage.content, sourceExcerpt)) {
+                return "The source excerpt does not match the selected source message."
+            }
+        }
         if (sourceJobId.isNotBlank()) {
             val sourceJob = current.jobs.firstOrNull { it.id == sourceJobId } ?: return "The source job no longer exists."
             if (sourceConversationId.isNotBlank() && sourceJob.sourceConversationId != sourceConversationId) return "The source job belongs to a different conversation."
         }
-        val cleanReviewStatus = reviewStatus.uppercase(Locale.ROOT).takeIf { it in setOf("PROPOSED", "APPROVED") } ?: "APPROVED"
         if (current.entities.size >= 1_200) return "Entity limit reached. Export a backup before removing older entities."
         if (sourceConversationId.isNotBlank() && current.relationships.size >= 4_000) return "Relationship limit reached. Export a backup before removing older links."
         val existing = current.entities.firstOrNull { it.type.equals(normalizedType, true) && it.title.trim().equals(cleanTitle, true) && it.reviewStatus !in setOf("REJECTED", "MERGED") }
@@ -725,13 +748,13 @@ class MemoWorkspaceViewModel(application: Application) : AndroidViewModel(applic
         val entity = EntityRecord(
             type = normalizedType,
             title = cleanTitle,
-            description = description.trim().take(12_000),
-            properties = properties.entries.take(40).associate { it.key.trim().take(80) to it.value.trim().take(2_000) },
+            description = cleanDescription,
+            properties = cleanProperties,
             reviewStatus = cleanReviewStatus,
             sourceConversationId = sourceConversationId,
             sourceMessageId = sourceMessageId,
             sourceJobId = sourceJobId,
-            sourceExcerpt = sourceExcerpt.trim().take(2_000),
+            sourceExcerpt = sourceExcerpt.trim(),
             createdAt = now,
             updatedAt = now
         )
@@ -801,7 +824,8 @@ class MemoWorkspaceViewModel(application: Application) : AndroidViewModel(applic
             type = "BROWSER_WORKFLOW",
             title = cleanTitle,
             description = workflowDescription,
-            properties = properties
+            properties = properties,
+            reviewStatus = "APPROVED"
         )
         if (error != null) return Result.failure(IllegalStateException(error))
         val saved = _snapshot.value.entities.firstOrNull { it.type == "BROWSER_WORKFLOW" && it.title == cleanTitle }
@@ -1900,6 +1924,58 @@ class MemoWorkspaceViewModel(application: Application) : AndroidViewModel(applic
             } else {
                 current.copy(evidence = listOf(evidence) + current.evidence).withActivity("Evidence captured: ${evidence.title}", evidence.taskId)
             }
+        }
+    }
+
+    /** Preserve a rejected model candidate as source-linked evidence and verify encrypted read-back. */
+    suspend fun saveCaptureTriageDurably(
+        item: OutcomeTriageItem,
+        sourceConversationId: String,
+        sourceMessageId: String,
+        sourceExcerpt: String
+    ): Result<EvidenceRecord> {
+        if (!_vaultReady.value) return Result.failure(IllegalStateException("Unlock the workspace before preserving capture triage."))
+        _vaultError.value?.let { return Result.failure(IllegalStateException("Encrypted workspace persistence is unavailable: $it")) }
+        val current = _snapshot.value
+        val conversation = current.conversations.firstOrNull { it.id == sourceConversationId }
+            ?: return Result.failure(IllegalStateException("The source conversation no longer exists."))
+        val message = conversation.messages.firstOrNull { it.id == sourceMessageId }
+            ?: return Result.failure(IllegalStateException("The source message no longer exists in that conversation."))
+        if (sourceExcerpt.isNotBlank() && !OutcomeParser.sourceExcerptMatches(message.content, sourceExcerpt)) {
+            return Result.failure(IllegalArgumentException("The source excerpt does not match the selected Talk message."))
+        }
+        if (current.evidence.size >= 150) {
+            return Result.failure(IllegalStateException("Evidence capacity is full. Export a backup and make room before preserving this candidate."))
+        }
+        val evidence = item.toEvidenceRecord(
+            taskId = "",
+            sourceConversationId = sourceConversationId,
+            sourceMessageId = sourceMessageId
+        )
+        addEvidence(evidence)
+        return try {
+            val persisted = withContext(Dispatchers.IO) { persistLatestSnapshotAndReadSafely() }
+            val saved = persisted?.evidence?.firstOrNull { it.id == evidence.id }
+            val metadataMatches = saved?.let { persistedEvidence ->
+                runCatching {
+                    val expected = JSONObject(evidence.metadata)
+                    val actual = JSONObject(persistedEvidence.metadata)
+                    expected.length() == actual.length() &&
+                        expected.keys().asSequence().all { key -> actual.opt(key) == expected.opt(key) }
+                }.getOrDefault(false)
+            } == true
+            if (saved != null && saved.kind == "CAPTURE_TRIAGE" && saved.content == evidence.content &&
+                saved.summary == evidence.summary && metadataMatches) {
+                Result.success(saved)
+            } else {
+                Result.failure(IllegalStateException("The capture triage record could not be read back from the encrypted workspace."))
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Throwable) {
+            val message = safeError(error, "Memo could not preserve this capture candidate in encrypted Evidence.")
+            _vaultError.value = message
+            Result.failure(IllegalStateException(message, error))
         }
     }
 
