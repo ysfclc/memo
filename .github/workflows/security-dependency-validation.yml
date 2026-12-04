@@ -130,7 +130,7 @@ jobs:
           set -euo pipefail
           gradle --no-daemon --stacktrace :core:dependencies --configuration runtimeClasspath > "$RUNNER_TEMP/memo-core-runtime.txt"
           gradle --no-daemon --stacktrace :app:dependencies --configuration releaseRuntimeClasspath > "$RUNNER_TEMP/memo-app-release-runtime.txt"
-          gradle --no-daemon --stacktrace :app:dependencies --configuration testDebugUnitTestRuntimeClasspath > "$RUNNER_TEMP/memo-app-test-runtime.txt"
+          gradle --no-daemon --stacktrace :app:dependencies --configuration debugUnitTestRuntimeClasspath > "$RUNNER_TEMP/memo-app-test-runtime.txt"
           for report in \
             "$RUNNER_TEMP/memo-core-runtime.txt" \
             "$RUNNER_TEMP/memo-app-release-runtime.txt" \
