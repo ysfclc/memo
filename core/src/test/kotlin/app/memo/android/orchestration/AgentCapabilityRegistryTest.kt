@@ -30,6 +30,27 @@ class AgentCapabilityRegistryTest {
     }
 
     @Test
+    fun duplicateCapabilityIdsAreRejectedAcrossTheRun() {
+        fun adapter() = object : AgentCapabilityAdapter {
+            override val definition = AgentToolDefinition(
+                id = "workspace.search",
+                description = "Search the local workspace.",
+                inputSchemaJson = schema,
+                runtimeId = "app.workspace"
+            )
+            override fun isAvailable() = true
+            override suspend fun invoke(arguments: JSONObject, invocation: AgentToolInvocation) =
+                AgentToolResult(AgentToolStatus.SUCCEEDED, "done")
+        }
+
+        val error = runCatching {
+            AgentCapabilityRegistry(RuntimeRegistry().listRuntimes(), listOf(adapter(), adapter()))
+        }.exceptionOrNull()
+
+        assertEquals("Capability IDs must be unique within a run.", error?.message)
+    }
+
+    @Test
     fun readinessIsRecheckedInsteadOfFrozenAtConstruction() {
         var ready = false
         val adapter = object : AgentCapabilityAdapter {
