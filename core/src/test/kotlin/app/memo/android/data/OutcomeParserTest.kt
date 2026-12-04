@@ -2,6 +2,7 @@ package app.memo.android.data
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.json.JSONObject
 import org.junit.Test
 
 class OutcomeParserTest {
@@ -73,6 +74,26 @@ class OutcomeParserTest {
         assertEquals(0, OutcomeParser.parseDetailed(missingKind, source).proposals.size)
         assertEquals(0, OutcomeParser.parseDetailed(invalidKind, source).proposals.size)
         assertEquals("JOB", OutcomeParser.parseDetailed(validJob, source).proposals.single().properties["opportunityKind"])
+    }
+
+    @Test fun triageEvidenceRetainsExactConversationAndMessageProvenance() {
+        val record = OutcomeTriageItem(
+            index = 0,
+            rawType = "OFFER",
+            title = "Unsupported offer candidate",
+            evidence = "The source message excerpt",
+            reason = "Unsupported entity type.",
+            rawCandidate = """{"type":"OFFER","title":"Unsupported offer candidate"}"""
+        ).toEvidenceRecord(
+            taskId = "",
+            sourceConversationId = "conversation-1",
+            sourceMessageId = "message-1"
+        )
+        val metadata = JSONObject(record.metadata)
+        assertEquals("CAPTURE_TRIAGE", record.kind)
+        assertEquals("conversation-1", metadata.optString("sourceConversationId"))
+        assertEquals("message-1", metadata.optString("sourceMessageId"))
+        assertTrue(metadata.optBoolean("requiresHumanReview"))
     }
 
     @Test fun opportunityKindIsCanonicalizedInParsedProposal() {
