@@ -93,6 +93,18 @@ class OutcomeParserTest {
         assertEquals(1, metadata.optInt("unprocessedCount"))
     }
 
+    @Test fun overLimitRawOutputHonorsEncryptedEvidenceContentLimit() {
+        val rawOutput = "x".repeat(15_000)
+        val evidence = OutcomeParseResult(
+            proposals = emptyList(),
+            triage = emptyList(),
+            unprocessedCount = 1
+        ).toEvidenceRecords(taskId = "job-1", unprocessedRawOutput = rawOutput).single()
+        val metadata = JSONObject(evidence.metadata)
+        assertTrue(evidence.content.length <= 15_000)
+        assertTrue(metadata.optBoolean("rawOutputTruncated"))
+    }
+
     @Test fun triageEvidenceRetainsExactConversationAndMessageProvenance() {
         val record = OutcomeTriageItem(
             index = 0,
