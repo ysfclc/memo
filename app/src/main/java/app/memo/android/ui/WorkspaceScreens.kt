@@ -2002,8 +2002,8 @@ fun SelfModelStudioScreen(
                             rawType = "SELF_MODEL_FACT",
                             title = "Unparsed profile claim output",
                             evidence = "",
-                            reason = parseError.message ?: "Could not parse source-grounded claims.",
-                            rawCandidate = response.take(4_000)
+                            reason = (parseError.message ?: "Could not parse source-grounded claims.") + if (response.length > 15_000) " Only the first 15,000 characters were retained." else "",
+                            rawCandidate = response.take(15_000)
                         )
                     )
                 )
