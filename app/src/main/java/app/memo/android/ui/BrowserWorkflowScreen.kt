@@ -227,8 +227,8 @@ fun BrowserWorkflowScreen(
                             rawType = "",
                             title = "Unparsed frontier extraction output",
                             evidence = "",
-                            reason = parseError.message ?: "The local model output could not be validated.",
-                            rawCandidate = raw.take(4_000)
+                            reason = (parseError.message ?: "The local model output could not be validated.") + if (raw.length > 15_000) " Only the first 15,000 characters were retained." else "",
+                            rawCandidate = raw.take(15_000)
                         )
                     )
                 )
