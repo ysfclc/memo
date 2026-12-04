@@ -154,7 +154,7 @@ fun BrowserWorkflowScreen(
             description = response.response.take(12_000),
             properties = mapOf(
                 "providerId" to response.providerId,
-                "sourceUrl" to response.sourceUrl,
+                "sourceUrl" to response.sourceUrl.take(2_000),
                 "prompt" to response.prompt.take(1_800),
                 "workflowMode" to mode.name,
                 "capturedAt" to response.completedAt.toString(),
