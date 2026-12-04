@@ -80,6 +80,7 @@ class OutcomeParserTest {
         val rows = (1..7).joinToString(",") { """{"type":"PROJECT","title":"Candidate $it","evidence":"candidate"}""" }
         val result = OutcomeParser.parseDetailed("""{"entities":[$rows]}""", source, maxItems = 2)
         assertEquals(2, result.proposals.size)
+        assertEquals(4, result.triage.size)
         assertEquals(1, result.unprocessedCount)
     }
 }
