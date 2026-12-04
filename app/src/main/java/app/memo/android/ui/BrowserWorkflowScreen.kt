@@ -261,15 +261,16 @@ fun BrowserWorkflowScreen(
                 triage = triageItems,
                 unprocessedCount = parseResult.unprocessedCount
             )
-            val triageCount = triageItems.size + parseResult.unprocessedCount
+            var triageCount = triageItems.size + parseResult.unprocessedCount
             val availableEvidenceSlots = (150 - viewModel.snapshot.value.evidence.size).coerceAtLeast(0)
             val triageRecords = triageResult.toEvidenceRecords(jobId, sourceConversationId = conversationId).take(availableEvidenceSlots)
             triageRecords.forEach(viewModel::addEvidence)
-            val triageNotSaved = (triageCount - triageRecords.size).coerceAtLeast(0)
+            var triageEvidenceSaved = triageRecords.size
+            var triageNotSaved = (triageCount - triageRecords.size).coerceAtLeast(0)
             if (proposals.isEmpty()) {
                 val quoteMessage = if (triageCount > 0) "$triageCount candidate(s) were preserved for classification review; $triageNotSaved could not be copied to Evidence because its capacity is full." else "No candidate entity met the exact-evidence rule."
                 val message = "The frontier consultation summary was saved. No unsupported outcomes were created. $quoteMessage ${if (providerEntitySaveFailures > 0) "$providerEntitySaveFailures provider response entity record(s) also failed to persist; the transcript and evidence remain available." else "Captured provider response records remain available."}"
-                if (stepId != null) viewModel.updateJobStep(jobId, stepId, if (triageCount > 0 || providerEntitySaveFailures > 0) "NEEDS_REVIEW" else "COMPLETED", message, "triage-count:$triageCount;triage-evidence-saved:${triageRecords.size};triage-evidence-unpersisted:$triageNotSaved")
+                if (stepId != null) viewModel.updateJobStep(jobId, stepId, if (triageCount > 0 || providerEntitySaveFailures > 0) "NEEDS_REVIEW" else "COMPLETED", message, "triage-count:$triageCount;triage-evidence-saved:${triageEvidenceSaved};triage-evidence-unpersisted:$triageNotSaved")
                 viewModel.updateJobStatus(jobId, if (triageCount > 0 || providerEntitySaveFailures > 0) "WAITING_FOR_USER" else "SUCCEEDED", message)
                 starting = false
                 onShowMessage(if (triageCount > 0) "$triageCount candidate(s) need classification review. Open Work and inspect CAPTURE_TRIAGE evidence." else if (providerEntitySaveFailures > 0) "Summary saved, but some provider response records need attention." else "Consultation saved. No source-grounded entity candidates were found; nothing was invented.")
@@ -278,7 +279,28 @@ fun BrowserWorkflowScreen(
             var saved = 0
             var duplicates = 0
             var failures = 0
-            proposals.forEach { proposal ->
+            proposals.forEachIndexed { proposalIndex, proposal ->
+                val sourceMessage = viewModel.snapshot.value.conversations.firstOrNull { it.id == conversationId }?.messages?.firstOrNull {
+                    normalizeEvidence(it.content).contains(normalizeEvidence(proposal.evidence))
+                }
+                if (sourceMessage == null) {
+                    triageCount++
+                    val item = app.memo.android.data.OutcomeTriageItem(
+                        index = triageItems.size + proposalIndex,
+                        rawType = proposal.type,
+                        title = proposal.title,
+                        evidence = proposal.evidence,
+                        reason = "The excerpt matched the provider corpus but not one exact saved conversation message.",
+                        rawCandidate = "type=${proposal.type}\ntitle=${proposal.title}\nevidence=${proposal.evidence}"
+                    )
+                    if (viewModel.snapshot.value.evidence.size < 150) {
+                        viewModel.addEvidence(item.toEvidenceRecord(jobId, sourceConversationId = conversationId))
+                        triageEvidenceSaved++
+                    } else {
+                        triageNotSaved++
+                    }
+                    return@forEachIndexed
+                }
                 val createError = viewModel.createEntity(
                     type = proposal.type,
                     title = proposal.title,
@@ -290,6 +312,7 @@ fun BrowserWorkflowScreen(
                         "evidenceUrls" to sourceResponses.filter { normalizeEvidence(it.response).contains(normalizeEvidence(proposal.evidence)) }.map { it.sourceUrl }.distinct().joinToString("\n").take(1_800)
                     ),
                     sourceConversationId = conversationId,
+                    sourceMessageId = sourceMessage.id,
                     sourceJobId = jobId,
                     sourceExcerpt = proposal.evidence,
                     reviewStatus = "PROPOSED"
@@ -321,7 +344,7 @@ fun BrowserWorkflowScreen(
                     else -> "COMPLETED"
                 },
                 message,
-                "proposals:$saved;duplicates:$duplicates;failures:$failures;triage-count:$triageCount;triage-evidence-saved:${triageRecords.size};triage-evidence-unpersisted:$triageNotSaved"
+                "proposals:$saved;duplicates:$duplicates;failures:$failures;triage-count:$triageCount;triage-evidence-saved:${triageEvidenceSaved};triage-evidence-unpersisted:$triageNotSaved"
             )
             if (saved > 0 || triageCount > 0 || failures > 0 || providerEntitySaveFailures > 0) {
                 viewModel.updateJobStatus(jobId, "WAITING_FOR_USER", "$message Review proposals and CAPTURE_TRIAGE evidence in Work before approving anything.")
