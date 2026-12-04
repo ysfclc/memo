@@ -478,7 +478,8 @@ fun BrowserWorkflowScreen(
                                     properties = properties,
                                     sourceConversationId = conversationId,
                                     sourceJobId = jobId,
-                                    sourceExcerpt = synthesis.take(2_000)
+                                    sourceExcerpt = synthesis.take(2_000),
+                                    reviewStatus = "APPROVED"
                                 )
                                 val summaryEntity = viewModel.snapshot.value.entities.firstOrNull {
                                     it.type == "CONSULTATION_SUMMARY" && it.sourceJobId == jobId && it.title == summaryTitle
@@ -522,7 +523,8 @@ fun BrowserWorkflowScreen(
                             ),
                             sourceConversationId = conversationId,
                             sourceJobId = jobId,
-                            sourceExcerpt = connected.take(2_000)
+                            sourceExcerpt = connected.take(2_000),
+                            reviewStatus = "APPROVED"
                         )
                         val collectionEntity = viewModel.snapshot.value.entities.firstOrNull {
                             it.type == "FRONTIER_CONSULTATION" && it.sourceJobId == jobId && it.title == recordTitle
