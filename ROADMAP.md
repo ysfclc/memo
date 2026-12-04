@@ -26,7 +26,7 @@ This is not a browser-first app, chatbot skin, static planner or disconnected da
 
 ## Product reality check
 
-The active shell is now Talk / Live / Work / Studio. Talk has one text/voice entry composer and Council entry points. Live summarizes browser state, active saved work, approvals and activity, with Browser and Apps reachable as secondary routes. Studio has its own destination. This is a first shell slice, not the finished agent: the Talk composer currently opens a draft, the planner remains keyword/template based, Council is still a separate route, runtime panes are not inline, and the cross-runtime DAG/event journal is not implemented. Studio remains mostly Self Model and local artifact generation. See the source-to-vision matrix in the product contract.
+The active shell is Talk / Live / Work / Studio. Talk has one text/voice composer and now routes requests through the shared model-directed AgentExecutionEngine for the currently callable workspace/browser adapter set. It can invoke tools, observe results, persist run events and require adapter postcondition verification. Model-proposed TaskSpec graphs can be saved as Work drafts; a durable Work-node journal and constrained local-model node dispatch also exist. These are real but narrow execution foundations, not the finished agent. The IntentPlanner remains a keyword/template planner in the legacy Work plan create/revise path, not the Talk orchestrator. Council remains a separate route; BrowserWorkflow and native Accessibility automation retain specialist execution paths; runtime panes are not yet unified in Live; the cross-runtime DAG scheduler, broad capability registry/adapters, process-death recovery, and unified Live controls remain incomplete. Studio remains mostly Self Model and local artifact generation. See the source-to-vision matrix and current source correction in TASKS.md.
 
 ## Ordered delivery plan
 
@@ -46,10 +46,10 @@ The active shell is now Talk / Live / Work / Studio. Talk has one text/voice ent
 - [ ] Keep model, capability, permission and diagnostics management in supporting settings, not primary navigation.
 
 ### P2 — Implement the real orchestrator
-- [~] Typed TaskSpec proposal contract, exact-runtime capability assembly and bounded dynamic DAG validation are in core with parser/tests; Talk still uses the deterministic domain-template planner and no DAG executor is wired.
+- [~] Typed TaskSpec proposal contract, exact-runtime capability assembly and bounded dynamic DAG validation are in core with parser/tests. Talk now uses the shared model-directed AgentExecutionEngine for its current workspace/browser adapters and can save model-proposed TaskSpec drafts. The durable Work graph journal and constrained local-model node dispatch exist; the old deterministic IntentPlanner remains only in legacy Work plan creation/revision. General cross-runtime DAG scheduling, adapter coverage and recovery remain open.
 - [ ] Dynamic capability assembly from a versioned registry; inspectable manifest, gaps, trust, runtime readiness and budgets.
 - [ ] Unified runtime routing for deterministic tools, local model, frontier website/app sessions, browser, native app and human checkpoints.
-- [ ] Shared durable run state/event journal with pause, resume, cancellation, process-death recovery and idempotency.
+- [~] Extend the existing encrypted Talk run/event journal and Work-node invocation journal into one coherent cross-runtime lifecycle with app-owned execution, pause/resume, cancellation, process-death recovery, idempotency and safe review of uncertain outcomes.
 - [ ] One content/destination/scope-bound approval policy across every external/destructive runtime.
 - [ ] Postcondition and evidence protocol; no model-asserted completion.
 
@@ -119,3 +119,11 @@ A task closes only with a real implementation, named tests, green CI and device/
 ## M7 — Sales Operations vertical slice
 
 Start with M7.A1: evidence-backed industrial account research inside Work, transparent ICP scoring with unknowns, duplicate-safe review and operator accept/reject. No outbound contact. Qualification, permissioned engagement, inbound/listening, proposal and delivery follow in the order defined by [the Sales Operations use cases](use-cases/sales-operations/README.md).
+
+## 2 December 2026 — Work browser evidence execution slice
+
+Draft PR #34 aligns Work graph declarations with the executor and reuses the existing Talk/Work execution engine and run journal. Local-model artifact nodes can now receive explicit workspace grants and a bounded read-only browser subset: exact public HTTPS URLs supplied in the original Talk message, visible-page evidence capture and same-origin observed-link navigation. Unsupported primary runtimes and external writes fail closed.
+
+This is not the general workflow engine. `TaskSpec.toolCapabilities` still means allowed grants, not mandatory tool calls; the graph cannot yet guarantee that every successful navigation is followed by captured and cited evidence. Frontier and Android runtime dispatch, universal DAG scheduling, per-node invocation recovery, cancellation/resume and physical-device acceptance remain open. Exact-head CI #1445 passed. PR #34 remains draft pending Android device acceptance and explicit pinned-signing approval; persistent signing is not run by pull-request CI.
+
+**Next architecture package:** one app-owned execution host invoked by the existing ViewModel. Move model/tool/engine composition and durable event/approval handling out of Compose screens without creating another engine, run owner, scheduler or journal. Then add graph-level required-tool/postcondition contracts and broaden runtime adapters under the same capability/approval model. The first-class Social Platform remains a specified domain to build on this shared foundation, not a separate feature silo.
