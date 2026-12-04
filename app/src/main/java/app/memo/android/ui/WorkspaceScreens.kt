@@ -618,8 +618,8 @@ fun ChatsWorkspaceScreen(
                                                         rawType = "",
                                                         title = "Unparsed model output",
                                                         evidence = "",
-                                                        reason = parseError.message ?: "The structured output could not be validated.",
-                                                        rawCandidate = response.take(4_000)
+                                                        reason = (parseError.message ?: "The structured output could not be validated.") + if (response.length > 15_000) " Only the first 15,000 characters were retained." else "",
+                                                        rawCandidate = response.take(15_000)
                                                     )
                                                 )
                                             )
