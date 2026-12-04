@@ -93,6 +93,22 @@ class OutcomeParserTest {
         assertEquals(1, metadata.optInt("unprocessedCount"))
     }
 
+    @Test fun unpreservedCandidateCountReflectsSavedRowsAndRawOutputCompleteness() {
+        val result = OutcomeParseResult(
+            proposals = emptyList(),
+            triage = listOf(
+                OutcomeTriageItem(0, "OFFER", "Unsupported offer", "source excerpt", "Unsupported type", """{"type":"OFFER"}""")
+            ),
+            unprocessedCount = 2
+        )
+        val completeEvidence = result.toEvidenceRecords(taskId = "job-1", unprocessedRawOutput = """{"entities":[]}""")
+        assertEquals(0, result.unpreservedCandidateCount(completeEvidence))
+        assertEquals(3, result.unpreservedCandidateCount(emptyList()))
+
+        val truncatedEvidence = result.toEvidenceRecords(taskId = "job-1", unprocessedRawOutput = "x".repeat(15_000))
+        assertEquals(2, result.unpreservedCandidateCount(truncatedEvidence))
+    }
+
     @Test fun overLimitRawOutputHonorsEncryptedEvidenceContentLimit() {
         val rawOutput = "x".repeat(15_000)
         val evidence = OutcomeParseResult(
