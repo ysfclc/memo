@@ -55,6 +55,8 @@ A capture is not automatically an entity. Keep these record families separate:
 
 **There is no generic `OFFER` entity and no inference rule that creates one because the word “offer” appears.** A job listing is an `OPPORTUNITY` with `opportunityKind=JOB`; a sales deal is `OPPORTUNITY` with `opportunityKind=COMMERCIAL`; a quotation/proposal, if later supported, gets its own explicit type and schema. An offer letter is source evidence or a document artifact until its meaning and intended action are confirmed.
 
+**Source-level defect confirmed:** current `OutcomeParser` allows the broad `KNOWLEDGE` and `ARTIFACT` types alongside domain types, and silently skips rows with unsupported types, missing titles or missing/unsupported source excerpts. `MemoWorkspaceViewModel.createEntity()` accepts any syntactically valid normalized type string and defaults to `APPROVED`; it does not consult a canonical registry. This does not prove which runtime path produced the user's observed “offer” records, but it confirms that semantic boundaries are not centrally enforced and that some invalid model proposals can disappear without entering triage.
+
 ### Entity schema contract (proposed registry)
 
 All entities share: `id: UUID (required, immutable)`, `type: enum (required)`, `title: string (required, 1–160 chars)`, `description: string (optional, max 4,000)`, `reviewStatus: PROPOSED | APPROVED | REJECTED | MERGED`, `createdAt/updatedAt: epoch millis`, `sourceEvidenceIds: UUID[]`, `fieldProvenance: per-field source references`. Relationships are separate typed edges with source evidence; they are never inferred from matching names alone.
@@ -262,7 +264,7 @@ Every implementation step is independently reviewable and reversible. No schema 
 ### What looks dated? What is being coerced? What state is missing?
 
 - **Dated:** the product experience becomes dashboard-like when the user is shown multiple competing shortcuts, global search, metrics and specialist destinations before reaching the conversation. The remedy is fewer choices and contextual disclosure, not more cards.
-- **Coercion risk:** arbitrary entity type strings, generic string properties, default review status and downstream extraction without a type registry can permit semantically invalid records. The precise production path behind the user's reported “everything becomes offer” behavior is **not yet reproduced**; do not claim a single root cause until the failing input and resulting record are traced end to end.
+- **Coercion risk:** arbitrary entity type strings, generic string properties, default review status and downstream extraction without a type registry can permit semantically invalid records. `OutcomeParser` also silently discards invalid/unknown proposal rows rather than surfacing them for triage. The precise production path behind the user's reported “everything becomes offer” behavior is **not yet reproduced**; do not claim a single root cause until the failing input and resulting record are traced end to end.
 - **Missing or unverified:** explicit capture triage, field-level provenance in every record editor, calibrated classifier confidence, exact-record deep links from all search results, complete Live timeline, general Studio editor, UI screenshot coverage and physical-device accessibility acceptance.
 
 ---
