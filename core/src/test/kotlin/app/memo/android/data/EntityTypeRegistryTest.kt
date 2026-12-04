@@ -48,6 +48,21 @@ class EntityTypeRegistryTest {
         )
     }
 
+    @Test fun opportunityDiscriminatorIsStoredCanonically() {
+        val properties = EntityTypeRegistry.canonicalizeProperties(
+            "opportunity",
+            mapOf("opportunityKind" to " job ")
+        )
+        assertEquals("JOB", properties["opportunityKind"])
+    }
+
+    @Test fun invalidEntityFieldsAreRejectedAtBothCreationBoundaries() {
+        assertNotNull(EntityTypeRegistry.validateApplicationCreation("PROJECT", " ", "", emptyMap()))
+        assertNotNull(EntityTypeRegistry.validateApplicationCreation("PROJECT", "Valid title", "x".repeat(12_001), emptyMap()))
+        assertNotNull(EntityTypeRegistry.validateModelProposal("PROJECT", "Valid title", "", mapOf("bad key" to "value")))
+        assertNotNull(EntityTypeRegistry.validateModelProposal("PROJECT", "Valid title", "", mapOf("validKey" to "x".repeat(2_001))))
+    }
+
     @Test fun modelCannotCreateApplicationOwnedRecords() {
         assertNotNull(EntityTypeRegistry.validateModelProposal("BROWSER_WORKFLOW", "Workflow", "", emptyMap()))
         assertNotNull(EntityTypeRegistry.validateModelProposal("CONVERSATION", "Chat", "", emptyMap()))
