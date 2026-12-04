@@ -609,12 +609,27 @@ fun ChatsWorkspaceScreen(
                                     } else {
                                         job?.steps?.getOrNull(1)?.let { viewModel.updateJobStep(jobId, it.id, "COMPLETED", "The model returned structured candidate output.", response.take(1_500)) }
                                         job?.steps?.getOrNull(2)?.let { viewModel.updateJobStep(jobId, it.id, "RUNNING", "Checking each proposed excerpt against the source text.") }
-                                        val proposals = runCatching { OutcomeParser.parse(response, sourceText) }.getOrElse { parseError ->
-                                            job?.steps?.getOrNull(2)?.let { viewModel.updateJobStep(jobId, it.id, "FAILED", parseError.message ?: "The structured output could not be validated.") }
-                                            viewModel.updateJobStatus(jobId, "FAILED", parseError.message ?: "The structured output could not be validated.")
-                                            onShowMessage("No valid proposals were created: ${(parseError.message ?: "Invalid output").take(150)}")
-                                            emptyList()
+                                        val parseResult = runCatching { OutcomeParser.parseDetailed(response, sourceText) }.getOrElse { parseError ->
+                                            app.memo.android.data.OutcomeParseResult(
+                                                proposals = emptyList(),
+                                                triage = listOf(
+                                                    app.memo.android.data.OutcomeTriageItem(
+                                                        index = 0,
+                                                        rawType = "",
+                                                        title = "Unparsed model output",
+                                                        evidence = "",
+                                                        reason = parseError.message ?: "The structured output could not be validated.",
+                                                        rawCandidate = response.take(4_000)
+                                                    )
+                                                )
+                                            )
                                         }
+                                        val triageCount = parseResult.triage.size + parseResult.unprocessedCount
+                                        val availableEvidenceSlots = (150 - viewModel.snapshot.value.evidence.size).coerceAtLeast(0)
+                                        val triageRecords = parseResult.toEvidenceRecords(jobId, sourceConversationId = current.id).take(availableEvidenceSlots)
+                                        triageRecords.forEach(viewModel::addEvidence)
+                                        val triageNotSaved = (triageCount - triageRecords.size).coerceAtLeast(0)
+                                        val proposals = parseResult.proposals
                                         if (proposals.isNotEmpty()) {
                                             var saved = 0
                                             proposals.forEach { proposal ->
@@ -633,25 +648,39 @@ fun ChatsWorkspaceScreen(
                                                 )
                                                 if (createError == null) saved++
                                             }
-                                            if (saved == 0) {
+                                            if (saved == 0 && triageCount > 0) {
+                                                val detail = "No new proposals were saved. $triageCount candidate(s) remain in capture triage; $triageNotSaved could not be copied to Evidence because its capacity is full."
+                                                job?.steps?.getOrNull(2)?.let { viewModel.updateJobStep(jobId, it.id, "NEEDS_REVIEW", detail, "triage-count:$triageCount") }
+                                                job?.steps?.getOrNull(3)?.let { viewModel.updateJobStep(jobId, it.id, "NEEDS_REVIEW", "Inspect CAPTURE_TRIAGE evidence and existing records before retrying.", "triage-count:$triageCount") }
+                                                viewModel.updateJobStatus(jobId, "WAITING_FOR_USER", detail)
+                                                onShowMessage("No entity was committed. $triageCount candidate(s) need classification review.")
+                                                onOpenWork()
+                                            } else if (saved == 0) {
                                                 job?.steps?.getOrNull(2)?.let { viewModel.updateJobStep(jobId, it.id, "FAILED", "All candidates were duplicates or failed validation.") }
                                                 viewModel.updateJobStatus(jobId, "FAILED", "No new proposals were saved; candidates were duplicates or failed validation.")
                                                 onShowMessage("No new outcomes were saved. Check existing entities for duplicates.")
                                             } else {
-                                                job?.steps?.getOrNull(2)?.let { viewModel.updateJobStep(jobId, it.id, "COMPLETED", "$saved proposal(s) passed validation and were saved in review state.", "proposal-count:$saved") }
-                                                job?.steps?.getOrNull(3)?.let { viewModel.updateJobStep(jobId, it.id, "NEEDS_REVIEW", "Approve, edit or reject each candidate in Work.", "proposal-count:$saved") }
-                                                viewModel.updateJobStatus(jobId, "WAITING_FOR_USER", "$saved source-grounded proposal(s) saved. They are not committed until you approve them.")
-                                                onShowMessage("Saved $saved source-grounded proposal(s). Review them in Work.")
+                                                val triageSummary = if (triageCount > 0) "; $triageCount candidate(s) preserved for classification review" else ""
+                                                val stepStatus = if (triageCount > 0) "NEEDS_REVIEW" else "COMPLETED"
+                                                val stepEvidence = "proposal-count:$saved;triage-count:$triageCount;triage-evidence-saved:\${triageRecords.size};triage-evidence-unpersisted:$triageNotSaved"
+                                                job?.steps?.getOrNull(2)?.let { viewModel.updateJobStep(jobId, it.id, stepStatus, "$saved proposal(s) passed validation and were saved in review state$triageSummary.", stepEvidence) }
+                                                job?.steps?.getOrNull(3)?.let { viewModel.updateJobStep(jobId, it.id, "NEEDS_REVIEW", "Review proposals and any CAPTURE_TRIAGE evidence in Work.", stepEvidence) }
+                                                viewModel.updateJobStatus(jobId, "WAITING_FOR_USER", "$saved source-grounded proposal(s) saved. $triageCount candidate(s) need classification review. Nothing is approved until you confirm it.")
+                                                onShowMessage("Saved $saved proposal(s); $triageCount candidate(s) need classification review. Open Work to review.")
                                                 onOpenWork()
                                             }
-                                        } else if (response.isNotBlank()) {
-                                            // Parsing failed; a failed job is more useful than a false-success message.
-                                            val latest = viewModel.snapshot.value.jobs.firstOrNull { it.id == jobId }
-                                            if (latest?.status == "RUNNING") {
-                                                latest.steps.getOrNull(2)?.let { viewModel.updateJobStep(jobId, it.id, "FAILED", "No candidate included a source excerpt that matched the source conversation.") }
-                                                viewModel.updateJobStatus(jobId, "FAILED", "No source-grounded entities could be validated. You can retry or create entities manually.")
-                                                onShowMessage("No source-grounded outcomes passed validation. Nothing was committed.")
-                                            }
+                                        } else if (triageCount > 0) {
+                                            val detail = "No entity proposal passed validation. $triageCount candidate(s) were preserved for classification review; $triageNotSaved could not be copied to Evidence because its capacity is full."
+                                            job?.steps?.getOrNull(2)?.let { viewModel.updateJobStep(jobId, it.id, "NEEDS_REVIEW", detail, "triage-count:$triageCount") }
+                                            job?.steps?.getOrNull(3)?.let { viewModel.updateJobStep(jobId, it.id, "NEEDS_REVIEW", "Inspect CAPTURE_TRIAGE evidence in Work. No candidate was approved or converted.", "triage-count:$triageCount") }
+                                            viewModel.updateJobStatus(jobId, "WAITING_FOR_USER", detail)
+                                            onShowMessage("$triageCount candidate(s) were not classified. Review the preserved source rows in Work.")
+                                            onOpenWork()
+                                        } else {
+                                            job?.steps?.getOrNull(2)?.let { viewModel.updateJobStep(jobId, it.id, "COMPLETED", "No source-grounded entity candidates were returned. Nothing was created.") }
+                                            job?.steps?.getOrNull(3)?.let { viewModel.updateJobStep(jobId, it.id, "SKIPPED", "No proposals were returned for review.") }
+                                            viewModel.updateJobStatus(jobId, "SUCCEEDED", "Extraction finished without creating unsupported records.")
+                                            onShowMessage("No source-grounded entities were found. Nothing was created.")
                                         }
                                     }
                                 }
@@ -1291,7 +1320,7 @@ fun WorkWorkspaceScreen(
     if (showCreateEntity) CreateEntityDialog(
         onDismiss = { showCreateEntity = false },
         onCreate = { type, title, description ->
-            val error = viewModel.createEntity(type, title, description)
+            val error = viewModel.createEntity(type, title, description, reviewStatus = "APPROVED")
             if (error == null) { showCreateEntity = false; onShowMessage("Entity created.") } else onShowMessage(error)
         }
     )
@@ -1916,16 +1945,27 @@ fun SelfModelStudioScreen(
             }
             job?.steps?.getOrNull(1)?.let { viewModel.updateJobStep(jobId, it.id, "COMPLETED", "The local model returned structured candidate claims.") }
             job?.steps?.getOrNull(2)?.let { viewModel.updateJobStep(jobId, it.id, "RUNNING", "Checking every claim's evidence against the exact source text.") }
-            val parsed = runCatching { app.memo.android.data.OutcomeParser.parse(response, cleanSource, maxItems = 20) }
-            if (parsed.isFailure) {
-                val why = parsed.exceptionOrNull()?.message ?: "Could not parse source-grounded claims."
-                job?.steps?.getOrNull(2)?.let { viewModel.updateJobStep(jobId, it.id, "FAILED", why) }
-                job?.steps?.getOrNull(3)?.let { viewModel.updateJobStep(jobId, it.id, "SKIPPED", "Nothing passed source validation.") }
-                viewModel.updateJobStatus(jobId, "FAILED", why)
-                onShowMessage("No facts were imported: ${why.take(150)}")
-                return@runPrompt
+            val parseResult = runCatching { app.memo.android.data.OutcomeParser.parseDetailed(response, cleanSource, maxItems = 20) }.getOrElse { parseError ->
+                app.memo.android.data.OutcomeParseResult(
+                    proposals = emptyList(),
+                    triage = listOf(
+                        app.memo.android.data.OutcomeTriageItem(
+                            index = 0,
+                            rawType = "SELF_MODEL_FACT",
+                            title = "Unparsed profile claim output",
+                            evidence = "",
+                            reason = parseError.message ?: "Could not parse source-grounded claims.",
+                            rawCandidate = response.take(4_000)
+                        )
+                    )
+                )
             }
-            val proposals = parsed.getOrThrow()
+            val triageCount = parseResult.triage.size + parseResult.unprocessedCount
+            val availableEvidenceSlots = (150 - viewModel.snapshot.value.evidence.size).coerceAtLeast(0)
+            val triageRecords = parseResult.toEvidenceRecords(jobId, sourceEvidenceId = source.id).take(availableEvidenceSlots)
+            triageRecords.forEach(viewModel::addEvidence)
+            val triageNotSaved = (triageCount - triageRecords.size).coerceAtLeast(0)
+            val proposals = parseResult.proposals
             var savedCount = 0
             proposals.forEach { proposal ->
                 val properties = proposal.properties.toMutableMap().apply {
@@ -1946,18 +1986,25 @@ fun SelfModelStudioScreen(
                 )
                 if (createError == null) savedCount++
             }
-            if (savedCount == 0) {
-                val reason = if (proposals.isEmpty()) "No candidate contained a verbatim source excerpt." else "Every candidate was a duplicate or failed workspace validation."
-                job?.steps?.getOrNull(2)?.let { viewModel.updateJobStep(jobId, it.id, "FAILED", reason) }
+            if (savedCount == 0 && triageCount > 0) {
+                val reason = "$triageCount profile candidate(s) need classification review; $triageNotSaved could not be copied to Evidence because its capacity is full."
+                job?.steps?.getOrNull(2)?.let { viewModel.updateJobStep(jobId, it.id, "NEEDS_REVIEW", reason, "triage-count:$triageCount") }
+                job?.steps?.getOrNull(3)?.let { viewModel.updateJobStep(jobId, it.id, "NEEDS_REVIEW", "Inspect CAPTURE_TRIAGE evidence. No unvalidated claim was imported.", "triage-count:$triageCount") }
+                viewModel.updateJobStatus(jobId, "WAITING_FOR_USER", reason)
+                onShowMessage("$triageCount profile candidate(s) were preserved for review. Nothing was approved.")
+            } else if (savedCount == 0) {
+                val reason = if (proposals.isEmpty()) "No source-grounded profile claims were returned." else "Every candidate was a duplicate or failed workspace validation."
+                job?.steps?.getOrNull(2)?.let { viewModel.updateJobStep(jobId, it.id, "COMPLETED", reason) }
                 job?.steps?.getOrNull(3)?.let { viewModel.updateJobStep(jobId, it.id, "SKIPPED", "No new claims need review.") }
-                viewModel.updateJobStatus(jobId, "FAILED", reason)
+                viewModel.updateJobStatus(jobId, "SUCCEEDED", reason)
                 onShowMessage("No profile facts were imported. Nothing was approved.")
             } else {
-                job?.steps?.getOrNull(2)?.let { viewModel.updateJobStep(jobId, it.id, "COMPLETED", "$savedCount candidate(s) passed exact-source checks.", "validated-candidates:$savedCount") }
-                job?.steps?.getOrNull(3)?.let { viewModel.updateJobStep(jobId, it.id, "NEEDS_REVIEW", "Review each candidate and approve only the claims that accurately describe you.", "proposals:$savedCount") }
-                viewModel.updateJobStatus(jobId, "WAITING_FOR_USER", "$savedCount source-matched profile claims need your approval. No claims were accepted automatically.")
+                val stepEvidence = "proposals:$savedCount;triage-count:$triageCount;triage-evidence-saved:\${triageRecords.size};triage-evidence-unpersisted:$triageNotSaved"
+                job?.steps?.getOrNull(2)?.let { viewModel.updateJobStep(jobId, it.id, if (triageCount > 0) "NEEDS_REVIEW" else "COMPLETED", "$savedCount candidate(s) passed exact-source checks; $triageCount candidate(s) need classification review.", stepEvidence) }
+                job?.steps?.getOrNull(3)?.let { viewModel.updateJobStep(jobId, it.id, "NEEDS_REVIEW", "Review each claim and inspect any CAPTURE_TRIAGE evidence before approving.", stepEvidence) }
+                viewModel.updateJobStatus(jobId, "WAITING_FOR_USER", "$savedCount source-matched profile claims need your approval. $triageCount candidate(s) need classification review. No claims were accepted automatically.")
                 sourceText = ""
-                onShowMessage("$savedCount profile claim(s) passed source checks and remain proposed for review.")
+                onShowMessage("$savedCount profile claim(s) remain proposed; $triageCount candidate(s) need classification review.")
             }
         }
     }
