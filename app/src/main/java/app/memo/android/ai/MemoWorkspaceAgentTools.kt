@@ -1488,6 +1488,33 @@ object MemoWorkspaceAgentTools {
                 val uncertain = viewModel.vaultError.value != null ||
                     reason.contains("vault write", ignoreCase = true) ||
                     reason.contains("read back", ignoreCase = true)
+                if (!uncertain && !reason.contains("already exists", ignoreCase = true)) {
+                    val triageItem = app.memo.android.data.OutcomeTriageItem(
+                        index = 0,
+                        rawType = rawType,
+                        title = title,
+                        evidence = sourceExcerpt.take(2_000),
+                        reason = reason,
+                        rawCandidate = arguments.toString()
+                    )
+                    val triage = viewModel.saveCaptureTriageDurably(
+                        item = triageItem,
+                        sourceConversationId = sourceConversationId,
+                        sourceMessageId = sourceMessageId,
+                        sourceExcerpt = sourceExcerpt.take(2_000)
+                    )
+                    val evidence = triage.getOrNull()
+                    return AgentToolResult(
+                        status = AgentToolStatus.NEEDS_REVIEW,
+                        output = if (evidence != null) {
+                            "The candidate was not created: $reason The original candidate was preserved as CAPTURE_TRIAGE evidence (${evidence.id}) for human review."
+                        } else {
+                            "The candidate was not created: $reason Its triage evidence could not be verified: ${triage.exceptionOrNull()?.message ?: "unknown persistence error"}"
+                        },
+                        summary = "Record candidate needs review.",
+                        evidenceReference = evidence?.id.orEmpty()
+                    )
+                }
                 return AgentToolResult(
                     status = if (uncertain) AgentToolStatus.NEEDS_REVIEW else AgentToolStatus.FAILED,
                     output = reason,
