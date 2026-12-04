@@ -60,7 +60,37 @@ data class OutcomeParseResult(
     val proposals: List<OutcomeProposal>,
     val triage: List<OutcomeTriageItem>,
     val unprocessedCount: Int = 0
-)
+) {
+    fun toEvidenceRecords(
+        taskId: String,
+        sourceConversationId: String = "",
+        sourceEvidenceId: String = "",
+        sourceUrl: String = ""
+    ): List<EvidenceRecord> = buildList {
+        triage.forEach { item ->
+            add(item.toEvidenceRecord(taskId, sourceConversationId, sourceEvidenceId, sourceUrl))
+        }
+        if (unprocessedCount > 0) {
+            add(
+                EvidenceRecord(
+                    taskId = taskId,
+                    title = "Unprocessed capture candidates",
+                    sourceUrl = sourceUrl.take(2_048),
+                    kind = "CAPTURE_TRIAGE",
+                    content = "$unprocessedCount candidate row(s) were beyond the safe parser inspection limit. The original model output remains in the extraction job trace.",
+                    summary = "Candidate rows were not evaluated because the parser reached its bounded processing limit.",
+                    metadata = JSONObject().apply {
+                        put("triageVersion", 1)
+                        put("unprocessedCount", unprocessedCount)
+                        put("sourceConversationId", sourceConversationId.take(128))
+                        put("sourceEvidenceId", sourceEvidenceId.take(128))
+                        put("requiresHumanReview", true)
+                    }.toString()
+                )
+            )
+        }
+    }
+}
 
 object OutcomeParser {
     /**
