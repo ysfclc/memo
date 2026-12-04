@@ -626,7 +626,7 @@ fun ChatsWorkspaceScreen(
                                         }
                                         var triageCount = parseResult.triage.size + parseResult.unprocessedCount
                                         val availableEvidenceSlots = (150 - viewModel.snapshot.value.evidence.size).coerceAtLeast(0)
-                                        val triageRecords = parseResult.toEvidenceRecords(jobId, sourceConversationId = current.id).take(availableEvidenceSlots)
+                                        val triageRecords = parseResult.toEvidenceRecords(jobId, sourceConversationId = current.id, unprocessedRawOutput = response).take(availableEvidenceSlots)
                                         triageRecords.forEach(viewModel::addEvidence)
                                         var triageEvidenceSaved = triageRecords.size
                                         var triageNotSaved = (triageCount - triageRecords.size).coerceAtLeast(0)
@@ -2010,7 +2010,7 @@ fun SelfModelStudioScreen(
             }
             val triageCount = parseResult.triage.size + parseResult.unprocessedCount
             val availableEvidenceSlots = (150 - viewModel.snapshot.value.evidence.size).coerceAtLeast(0)
-            val triageRecords = parseResult.toEvidenceRecords(jobId, sourceEvidenceId = source.id).take(availableEvidenceSlots)
+            val triageRecords = parseResult.toEvidenceRecords(jobId, sourceEvidenceId = source.id, unprocessedRawOutput = response).take(availableEvidenceSlots)
             triageRecords.forEach(viewModel::addEvidence)
             val triageEvidenceSaved = triageRecords.size
             val triageNotSaved = (triageCount - triageRecords.size).coerceAtLeast(0)
