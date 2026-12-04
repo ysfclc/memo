@@ -662,7 +662,7 @@ fun ChatsWorkspaceScreen(
                                             } else {
                                                 val triageSummary = if (triageCount > 0) "; $triageCount candidate(s) preserved for classification review" else ""
                                                 val stepStatus = if (triageCount > 0) "NEEDS_REVIEW" else "COMPLETED"
-                                                val stepEvidence = "proposal-count:$saved;triage-count:$triageCount;triage-evidence-saved:\${triageRecords.size};triage-evidence-unpersisted:$triageNotSaved"
+                                                val stepEvidence = "proposal-count:$saved;triage-count:$triageCount;triage-evidence-saved:${triageRecords.size};triage-evidence-unpersisted:$triageNotSaved"
                                                 job?.steps?.getOrNull(2)?.let { viewModel.updateJobStep(jobId, it.id, stepStatus, "$saved proposal(s) passed validation and were saved in review state$triageSummary.", stepEvidence) }
                                                 job?.steps?.getOrNull(3)?.let { viewModel.updateJobStep(jobId, it.id, "NEEDS_REVIEW", "Review proposals and any CAPTURE_TRIAGE evidence in Work.", stepEvidence) }
                                                 viewModel.updateJobStatus(jobId, "WAITING_FOR_USER", "$saved source-grounded proposal(s) saved. $triageCount candidate(s) need classification review. Nothing is approved until you confirm it.")
@@ -1999,7 +1999,7 @@ fun SelfModelStudioScreen(
                 viewModel.updateJobStatus(jobId, "SUCCEEDED", reason)
                 onShowMessage("No profile facts were imported. Nothing was approved.")
             } else {
-                val stepEvidence = "proposals:$savedCount;triage-count:$triageCount;triage-evidence-saved:\${triageRecords.size};triage-evidence-unpersisted:$triageNotSaved"
+                val stepEvidence = "proposals:$savedCount;triage-count:$triageCount;triage-evidence-saved:${triageRecords.size};triage-evidence-unpersisted:$triageNotSaved"
                 job?.steps?.getOrNull(2)?.let { viewModel.updateJobStep(jobId, it.id, if (triageCount > 0) "NEEDS_REVIEW" else "COMPLETED", "$savedCount candidate(s) passed exact-source checks; $triageCount candidate(s) need classification review.", stepEvidence) }
                 job?.steps?.getOrNull(3)?.let { viewModel.updateJobStep(jobId, it.id, "NEEDS_REVIEW", "Review each claim and inspect any CAPTURE_TRIAGE evidence before approving.", stepEvidence) }
                 viewModel.updateJobStatus(jobId, "WAITING_FOR_USER", "$savedCount source-matched profile claims need your approval. $triageCount candidate(s) need classification review. No claims were accepted automatically.")
