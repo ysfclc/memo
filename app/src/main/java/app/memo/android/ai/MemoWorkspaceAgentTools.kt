@@ -1380,8 +1380,8 @@ object MemoWorkspaceAgentTools {
     ) : AgentCapabilityAdapter {
         override val definition = AgentToolDefinition(
             id = "workspace.propose_record",
-            description = "Create a new typed Memo workspace record as a source-linked proposal for human review. This does not approve, merge, publish or overwrite an existing record. Use this for people, organizations, projects, decisions or other records that the user's goal genuinely requires.",
-            inputSchemaJson = """{"type":"object","properties":{"type":{"type":"string","minLength":2,"maxLength":64},"title":{"type":"string","minLength":1,"maxLength":240},"description":{"type":"string","maxLength":12000},"properties":{"type":"object"}},"required":["type","title","description"],"additionalProperties":false}""",
+            description = "Create a new source-linked Memo record proposal for human review. Allowed types are PROJECT, TASK, OPPORTUNITY, APPLICATION, PERSON, ORGANIZATION, DECISION, NOTE and SELF_MODEL_FACT. OPPORTUNITY requires properties.opportunityKind=JOB or COMMERCIAL. A job vacancy is a JOB opportunity; a sales prospect is a COMMERCIAL opportunity. An offer letter, quote or proposal is source evidence, not an OFFER entity. Never invent or normalize a type outside the allowed catalogue. This tool never approves, merges, publishes or overwrites an existing record.",
+            inputSchemaJson = """{"type":"object","properties":{"type":{"type":"string","enum":["PROJECT","TASK","OPPORTUNITY","APPLICATION","PERSON","ORGANIZATION","DECISION","NOTE","SELF_MODEL_FACT"]},"title":{"type":"string","minLength":2,"maxLength":240},"description":{"type":"string","maxLength":12000},"properties":{"type":"object","properties":{"opportunityKind":{"type":"string","enum":["JOB","COMMERCIAL"]}}}},"required":["type","title","description"],"additionalProperties":false}""",
             executionClass = AgentToolExecutionClass.LOCAL_WRITE,
             runtimeId = "app.workspace"
         )
@@ -1394,24 +1394,51 @@ object MemoWorkspaceAgentTools {
 
         override suspend fun invoke(arguments: JSONObject, invocation: AgentToolInvocation): AgentToolResult {
             check(isAvailable()) { "The source conversation or encrypted workspace is unavailable." }
-            val type = arguments.getString("type").trim().uppercase(Locale.ROOT).replace(Regex("[^A-Z0-9_]+"), "_").trim('_')
-            val title = arguments.getString("title").trim().take(240)
-            val description = arguments.getString("description").trim().take(12_000)
-            require(type.matches(Regex("[A-Z][A-Z0-9_]{1,63}"))) { "Choose a valid record type." }
-            require(title.isNotBlank()) { "A record needs a title." }
+            val rawType = arguments.getString("type").trim()
+            val type = rawType.uppercase(Locale.ROOT)
+            val title = arguments.getString("title").trim()
+            val description = arguments.getString("description").trim()
 
             val inputProperties = arguments.optJSONObject("properties") ?: JSONObject()
             require(inputProperties.length() <= 40) { "A record may contain at most 40 properties." }
             val propertyMap = linkedMapOf<String, String>()
             val keys = inputProperties.keys()
             while (keys.hasNext()) {
-                val key = keys.next().trim().take(80)
+                val key = keys.next().trim()
                 require(key.isNotBlank()) { "Record property names cannot be empty." }
                 val value = inputProperties.opt(key)
                 require(value is String && value.length <= 2_000) {
                     "Record property '$key' must be text no longer than 2,000 characters."
                 }
                 propertyMap[key] = value
+            }
+            val schemaError = EntityTypeRegistry.validateModelProposal(type, title, description, propertyMap)
+            if (schemaError != null) {
+                val triageItem = app.memo.android.data.OutcomeTriageItem(
+                    index = 0,
+                    rawType = rawType,
+                    title = title,
+                    evidence = sourceExcerpt.take(2_000),
+                    reason = schemaError,
+                    rawCandidate = arguments.toString()
+                )
+                val triage = viewModel.saveCaptureTriageDurably(
+                    item = triageItem,
+                    sourceConversationId = sourceConversationId,
+                    sourceMessageId = sourceMessageId,
+                    sourceExcerpt = sourceExcerpt.take(2_000)
+                )
+                val evidence = triage.getOrNull()
+                return AgentToolResult(
+                    status = AgentToolStatus.NEEDS_REVIEW,
+                    output = if (evidence != null) {
+                        "Memo did not create an entity because the candidate was invalid: $schemaError The original candidate was preserved as CAPTURE_TRIAGE evidence (${evidence.id}) and requires human review."
+                    } else {
+                        "Memo did not create an entity because the candidate was invalid: $schemaError The candidate could not be verified in encrypted Evidence: ${triage.exceptionOrNull()?.message ?: "unknown persistence error"}"
+                    },
+                    summary = "Candidate classification needs review.",
+                    evidenceReference = evidence?.id.orEmpty()
+                )
             }
             val existing = viewModel.snapshot.value.entities.firstOrNull { entity ->
                 entity.type == type &&
