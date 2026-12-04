@@ -269,7 +269,7 @@ fun BrowserWorkflowScreen(
             var triageEvidenceSaved = triageRecords.size
             var triageNotSaved = triageResult.unpreservedCandidateCount(triageRecords)
             if (proposals.isEmpty()) {
-                val quoteMessage = if (triageCount > 0) "$triageCount candidate(s) were preserved for classification review; $triageNotSaved could not be copied to Evidence because its capacity is full." else "No candidate entity met the exact-evidence rule."
+                val quoteMessage = if (triageCount > 0) "$triageCount candidate(s) were preserved for classification review; $triageNotSaved could not be fully preserved within the workspace evidence limits." else "No candidate entity met the exact-evidence rule."
                 val message = "The frontier consultation summary was saved. No unsupported outcomes were created. $quoteMessage ${if (providerEntitySaveFailures > 0) "$providerEntitySaveFailures provider response entity record(s) also failed to persist; the transcript and evidence remain available." else "Captured provider response records remain available."}"
                 if (stepId != null) viewModel.updateJobStep(jobId, stepId, if (triageCount > 0 || providerEntitySaveFailures > 0) "NEEDS_REVIEW" else "COMPLETED", message, "triage-count:$triageCount;triage-evidence-saved:${triageEvidenceSaved};triage-evidence-unpersisted:$triageNotSaved")
                 viewModel.updateJobStatus(jobId, if (triageCount > 0 || providerEntitySaveFailures > 0) "WAITING_FOR_USER" else "SUCCEEDED", message)
