@@ -1932,6 +1932,16 @@ class MemoWorkspaceViewModel(application: Application) : AndroidViewModel(applic
      * Extraction flows must use this instead of addEvidence(), whose queue is intentionally
      * best-effort and does not provide a durability acknowledgement.
      */
+    /** Run the durable evidence barrier in ViewModel scope so leaving a screen cannot cancel it. */
+    fun saveEvidenceBatchDurably(
+        records: List<EvidenceRecord>,
+        onComplete: suspend (Result<List<EvidenceRecord>>) -> Unit
+    ) {
+        viewModelScope.launch {
+            onComplete(saveEvidenceBatchDurably(records))
+        }
+    }
+
     suspend fun saveEvidenceBatchDurably(records: List<EvidenceRecord>): Result<List<EvidenceRecord>> {
         if (records.isEmpty()) return Result.success(emptyList())
         if (!_vaultReady.value) return Result.failure(IllegalStateException("Unlock the workspace before preserving capture evidence."))
