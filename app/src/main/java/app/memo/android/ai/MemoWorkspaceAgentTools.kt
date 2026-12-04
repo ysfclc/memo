@@ -7,6 +7,7 @@ import app.memo.android.browser.BrowserSession
 import app.memo.android.runtime.BrowserUrlPolicy
 import app.memo.android.context.WorkspaceContextRetriever
 import app.memo.android.data.EvidenceRecord
+import app.memo.android.data.EntityTypeRegistry
 import app.memo.android.data.ActionApprovalLedger
 import app.memo.android.data.MemoWorkspaceViewModel
 import app.memo.android.data.StudioArtifactPolicy
@@ -1524,6 +1525,10 @@ object MemoWorkspaceAgentTools {
                     return AgentToolPostconditionVerification(false, "The proposed record input no longer passes property validation.", result.evidenceReference)
                 }
                 propertyMap[key] = value.trim()
+            }
+            val schemaError = EntityTypeRegistry.validateModelProposal(type, title, description, propertyMap)
+            if (schemaError != null) {
+                return AgentToolPostconditionVerification(false, schemaError, result.evidenceReference)
             }
             val canonicalProperties = EntityTypeRegistry.canonicalizeProperties(type, propertyMap)
             val id = result.evidenceReference
