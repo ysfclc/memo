@@ -26,7 +26,13 @@ object AccessibilityCapturePolicy {
         require(content.isNotBlank()) { "The capture contains no accessible text." }
         require(capturedAt > 0L) { "The capture timestamp is invalid." }
 
-        val capturedContent = content.take(MAX_CONTENT_CHARS)
+        val end = minOf(content.length, MAX_CONTENT_CHARS)
+        val safeEnd = if (
+            end > 0 && end < content.length &&
+            Character.isHighSurrogate(content[end - 1]) &&
+            Character.isLowSurrogate(content[end])
+        ) end - 1 else end
+        val capturedContent = content.substring(0, safeEnd)
         val digest = sha256(capturedContent)
         val stableId = UUID.nameUUIDFromBytes(
             "memo-accessibility-capture|$packageName|$capturedAt|$digest".toByteArray(Charsets.UTF_8)
@@ -38,8 +44,7 @@ object AccessibilityCapturePolicy {
             .put("sourcePackage", packageName)
             .put("capturedAt", capturedAt)
             .put("contentDigest", digest)
-            .put("originalContentLength", content.length)
-            .put("truncated", content.length > MAX_CONTENT_CHARS)
+            .put("truncated", capturedContent.length < content.length)
             .put("classification", "UNCLASSIFIED")
             .toString()
 
@@ -57,5 +62,5 @@ object AccessibilityCapturePolicy {
 
     private fun sha256(value: String): String = MessageDigest.getInstance("SHA-256")
         .digest(value.toByteArray(Charsets.UTF_8))
-        .joinToString("") { "%02x".format(it) }
+        .joinToString("") { "%02x".format(it.toInt() and 0xff) }
 }

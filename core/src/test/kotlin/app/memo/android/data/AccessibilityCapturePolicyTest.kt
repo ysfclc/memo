@@ -38,6 +38,15 @@ class AccessibilityCapturePolicyTest {
     }
 
     @Test
+    fun truncationDoesNotSplitUtf16SurrogatePairs() {
+        val content = "x".repeat(14_999) + "😀"
+        val evidence = AccessibilityCapturePolicy.create("Browser", "com.example.browser", content, 100L)
+        assertEquals(14_999, evidence.content.length)
+        assertFalse(evidence.content.last().isHighSurrogate())
+        assertTrue(JSONObject(evidence.metadata).getBoolean("truncated"))
+    }
+
+    @Test
     fun rejectsMissingSourceIdentityOrEmptyContent() {
         assertThrows(IllegalArgumentException::class.java) {
             AccessibilityCapturePolicy.create("", "com.example.browser", "Visible text", 100L)

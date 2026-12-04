@@ -73,6 +73,10 @@ Branch `ux/capture-as-evidence-2026-12-04`:
 - A capture can be found again without navigating through an unrelated Browser destination.
 - Primary journeys pass automated Compose tests and real-device acceptance before a release candidate is generated.
 
+## Rollback
+
+This change adds no database/store, encryption-key, backup-schema, permission, package-identity, signing or version-code migration. Reverting the application commits leaves any already-saved `ACCESSIBILITY_CAPTURE` records in the existing Evidence collection; `EvidenceRecord.kind` is a bounded string, so older readers should preserve the record as generic evidence, although their presentation of the new kind has not been device-tested. Before merge, rollback is simply to discard this isolated branch. After merge, revert the source commits; do not delete user evidence.
+
 ## Verification boundary
 
 The capture-policy Kotlin logic was compiled in a standalone harness with minimal stubs and passed stable-identity, type, content-bound and truncation checks. Remote source inspection checks passed for the handoff, metadata, read-back, retry, and UI wiring. Android Gradle compilation, core/app unit tests, lint, emulator and physical-device tests have not run. The build workflow is the only repository workflow and its PR path assembles APKs; the APK gate is closed, so no PR/CI build or APK was triggered.
