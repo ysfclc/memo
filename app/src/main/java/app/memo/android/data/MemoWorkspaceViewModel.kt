@@ -1956,8 +1956,16 @@ class MemoWorkspaceViewModel(application: Application) : AndroidViewModel(applic
         return try {
             val persisted = withContext(Dispatchers.IO) { persistLatestSnapshotAndReadSafely() }
             val saved = persisted?.evidence?.firstOrNull { it.id == evidence.id }
+            val metadataMatches = saved?.let { persistedEvidence ->
+                runCatching {
+                    val expected = JSONObject(evidence.metadata)
+                    val actual = JSONObject(persistedEvidence.metadata)
+                    expected.length() == actual.length() &&
+                        expected.keys().asSequence().all { key -> actual.opt(key) == expected.opt(key) }
+                }.getOrDefault(false)
+            } == true
             if (saved != null && saved.kind == "CAPTURE_TRIAGE" && saved.content == evidence.content &&
-                saved.metadata == evidence.metadata) {
+                saved.summary == evidence.summary && metadataMatches) {
                 Result.success(saved)
             } else {
                 Result.failure(IllegalStateException("The capture triage record could not be read back from the encrypted workspace."))
