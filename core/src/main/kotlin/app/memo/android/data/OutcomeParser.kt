@@ -25,7 +25,8 @@ data class OutcomeTriageItem(
         taskId: String,
         sourceConversationId: String = "",
         sourceEvidenceId: String = "",
-        sourceUrl: String = ""
+        sourceUrl: String = "",
+        sourceMessageId: String = ""
     ): EvidenceRecord {
         val metadata = JSONObject().apply {
             put("triageVersion", 1)
@@ -34,6 +35,7 @@ data class OutcomeTriageItem(
             put("reason", reason.take(500))
             put("sourceConversationId", sourceConversationId.take(128))
             put("sourceEvidenceId", sourceEvidenceId.take(128))
+            put("sourceMessageId", sourceMessageId.take(128))
             put("requiresHumanReview", true)
         }
         val fallback = buildString {
