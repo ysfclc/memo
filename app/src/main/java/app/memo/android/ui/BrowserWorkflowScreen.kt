@@ -163,7 +163,8 @@ fun BrowserWorkflowScreen(
             sourceConversationId = conversationId,
             sourceMessageId = sourceMessage?.id.orEmpty(),
             sourceJobId = jobId,
-            sourceExcerpt = response.response.take(2_000)
+            sourceExcerpt = response.response.take(2_000),
+            reviewStatus = "APPROVED"
         )
         if (error != null) {
             viewModel.appendChatMessage(conversationId, "TOOL", "Captured ${response.providerName}'s output, but could not create its entity record: $error Evidence and the transcript remain available.", sourceType = "ENTITY_PERSISTENCE_WARNING")
@@ -216,30 +217,62 @@ fun BrowserWorkflowScreen(
                 onShowMessage("Summary saved, but source-grounded outcome extraction failed. Review Chats and retry extraction if needed.")
                 return@runPrompt
             }
-            val parsed = runCatching { OutcomeParser.parse(raw, sourceCorpus, maxItems = 12) }
-            if (parsed.isFailure) {
-                val message = "The summary is saved, but the local model's proposed entities could not be validated: ${parsed.exceptionOrNull()?.message ?: "invalid response"}. No extracted outcomes were committed."
-                viewModel.appendChatMessage(conversationId, "TOOL", message, localModelId, "OUTCOME_EXTRACTION_ERROR")
-                if (stepId != null) viewModel.updateJobStep(jobId, stepId, "FAILED", message)
-                viewModel.updateJobStatus(jobId, "WAITING_FOR_USER", message)
-                starting = false
-                onShowMessage("Summary saved; proposed outcomes failed source validation. Nothing was committed from that response.")
-                return@runPrompt
+            val parseResult = runCatching { OutcomeParser.parseDetailed(raw, sourceCorpus, maxItems = 12) }.getOrElse { parseError ->
+                app.memo.android.data.OutcomeParseResult(
+                    proposals = emptyList(),
+                    triage = listOf(
+                        app.memo.android.data.OutcomeTriageItem(
+                            index = 0,
+                            rawType = "",
+                            title = "Unparsed frontier extraction output",
+                            evidence = "",
+                            reason = parseError.message ?: "The local model output could not be validated.",
+                            rawCandidate = raw.take(4_000)
+                        )
+                    )
+                )
             }
-            val parsedCandidates = parsed.getOrThrow()
             fun normalizeEvidence(value: String): String = value.trim().replace(Regex("\\s+"), " ").lowercase(java.util.Locale.ROOT)
-            val proposals = parsedCandidates.filter { candidate ->
+            val proposals = mutableListOf<app.memo.android.data.OutcomeProposal>()
+            val triageItems = parseResult.triage.toMutableList()
+            parseResult.proposals.forEachIndexed { index, candidate ->
                 val evidence = normalizeEvidence(candidate.evidence)
-                evidence.isNotBlank() && sourceResponses.any { response -> normalizeEvidence(response.response).contains(evidence) }
+                if (evidence.isNotBlank() && sourceResponses.any { response -> normalizeEvidence(response.response).contains(evidence) }) {
+                    proposals += candidate
+                } else {
+                    triageItems += app.memo.android.data.OutcomeTriageItem(
+                        index = parseResult.triage.size + index,
+                        rawType = candidate.type,
+                        title = candidate.title,
+                        evidence = candidate.evidence,
+                        reason = "Evidence excerpt does not occur inside any captured frontier response.",
+                        rawCandidate = JSONObject().apply {
+                            put("type", candidate.type)
+                            put("title", candidate.title)
+                            put("description", candidate.description)
+                            put("properties", JSONObject(candidate.properties))
+                            put("evidence", candidate.evidence)
+                        }.toString()
+                    )
+                }
             }
-            val rejectedQuotes = parsedCandidates.size - proposals.size
+            val triageResult = app.memo.android.data.OutcomeParseResult(
+                proposals = emptyList(),
+                triage = triageItems,
+                unprocessedCount = parseResult.unprocessedCount
+            )
+            val triageCount = triageItems.size + parseResult.unprocessedCount
+            val availableEvidenceSlots = (150 - viewModel.snapshot.value.evidence.size).coerceAtLeast(0)
+            val triageRecords = triageResult.toEvidenceRecords(jobId, sourceConversationId = conversationId).take(availableEvidenceSlots)
+            triageRecords.forEach(viewModel::addEvidence)
+            val triageNotSaved = (triageCount - triageRecords.size).coerceAtLeast(0)
             if (proposals.isEmpty()) {
-                val quoteMessage = if (rejectedQuotes > 0) "$rejectedQuotes candidate(s) were rejected because their evidence excerpt did not occur inside an actual provider response." else "No candidate entity met the exact-evidence rule."
-                val message = "The frontier consultation summary was saved. $quoteMessage No unsupported outcomes were created. ${if (providerEntitySaveFailures > 0) "$providerEntitySaveFailures provider response entity record(s) also failed to persist; the transcript and evidence remain available." else "All captured provider response entity records are available."}"
-                if (stepId != null) viewModel.updateJobStep(jobId, stepId, if (providerEntitySaveFailures > 0) "NEEDS_REVIEW" else "COMPLETED", message)
-                viewModel.updateJobStatus(jobId, if (providerEntitySaveFailures > 0) "WAITING_FOR_USER" else "SUCCEEDED", message)
+                val quoteMessage = if (triageCount > 0) "$triageCount candidate(s) were preserved for classification review; $triageNotSaved could not be copied to Evidence because its capacity is full." else "No candidate entity met the exact-evidence rule."
+                val message = "The frontier consultation summary was saved. No unsupported outcomes were created. $quoteMessage ${if (providerEntitySaveFailures > 0) "$providerEntitySaveFailures provider response entity record(s) also failed to persist; the transcript and evidence remain available." else "Captured provider response records remain available."}"
+                if (stepId != null) viewModel.updateJobStep(jobId, stepId, if (triageCount > 0 || providerEntitySaveFailures > 0) "NEEDS_REVIEW" else "COMPLETED", message, "triage-count:$triageCount;triage-evidence-saved:${triageRecords.size};triage-evidence-unpersisted:$triageNotSaved")
+                viewModel.updateJobStatus(jobId, if (triageCount > 0 || providerEntitySaveFailures > 0) "WAITING_FOR_USER" else "SUCCEEDED", message)
                 starting = false
-                onShowMessage(if (providerEntitySaveFailures > 0) "Summary saved, but some provider entity records need attention. Review the job and evidence." else "Consultation saved. No source-grounded project/task/decision candidates were found; nothing was invented.")
+                onShowMessage(if (triageCount > 0) "$triageCount candidate(s) need classification review. Open Work and inspect CAPTURE_TRIAGE evidence." else if (providerEntitySaveFailures > 0) "Summary saved, but some provider response records need attention." else "Consultation saved. No source-grounded entity candidates were found; nothing was invented.")
                 return@runPrompt
             }
             var saved = 0
@@ -277,28 +310,25 @@ fun BrowserWorkflowScreen(
                     viewModel.log("Could not save source-grounded frontier outcome '${proposal.title}': ${createError ?: "saved entity not found after creation"}", "WARN")
                 }
             }
-            val message = "Saved $saved source-grounded proposed outcome(s) for review; $duplicates duplicate(s) were skipped${if (failures > 0) "; $failures candidate(s) could not be saved" else ""}${if (providerEntitySaveFailures > 0) "; $providerEntitySaveFailures provider response entity record(s) failed to persist" else ""}."
+            val triageSuffix = if (triageCount > 0) "; $triageCount candidate(s) need classification review" else ""
+            val message = "Saved $saved source-grounded proposed outcome(s) for review; $duplicates duplicate(s) were skipped${if (failures > 0) "; $failures candidate(s) could not be saved" else ""}$triageSuffix${if (providerEntitySaveFailures > 0) "; $providerEntitySaveFailures provider response entity record(s) failed to persist" else ""}."
             viewModel.appendChatMessage(conversationId, "TOOL", message, localModelId, "OUTCOME_PROPOSALS")
             if (stepId != null) viewModel.updateJobStep(
                 jobId,
                 stepId,
                 when {
-                    saved > 0 -> "NEEDS_REVIEW"
-                    duplicates > 0 && failures == 0 && providerEntitySaveFailures == 0 -> "COMPLETED"
-                    else -> "FAILED"
+                    saved > 0 || triageCount > 0 || failures > 0 || providerEntitySaveFailures > 0 -> "NEEDS_REVIEW"
+                    else -> "COMPLETED"
                 },
                 message,
-                "proposals:$saved;duplicates:$duplicates;failures:$failures"
+                "proposals:$saved;duplicates:$duplicates;failures:$failures;triage-count:$triageCount;triage-evidence-saved:${triageRecords.size};triage-evidence-unpersisted:$triageNotSaved"
             )
-            if (saved > 0) {
-                viewModel.updateJobStatus(jobId, "WAITING_FOR_USER", "$message Review the proposed entities in Work before approving them.")
-                onShowMessage("Saved $saved evidence-grounded outcome proposal(s). Review them in Work; none were auto-approved.")
-            } else if (duplicates > 0 && failures == 0 && providerEntitySaveFailures == 0) {
+            if (saved > 0 || triageCount > 0 || failures > 0 || providerEntitySaveFailures > 0) {
+                viewModel.updateJobStatus(jobId, "WAITING_FOR_USER", "$message Review proposals and CAPTURE_TRIAGE evidence in Work before approving anything.")
+                onShowMessage("Saved $saved proposal(s); $triageCount candidate(s) need classification review. Nothing was auto-approved.")
+            } else {
                 viewModel.updateJobStatus(jobId, "SUCCEEDED", "All validated candidates already exist; duplicates were not created. $message")
                 onShowMessage("Consultation completed. Matching entities already exist, so Memo did not create duplicates.")
-            } else {
-                viewModel.updateJobStatus(jobId, "WAITING_FOR_USER", "$message The summary and frontier responses remain available for manual review.")
-                onShowMessage("Summary saved, but the outcome proposals need attention. Review the job and source responses.")
             }
             starting = false
         }
