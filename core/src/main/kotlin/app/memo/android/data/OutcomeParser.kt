@@ -67,7 +67,8 @@ data class OutcomeParseResult(
         taskId: String,
         sourceConversationId: String = "",
         sourceEvidenceId: String = "",
-        sourceUrl: String = ""
+        sourceUrl: String = "",
+        unprocessedRawOutput: String = ""
     ): List<EvidenceRecord> = buildList {
         triage.forEach { item ->
             add(item.toEvidenceRecord(taskId, sourceConversationId, sourceEvidenceId, sourceUrl))
@@ -79,13 +80,19 @@ data class OutcomeParseResult(
                     title = "Unprocessed capture candidates",
                     sourceUrl = sourceUrl.take(2_048),
                     kind = "CAPTURE_TRIAGE",
-                    content = "$unprocessedCount candidate row(s) were beyond the safe parser inspection limit. The original model output remains in the extraction job trace.",
+                    content = buildString {
+                        appendLine("$unprocessedCount candidate row(s) were beyond the safe parser inspection limit.")
+                        appendLine("Original model output, retained for review:")
+                        append(unprocessedRawOutput.take(32_000).ifBlank { "The original model output was unavailable to this preservation step." })
+                    }.take(33_000),
                     summary = "Candidate rows were not evaluated because the parser reached its bounded processing limit.",
                     metadata = JSONObject().apply {
                         put("triageVersion", 1)
                         put("unprocessedCount", unprocessedCount)
                         put("sourceConversationId", sourceConversationId.take(128))
                         put("sourceEvidenceId", sourceEvidenceId.take(128))
+                        put("rawOutputIncluded", unprocessedRawOutput.isNotBlank())
+                        put("rawOutputTruncated", unprocessedRawOutput.length > 32_000)
                         put("requiresHumanReview", true)
                     }.toString()
                 )
