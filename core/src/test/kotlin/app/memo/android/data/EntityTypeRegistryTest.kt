@@ -11,7 +11,7 @@ class EntityTypeRegistryTest {
     @Test fun registeredDomainTypesAreModelCreatable() {
         listOf(
             "PROJECT", "TASK", "OPPORTUNITY", "APPLICATION", "PERSON",
-            "ORGANIZATION", "DECISION", "NOTE", "KNOWLEDGE", "ARTIFACT", "SELF_MODEL_FACT"
+            "ORGANIZATION", "DECISION", "NOTE", "SELF_MODEL_FACT"
         ).forEach { assertTrue("$it should be a registered model type", EntityTypeRegistry.isModelCreatable(it.lowercase())) }
     }
 
@@ -21,6 +21,8 @@ class EntityTypeRegistryTest {
         assertNull(EntityTypeRegistry.normalize("custom type"))
         assertFalse(EntityTypeRegistry.isModelCreatable("CONVERSATION"))
         assertFalse(EntityTypeRegistry.isModelCreatable("FRONTIER_RESPONSE"))
+        assertFalse(EntityTypeRegistry.isModelCreatable("KNOWLEDGE"))
+        assertFalse(EntityTypeRegistry.isModelCreatable("ARTIFACT"))
     }
 
     @Test fun opportunityRequiresAnExplicitKind() {
