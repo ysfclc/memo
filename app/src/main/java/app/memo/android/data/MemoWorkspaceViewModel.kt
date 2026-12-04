@@ -717,6 +717,8 @@ class MemoWorkspaceViewModel(application: Application) : AndroidViewModel(applic
         val cleanTitle = title.trim()
         val cleanDescription = description.trim()
         EntityTypeRegistry.validateApplicationCreation(normalizedType, cleanTitle, cleanDescription, properties)?.let { return it }
+        val cleanProperties = EntityTypeRegistry.canonicalizeProperties(normalizedType, properties)
+            .entries.associate { it.key.trim() to it.value.trim() }
         val cleanReviewStatus = reviewStatus.trim().uppercase(Locale.ROOT)
         if (cleanReviewStatus !in setOf("PROPOSED", "APPROVED")) {
             return "Choose an explicit review status: PROPOSED or APPROVED."
@@ -747,7 +749,7 @@ class MemoWorkspaceViewModel(application: Application) : AndroidViewModel(applic
             type = normalizedType,
             title = cleanTitle,
             description = cleanDescription,
-            properties = properties.entries.associate { it.key.trim() to it.value.trim() },
+            properties = cleanProperties,
             reviewStatus = cleanReviewStatus,
             sourceConversationId = sourceConversationId,
             sourceMessageId = sourceMessageId,
