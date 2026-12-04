@@ -31,7 +31,7 @@ class OutcomeParserTest {
         assertTrue(result.single().evidence.isNotBlank())
     }
 
-    @Test fun invalidTypesAndDuplicateNamesAreIgnored() {
+    @Test fun invalidTypesAndDuplicateNamesAreIgnoredByCompatibilityHelper() {
         val source = "Create an online store before December."
         val raw = """{"entities":[
           {"type":"EXECUTE_CODE","title":"Online store","evidence":"online store before December"},
@@ -39,5 +39,47 @@ class OutcomeParserTest {
           {"type":"PROJECT","title":" online store ","evidence":"online store before December"}
         ]}"""
         assertEquals(1, OutcomeParser.parse(raw, source).size)
+    }
+
+    @Test fun unsupportedOfferAndInvalidRowsArePreservedForTriage() {
+        val source = "The job offer arrived on Monday. We will compare three suppliers by Friday."
+        val raw = """{"entities":[
+          {"type":"OFFER","title":"Job offer","description":"A proposed offer record","evidence":"job offer arrived on Monday"},
+          {"type":"TASK","title":"Compare suppliers","evidence":"compare three suppliers by Friday"},
+          {"type":"TASK","title":"Missing evidence","evidence":"invented claim not in source"},
+          "not-an-object"
+        ]}"""
+        val result = OutcomeParser.parseDetailed(raw, source)
+        assertEquals(1, result.proposals.size)
+        assertEquals(3, result.triage.size)
+        assertTrue(result.triage.any { it.rawType == "OFFER" && it.reason.contains("Unsupported entity type") })
+        assertTrue(result.triage.any { it.reason.contains("does not occur") })
+        assertTrue(result.triage.any { it.reason.contains("not a JSON object") })
+        assertTrue(result.triage.all { it.rawCandidate.isNotBlank() })
+        assertEquals("CAPTURE_TRIAGE", result.triage.first().toEvidenceRecord("job-1").kind)
+    }
+
+    @Test fun opportunityMustDeclareJobOrCommercialKind() {
+        val source = "A backend developer job is open at Example. The commercial lead is Acme."
+        val missingKind = """{"entities":[
+          {"type":"OPPORTUNITY","title":"Backend developer job","evidence":"backend developer job is open at Example"}
+        ]}"""
+        val invalidKind = """{"entities":[
+          {"type":"OPPORTUNITY","title":"Backend developer job","properties":{"opportunityKind":"OFFER"},"evidence":"backend developer job is open at Example"}
+        ]}"""
+        val validJob = """{"entities":[
+          {"type":"OPPORTUNITY","title":"Backend developer job","properties":{"opportunityKind":"JOB"},"evidence":"backend developer job is open at Example"}
+        ]}"""
+        assertEquals(0, OutcomeParser.parseDetailed(missingKind, source).proposals.size)
+        assertEquals(0, OutcomeParser.parseDetailed(invalidKind, source).proposals.size)
+        assertEquals("JOB", OutcomeParser.parseDetailed(validJob, source).proposals.single().properties["opportunityKind"])
+    }
+
+    @Test fun processingLimitIsReportedInsteadOfSilentlyDiscardingRows() {
+        val source = "This source contains a candidate."
+        val rows = (1..7).joinToString(",") { """{"type":"PROJECT","title":"Candidate $it","evidence":"candidate"}""" }
+        val result = OutcomeParser.parseDetailed("""{"entities":[$rows]}""", source, maxItems = 2)
+        assertEquals(2, result.proposals.size)
+        assertEquals(1, result.unprocessedCount)
     }
 }
