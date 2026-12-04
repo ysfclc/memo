@@ -1041,6 +1041,7 @@ private fun TodayWorkScreen(
         "NOT_TODAY" to "Not today"
     )
     val openEntities = snapshot.entities.filter { it.reviewStatus !in setOf("REJECTED", "MERGED") }
+    val triageEvidence = snapshot.evidence.filter { it.kind == "CAPTURE_TRIAGE" }.sortedByDescending { it.capturedAt }
     Column(
         modifier = Modifier.fillMaxWidth().padding(horizontal = MemoTokens.Spacing.pageMargin, vertical = MemoTokens.Spacing.sm),
         verticalArrangement = Arrangement.spacedBy(MemoTokens.Spacing.sm)
@@ -1057,6 +1058,28 @@ private fun TodayWorkScreen(
                     Text("Nothing active yet. Browser tasks and saved plans will appear here when you create them.")
                 }
             }
+
+        if (triageEvidence.isNotEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(MemoTokens.Spacing.xs)) {
+                MemoSectionHeading(
+                    "Capture review",
+                    supporting = "${triageEvidence.size} candidate(s) were preserved as evidence because Memo could not safely classify or validate them. None became an approved entity."
+                )
+                triageEvidence.forEach { record ->
+                    MemoPanel {
+                        Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Icon(Icons.Rounded.TaskAlt, null, tint = MaterialTheme.colorScheme.tertiary)
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text(record.title, style = MaterialTheme.typography.titleSmall)
+                                Text(record.summary.ifBlank { record.content.take(220) }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                                Text("Source retained · Human review required", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary)
+                            }
+                            TextButton(onClick = { onOpenEvidence(record.id) }) { Text("Review") }
+                        }
+                    }
+                }
+            }
+        }
 
         priorities.forEach { (priority, label) ->
             val tasks = activeTasks.filter { effectiveTodayPriority(it.todayPriority, it.todayPriorityDate, today) == priority }
