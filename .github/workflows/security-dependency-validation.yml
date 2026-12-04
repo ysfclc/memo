@@ -28,6 +28,9 @@ jobs:
     name: Tests, lint and resolved dependency verification (no APK)
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    env:
+      # Test-only identity; this workflow never assembles or publishes an APK.
+      MEMO_VERSION_CODE: '1'
     steps:
       - name: Check out the exact security revision
         uses: actions/checkout@v5
