@@ -41,6 +41,8 @@ jobs:
   preflight:
     name: Resolve the one incoming/memo.zip upload
     runs-on: ubuntu-latest
+    env:
+      MEMO_PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
     outputs:
       skip_no_upload: ${{ steps.resolve.outputs.skip_no_upload }}
       already_imported: ${{ steps.resolve.outputs.already_imported }}
@@ -68,7 +70,7 @@ jobs:
             {
               echo 'skip_no_upload=false'
               echo 'already_imported=false'
-              echo "upload_commit=$GITHUB_SHA"
+              echo "upload_commit=$MEMO_PR_HEAD_SHA"
               echo "archive_sha=$ARCHIVE_SHA"
               echo 'source_only=true'
             } >> "$GITHUB_OUTPUT"
@@ -185,7 +187,7 @@ jobs:
       - name: Check out the exact upload revision
         uses: actions/checkout@v5
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ needs.preflight.outputs.upload_commit }}
           fetch-depth: 0
           persist-credentials: false
 
