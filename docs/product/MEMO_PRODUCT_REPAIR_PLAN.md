@@ -1,7 +1,7 @@
 # Memo product repair plan — 4 December 2026
 
-**Repository baseline:** `ed6d0e7d607944dfb8a2bec7ec6d2eb248340fde`  
-**Implementation branch:** `ux/capture-as-evidence-2026-12-04`  
+**Repository baseline:** `ed6d0e7d607944dfb8a2bec7ec6d2eb248340fde`
+**Implementation branch:** `ux/capture-as-evidence-2026-12-04`
 **Status:** source audit and isolated first capture fix; no Gradle/Android CI or device acceptance claimed.
 
 ## Product diagnosis

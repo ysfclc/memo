@@ -187,7 +187,7 @@ class MainActivity : FragmentActivity() {
             pendingCaptureLabel = incoming.getStringExtra("memo_capture_label")?.trim().orEmpty().ifBlank { "Android app" }
             pendingCapturePackage = incoming.getStringExtra("memo_capture_package")?.trim().orEmpty()
             pendingCaptureAt = incoming.getLongExtra("memo_capture_at", System.currentTimeMillis()).takeIf { it > 0L } ?: System.currentTimeMillis()
-            pendingWorkspace = "WORK"
+            pendingWorkspace = "EVIDENCE"
             return
         }
         if (incoming.getBooleanExtra("memo_quick_task", false)) {
