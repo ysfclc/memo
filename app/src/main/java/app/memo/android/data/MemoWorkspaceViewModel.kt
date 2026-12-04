@@ -1927,6 +1927,51 @@ class MemoWorkspaceViewModel(application: Application) : AndroidViewModel(applic
         }
     }
 
+    /** Preserve a rejected model candidate as source-linked evidence and verify encrypted read-back. */
+    suspend fun saveCaptureTriageDurably(
+        item: OutcomeTriageItem,
+        sourceConversationId: String,
+        sourceMessageId: String,
+        sourceExcerpt: String
+    ): Result<EvidenceRecord> {
+        if (!_vaultReady.value) return Result.failure(IllegalStateException("Unlock the workspace before preserving capture triage."))
+        _vaultError.value?.let { return Result.failure(IllegalStateException("Encrypted workspace persistence is unavailable: it"))
+        }
+        val current = _snapshot.value
+        val conversation = current.conversations.firstOrNull { it.id == sourceConversationId }
+            ?: return Result.failure(IllegalStateException("The source conversation no longer exists."))
+        val message = conversation.messages.firstOrNull { it.id == sourceMessageId }
+            ?: return Result.failure(IllegalStateException("The source message no longer exists in that conversation."))
+        if (sourceExcerpt.isNotBlank() && !OutcomeParser.sourceExcerptMatches(message.content, sourceExcerpt)) {
+            return Result.failure(IllegalArgumentException("The source excerpt does not match the selected Talk message."))
+        }
+        if (current.evidence.size >= 150) {
+            return Result.failure(IllegalStateException("Evidence capacity is full. Export a backup and make room before preserving this candidate."))
+        }
+        val evidence = item.toEvidenceRecord(
+            taskId = "",
+            sourceConversationId = sourceConversationId,
+            sourceMessageId = sourceMessageId
+        )
+        addEvidence(evidence)
+        return try {
+            val persisted = withContext(Dispatchers.IO) { persistLatestSnapshotAndReadSafely() }
+            val saved = persisted?.evidence?.firstOrNull { it.id == evidence.id }
+            if (saved != null && saved.kind == "CAPTURE_TRIAGE" && saved.content == evidence.content &&
+                saved.metadata == evidence.metadata) {
+                Result.success(saved)
+            } else {
+                Result.failure(IllegalStateException("The capture triage record could not be read back from the encrypted workspace."))
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Throwable) {
+            val message = safeError(error, "Memo could not preserve this capture candidate in encrypted Evidence.")
+            _vaultError.value = message
+            Result.failure(IllegalStateException(message, error))
+        }
+    }
+
     /** Edit a generated work artifact while keeping its identity and a small, inspectable revision history. Source captures stay immutable. */
     fun updateWorkArtifact(id: String, title: String, content: String): Result<Unit> {
         if (!_vaultReady.value || _vaultError.value != null) return Result.failure(IllegalStateException("Workspace persistence is unavailable."))
