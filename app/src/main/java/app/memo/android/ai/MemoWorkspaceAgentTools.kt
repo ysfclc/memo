@@ -1513,12 +1513,13 @@ object MemoWorkspaceAgentTools {
             if (arguments.has("properties") && inputProperties == null) {
                 return AgentToolPostconditionVerification(false, "The proposed record properties are no longer a JSON object.", result.evidenceReference)
             }
+            val safeProperties = inputProperties ?: JSONObject()
             val propertyMap = linkedMapOf<String, String>()
-            val keys = inputProperties?.keys()
-            while (keys?.hasNext() == true) {
+            val keys = safeProperties.keys()
+            while (keys.hasNext()) {
                 val rawKey = keys.next()
                 val key = rawKey.trim()
-                val value = inputProperties.opt(rawKey)
+                val value = safeProperties.opt(rawKey)
                 if (key.isBlank() || value !is String || value.length > 2_000) {
                     return AgentToolPostconditionVerification(false, "The proposed record input no longer passes property validation.", result.evidenceReference)
                 }
