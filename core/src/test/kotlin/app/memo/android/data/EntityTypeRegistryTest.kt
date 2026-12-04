@@ -23,6 +23,8 @@ class EntityTypeRegistryTest {
         assertFalse(EntityTypeRegistry.isModelCreatable("FRONTIER_RESPONSE"))
         assertFalse(EntityTypeRegistry.isModelCreatable("KNOWLEDGE"))
         assertFalse(EntityTypeRegistry.isModelCreatable("ARTIFACT"))
+        assertNotNull(EntityTypeRegistry.validateApplicationCreation("KNOWLEDGE", "Legacy fact", "", emptyMap()))
+        assertNotNull(EntityTypeRegistry.validateApplicationCreation("ARTIFACT", "Legacy artifact", "", emptyMap()))
     }
 
     @Test fun opportunityRequiresAnExplicitKind() {
