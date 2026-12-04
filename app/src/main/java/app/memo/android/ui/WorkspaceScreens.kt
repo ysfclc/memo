@@ -2012,6 +2012,7 @@ fun SelfModelStudioScreen(
             val availableEvidenceSlots = (150 - viewModel.snapshot.value.evidence.size).coerceAtLeast(0)
             val triageRecords = parseResult.toEvidenceRecords(jobId, sourceEvidenceId = source.id).take(availableEvidenceSlots)
             triageRecords.forEach(viewModel::addEvidence)
+            val triageEvidenceSaved = triageRecords.size
             val triageNotSaved = (triageCount - triageRecords.size).coerceAtLeast(0)
             val proposals = parseResult.proposals
             var savedCount = 0
