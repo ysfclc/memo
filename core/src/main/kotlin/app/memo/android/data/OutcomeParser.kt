@@ -154,45 +154,45 @@ object OutcomeParser {
             }
             val type = EntityTypeRegistry.normalize(rawType)
             if (type == null) {
-                reject(index, row, rawRow, "Unsupported entity type '$rawType'. It was not converted or guessed.", rawType, title, evidence)
+                reject(index, rawRow, "Unsupported entity type '$rawType'. It was not converted or guessed.", rawType, title, evidence)
                 continue
             }
             if (!EntityTypeRegistry.isModelCreatable(type)) {
-                reject(index, row, rawRow, "$type is not a model-creatable domain entity.", rawType, title, evidence)
+                reject(index, rawRow, "$type is not a model-creatable domain entity.", rawType, title, evidence)
                 continue
             }
             if (rawTitleValue !is String || title.length !in 2..240) {
-                reject(index, row, rawRow, "Candidate title must contain 2–240 characters.", rawType, title, evidence)
+                reject(index, rawRow, "Candidate title must contain 2–240 characters.", rawType, title, evidence)
                 continue
             }
             if (rawDescriptionValue != null && rawDescriptionValue !is String) {
-                reject(index, row, rawRow, "Candidate description must be text.", rawType, title, evidence)
+                reject(index, rawRow, "Candidate description must be text.", rawType, title, evidence)
                 continue
             }
             if (description.length > 12_000) {
-                reject(index, row, rawRow, "Candidate description exceeds the 12,000-character limit.", rawType, title, evidence)
+                reject(index, rawRow, "Candidate description exceeds the 12,000-character limit.", rawType, title, evidence)
                 continue
             }
             if (rawEvidenceValue !is String || evidence.length !in 8..2_000) {
-                reject(index, row, rawRow, "Candidate needs a verbatim source excerpt of 8–2,000 characters.", rawType, title, evidence)
+                reject(index, rawRow, "Candidate needs a verbatim source excerpt of 8–2,000 characters.", rawType, title, evidence)
                 continue
             }
             if (!sourceNormalized.contains(normalize(evidence))) {
-                reject(index, row, rawRow, "Evidence excerpt does not occur in the supplied source.", rawType, title, evidence)
+                reject(index, rawRow, "Evidence excerpt does not occur in the supplied source.", rawType, title, evidence)
                 continue
             }
 
             val properties = linkedMapOf<String, String>()
             val rawPropertiesValue = row.opt("properties")
             if (rawPropertiesValue != null && rawPropertiesValue !is JSONObject) {
-                reject(index, row, rawRow, "Candidate properties must be a JSON object.", rawType, title, evidence)
+                reject(index, rawRow, "Candidate properties must be a JSON object.", rawType, title, evidence)
                 continue
             }
             val rawProperties = rawPropertiesValue as? JSONObject
             var invalidProperties = false
             if (rawProperties != null) {
                 if (rawProperties.length() > 40) {
-                    reject(index, row, rawRow, "Candidate contains more than 40 properties.", rawType, title, evidence)
+                    reject(index, rawRow, "Candidate contains more than 40 properties.", rawType, title, evidence)
                     continue
                 }
                 val keys = rawProperties.keys()
@@ -207,18 +207,18 @@ object OutcomeParser {
                 }
             }
             if (invalidProperties) {
-                reject(index, row, rawRow, "Candidate contains an invalid property name or non-text/oversized property value.", rawType, title, evidence)
+                reject(index, rawRow, "Candidate contains an invalid property name or non-text/oversized property value.", rawType, title, evidence)
                 continue
             }
 
             val schemaError = EntityTypeRegistry.validateModelProposal(type, title, description, properties)
             if (schemaError != null) {
-                reject(index, row, rawRow, schemaError, rawType, title, evidence)
+                reject(index, rawRow, schemaError, rawType, title, evidence)
                 continue
             }
             val duplicateKey = "$type|${title.lowercase(Locale.ROOT)}"
             if (!seen.add(duplicateKey)) {
-                reject(index, row, rawRow, "Duplicate candidate in this extraction: $title.", rawType, title, evidence)
+                reject(index, rawRow, "Duplicate candidate in this extraction: $title.", rawType, title, evidence)
                 continue
             }
 
