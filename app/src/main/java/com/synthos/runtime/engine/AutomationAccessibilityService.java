@@ -767,7 +767,7 @@ public class AutomationAccessibilityService extends AccessibilityService {
         boolean restoreGlobal = globalAssistantMode && globalAssistantEnabled;
         if (restoreGlobal) { removeOverlay(false); monitoredPackage = ""; monitoredLabel = ""; }
         else { globalAssistantEnabled = false; removeOverlay(true); }
-        MemoRuntimeBridge.openForExternalCapture(this, packageName, label, content.toString());
+        MemoRuntimeBridge.openForExternalCapture(this, packageName, label, content.toString(), capturedAt);
     }
 
     private String findForegroundExternalPackage() {
