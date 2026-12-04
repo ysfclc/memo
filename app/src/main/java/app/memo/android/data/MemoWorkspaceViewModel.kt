@@ -1935,8 +1935,7 @@ class MemoWorkspaceViewModel(application: Application) : AndroidViewModel(applic
         sourceExcerpt: String
     ): Result<EvidenceRecord> {
         if (!_vaultReady.value) return Result.failure(IllegalStateException("Unlock the workspace before preserving capture triage."))
-        _vaultError.value?.let { return Result.failure(IllegalStateException("Encrypted workspace persistence is unavailable: it"))
-        }
+        _vaultError.value?.let { return Result.failure(IllegalStateException("Encrypted workspace persistence is unavailable: $it")) }
         val current = _snapshot.value
         val conversation = current.conversations.firstOrNull { it.id == sourceConversationId }
             ?: return Result.failure(IllegalStateException("The source conversation no longer exists."))
