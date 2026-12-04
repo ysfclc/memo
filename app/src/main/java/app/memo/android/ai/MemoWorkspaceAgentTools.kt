@@ -1394,25 +1394,35 @@ object MemoWorkspaceAgentTools {
 
         override suspend fun invoke(arguments: JSONObject, invocation: AgentToolInvocation): AgentToolResult {
             check(isAvailable()) { "The source conversation or encrypted workspace is unavailable." }
-            val rawType = arguments.getString("type").trim()
+            val rawType = arguments.optString("type").trim()
             val type = rawType.uppercase(Locale.ROOT)
-            val title = arguments.getString("title").trim()
-            val description = arguments.getString("description").trim()
+            val title = arguments.optString("title").trim()
+            val description = arguments.optString("description").trim()
 
-            val inputProperties = arguments.optJSONObject("properties") ?: JSONObject()
-            require(inputProperties.length() <= 40) { "A record may contain at most 40 properties." }
+            val inputProperties = arguments.optJSONObject("properties")
+            var propertyError: String? = null
             val propertyMap = linkedMapOf<String, String>()
-            val keys = inputProperties.keys()
-            while (keys.hasNext()) {
-                val key = keys.next().trim()
-                require(key.isNotBlank()) { "Record property names cannot be empty." }
-                val value = inputProperties.opt(key)
-                require(value is String && value.length <= 2_000) {
-                    "Record property '$key' must be text no longer than 2,000 characters."
+            if (arguments.has("properties") && inputProperties == null) {
+                propertyError = "Record properties must be a JSON object."
+            } else if (inputProperties != null) {
+                if (inputProperties.length() > 40) propertyError = "A record may contain at most 40 properties."
+                val keys = inputProperties.keys()
+                while (keys.hasNext()) {
+                    val rawKey = keys.next()
+                    val key = rawKey.trim()
+                    val value = inputProperties.opt(rawKey)
+                    if (key.isBlank()) {
+                        propertyError = "Record property names cannot be empty."
+                        break
+                    }
+                    if (value !is String || value.length > 2_000) {
+                        propertyError = "Record property '$key' must be text no longer than 2,000 characters."
+                        break
+                    }
+                    propertyMap[key] = value
                 }
-                propertyMap[key] = value
             }
-            val schemaError = EntityTypeRegistry.validateModelProposal(type, title, description, propertyMap)
+            val schemaError = propertyError ?: EntityTypeRegistry.validateModelProposal(type, title, description, propertyMap)
             if (schemaError != null) {
                 val triageItem = app.memo.android.data.OutcomeTriageItem(
                     index = 0,
@@ -1440,6 +1450,10 @@ object MemoWorkspaceAgentTools {
                     evidenceReference = evidence?.id.orEmpty()
                 )
             }
+            val persistedProperties = EntityTypeRegistry.canonicalizeProperties(
+                type,
+                propertyMap.entries.associate { it.key.trim() to it.value.trim() }
+            )
             val existing = viewModel.snapshot.value.entities.firstOrNull { entity ->
                 entity.type == type &&
                     entity.title.equals(title, ignoreCase = true) &&
@@ -1447,7 +1461,7 @@ object MemoWorkspaceAgentTools {
                     entity.sourceConversationId == sourceConversationId &&
                     entity.sourceMessageId == sourceMessageId &&
                     entity.description == description &&
-                    entity.properties == propertyMap
+                    entity.properties == persistedProperties
             }
             if (existing != null) {
                 return AgentToolResult(
@@ -1458,7 +1472,6 @@ object MemoWorkspaceAgentTools {
                 )
             }
 
-            val persistedProperties = propertyMap
             val outcome = viewModel.createEntityDurably(
                 type = type,
                 title = title,
@@ -1493,25 +1506,30 @@ object MemoWorkspaceAgentTools {
             invocation: AgentToolInvocation,
             result: AgentToolResult
         ): AgentToolPostconditionVerification {
-            val type = arguments.getString("type").trim().uppercase(Locale.ROOT).replace(Regex("[^A-Z0-9_]+"), "_").trim('_')
-            val title = arguments.getString("title").trim().take(240)
-            val description = arguments.getString("description").trim().take(12_000)
-            val inputProperties = arguments.optJSONObject("properties") ?: JSONObject()
+            val type = arguments.optString("type").trim().uppercase(Locale.ROOT)
+            val title = arguments.optString("title").trim()
+            val description = arguments.optString("description").trim()
+            val inputProperties = arguments.optJSONObject("properties")
+            if (arguments.has("properties") && inputProperties == null) {
+                return AgentToolPostconditionVerification(false, "The proposed record properties are no longer a JSON object.", result.evidenceReference)
+            }
             val propertyMap = linkedMapOf<String, String>()
-            val keys = inputProperties.keys()
-            while (keys.hasNext()) {
-                val key = keys.next().trim().take(80)
-                val value = inputProperties.opt(key)
+            val keys = inputProperties?.keys()
+            while (keys?.hasNext() == true) {
+                val rawKey = keys.next()
+                val key = rawKey.trim()
+                val value = inputProperties.opt(rawKey)
                 if (key.isBlank() || value !is String || value.length > 2_000) {
                     return AgentToolPostconditionVerification(false, "The proposed record input no longer passes property validation.", result.evidenceReference)
                 }
-                propertyMap[key] = value
+                propertyMap[key] = value.trim()
             }
+            val canonicalProperties = EntityTypeRegistry.canonicalizeProperties(type, propertyMap)
             val id = result.evidenceReference
             val entity = viewModel.snapshot.value.entities.firstOrNull { it.id == id }
             val verified = isAvailable() && id.isNotBlank() && entity != null &&
                 entity.type == type && entity.title == title && entity.description == description &&
-                entity.properties == propertyMap && entity.sourceConversationId == sourceConversationId &&
+                entity.properties == canonicalProperties && entity.sourceConversationId == sourceConversationId &&
                 entity.sourceMessageId == sourceMessageId && entity.reviewStatus !in setOf("REJECTED", "MERGED")
             return AgentToolPostconditionVerification(
                 verified = verified,
