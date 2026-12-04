@@ -226,7 +226,13 @@ object OutcomeParser {
                 reject(index, rawRow, "The extraction reached its $maxItems-proposal limit; this candidate was not saved.", rawType, title, evidence)
                 continue
             }
-            results += OutcomeProposal(type, title, description, properties, evidence)
+            results += OutcomeProposal(
+                type = type,
+                title = title,
+                description = description,
+                properties = EntityTypeRegistry.canonicalizeProperties(type, properties),
+                evidence = evidence
+            )
         }
 
         return OutcomeParseResult(
