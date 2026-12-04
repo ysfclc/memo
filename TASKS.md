@@ -624,3 +624,13 @@ Do not copy progress claims from Memo 2 into this ledger. Start with P1-0 and ke
 - **Compatibility:** no workspace schema, backup format, encryption/key alias, package identity, signing configuration or external provider behavior changed; the existing `workflowGraphJson` field is used.
 - **Verification:** exact code commit `e51f29dcf9a492d812d655dc3f490f37aa0505da` passed Actions run [#1306](https://github.com/ysfclc/memo/actions/runs/46049068094): source verifier, remote-runner tests, Android unit tests (including interrupted-artifact recovery), lint, debug/release assembly, APK identity/signature checks and emulator install-over-existing/data-preservation. The PR workflow skips isolated pinned release signing and APK publication; no installable APK or physical-device acceptance is claimed.
 - **Next product increment:** implement the general DAG executor over registered capabilities, with per-node durable invocation state, bounded dispatch, approval boundaries, cancellation, process-death recovery and independently verified postconditions. Do not mark the DAG executor complete based on this single local-model checkpoint.
+
+## 2026-12-04 — Security: patch org.json CVE-2026-59171
+
+- **Finding:** `:core` declared vulnerable `org.json:json:20240303` as `implementation`, so the dependency was part of the production runtime. `:app` also declared the same version for tests.
+- **Change:** both declarations updated to `org.json:json:20260814`, a published version beyond the advisory's fixed boundary `20260719`.
+- **Scope:** dependency declarations only; no application source, persisted data/schema, encryption, signing or version metadata changed.
+- **Evidence:** GitHub Advisory Database GHSA-ghc9-756g-vrcv / CVE-2026-59171 identifies versions before `20260719` as affected. Maven Central lists `20260814`. The app uses org.json in model/workflow parsing and persistence paths.
+- **Verification boundary:** remote source diff and dependency coordinate availability can be checked; local Gradle build, resolved dependency graph, tests and lint have not run on this branch. This patch is pending CI and resolved-graph confirmation; no release is authorized.
+- **Follow-up:** submit a complete Gradle dependency graph, enable Dependabot/Dependency Review coverage, and verify transitive/build-plugin dependencies. Do not claim the repository is CVE-clean from this targeted fix.
+

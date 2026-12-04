@@ -1,5 +1,13 @@
 # Changelog
 
+## 4 December 2026 — Patch org.json CVE-2026-59171
+
+- Updated `org.json:json` from `20240303` to `20260814` in both `:core` production implementation and `:app` test configuration.
+- The previous `:core` runtime dependency was within the affected range for CVE-2026-59171 (GHSA-ghc9-756g-vrcv), a CPU-exhaustion denial of service from excessively long numeric tokens during JSON parsing. Fixed versions start at `20260719`; `20260814` is published on Maven Central and is outside the affected range.
+- The app module's direct test dependency was updated too, avoiding a stale vulnerable declaration and ensuring the test classpath resolves the patched library.
+- This is a targeted dependency patch only. No application source, storage format, encryption, permissions, package identity, version code, signing configuration or release artifact was changed.
+- Build/tests/lint and resolved dependency verification have not yet run for this branch. Do not mark the vulnerability remediation accepted until the exact branch passes CI and the resolved runtime graph is checked.
+
 ## 8 November 2026 — Typed workflow proposal foundation
 
 - Added canonical TaskSpec records and dynamic DAG compilation while preserving schema-v1 graph serialization compatibility.
