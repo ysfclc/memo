@@ -76,6 +76,23 @@ class OutcomeParserTest {
         assertEquals("JOB", OutcomeParser.parseDetailed(validJob, source).proposals.single().properties["opportunityKind"])
     }
 
+    @Test fun overLimitTriageRetainsOriginalBoundedModelOutput() {
+        val rawOutput = """{"entities":[{"type":"OFFER","title":"A preserved unsupported row"}]}"""
+        val result = OutcomeParseResult(
+            proposals = emptyList(),
+            triage = emptyList(),
+            unprocessedCount = 1
+        )
+        val evidence = result.toEvidenceRecords(
+            taskId = "job-1",
+            unprocessedRawOutput = rawOutput
+        ).single()
+        val metadata = JSONObject(evidence.metadata)
+        assertTrue(evidence.content.contains(rawOutput))
+        assertTrue(metadata.optBoolean("rawOutputIncluded"))
+        assertEquals(1, metadata.optInt("unprocessedCount"))
+    }
+
     @Test fun triageEvidenceRetainsExactConversationAndMessageProvenance() {
         val record = OutcomeTriageItem(
             index = 0,
