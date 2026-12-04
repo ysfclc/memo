@@ -264,7 +264,7 @@ fun BrowserWorkflowScreen(
             )
             var triageCount = triageItems.size + parseResult.unprocessedCount
             val availableEvidenceSlots = (150 - viewModel.snapshot.value.evidence.size).coerceAtLeast(0)
-            val triageRecords = triageResult.toEvidenceRecords(jobId, sourceConversationId = conversationId).take(availableEvidenceSlots)
+            val triageRecords = triageResult.toEvidenceRecords(jobId, sourceConversationId = conversationId, unprocessedRawOutput = raw).take(availableEvidenceSlots)
             triageRecords.forEach(viewModel::addEvidence)
             var triageEvidenceSaved = triageRecords.size
             var triageNotSaved = (triageCount - triageRecords.size).coerceAtLeast(0)
