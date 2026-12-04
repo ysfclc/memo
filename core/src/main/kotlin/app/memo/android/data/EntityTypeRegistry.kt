@@ -49,6 +49,14 @@ object EntityTypeRegistry {
     fun isModelCreatable(raw: String): Boolean =
         normalize(raw)?.let { definitions[it]?.modelCreatable } == true
 
+    /** Store discriminator properties in one canonical form after validating their meaning. */
+    fun canonicalizeProperties(type: String, properties: Map<String, String>): Map<String, String> {
+        val canonicalType = normalize(type) ?: return properties
+        if (canonicalType != "OPPORTUNITY") return properties
+        val kind = properties["opportunityKind"] ?: return properties
+        return properties + ("opportunityKind" to kind.trim().uppercase(Locale.ROOT))
+    }
+
     /**
      * Validate a model-proposed domain record before it can enter the human-review queue.
      * This deliberately rejects internal record types and ambiguous opportunity subtypes.
