@@ -30,6 +30,7 @@ data class OutcomeTriageItem(
     ): EvidenceRecord {
         val metadata = JSONObject().apply {
             put("triageVersion", 1)
+            put("triageKind", "REJECTED_ROW")
             put("candidateIndex", index)
             put("candidateType", rawType.take(64))
             put("reason", reason.take(500))
@@ -89,6 +90,7 @@ data class OutcomeParseResult(
                     summary = "Candidate rows were not evaluated because the parser reached its bounded processing limit.",
                     metadata = JSONObject().apply {
                         put("triageVersion", 1)
+                        put("triageKind", "UNPROCESSED_OUTPUT")
                         put("unprocessedCount", unprocessedCount)
                         put("sourceConversationId", sourceConversationId.take(128))
                         put("sourceEvidenceId", sourceEvidenceId.take(128))
@@ -99,6 +101,24 @@ data class OutcomeParseResult(
                 )
             )
         }
+    }
+
+    /** Counts candidate rows that were not fully represented by the evidence records that fit. */
+    fun unpreservedCandidateCount(savedEvidenceRecords: List<EvidenceRecord>): Int {
+        val savedRejectedRows = savedEvidenceRecords.count { record ->
+            runCatching { JSONObject(record.metadata).optString("triageKind") == "REJECTED_ROW" }.getOrDefault(false)
+        }.coerceAtMost(triage.size)
+        val unprocessedRecord = savedEvidenceRecords.firstOrNull { record ->
+            runCatching { JSONObject(record.metadata).optString("triageKind") == "UNPROCESSED_OUTPUT" }.getOrDefault(false)
+        }
+        val unprocessedFullyPreserved = unprocessedCount == 0 || unprocessedRecord?.let { record ->
+            runCatching {
+                val metadata = JSONObject(record.metadata)
+                metadata.optBoolean("rawOutputIncluded") && !metadata.optBoolean("rawOutputTruncated")
+            }.getOrDefault(false)
+        } == true
+        return (triage.size - savedRejectedRows) +
+            if (unprocessedCount > 0 && !unprocessedFullyPreserved) unprocessedCount else 0
     }
 }
 
