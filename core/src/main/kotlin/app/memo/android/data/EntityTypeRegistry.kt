@@ -27,6 +27,8 @@ enum class EntityTypeDefinition(
     // Application-owned records. These are not model-selected domain entities.
     BROWSER_WORKFLOW(false),
     FRONTIER_RESPONSE(false),
+    FRONTIER_CONSULTATION(false),
+    CONSULTATION_SUMMARY(false),
     CONVERSATION(false, applicationCreatable = false)
 }
 
