@@ -281,8 +281,16 @@ fun BrowserWorkflowScreen(
             var duplicates = 0
             var failures = 0
             proposals.forEachIndexed { proposalIndex, proposal ->
-                val sourceMessage = viewModel.snapshot.value.conversations.firstOrNull { it.id == conversationId }?.messages?.firstOrNull {
-                    normalizeEvidence(it.content).contains(normalizeEvidence(proposal.evidence))
+                val matchingResponses = sourceResponses.filter { response ->
+                    normalizeEvidence(response.response).contains(normalizeEvidence(proposal.evidence))
+                }
+                val savedMessages = viewModel.snapshot.value.conversations.firstOrNull { it.id == conversationId }?.messages.orEmpty()
+                val sourceMessage = matchingResponses.firstNotNullOfOrNull { response ->
+                    savedMessages.firstOrNull { message ->
+                        message.role == "ASSISTANT" &&
+                            message.modelId == response.providerId &&
+                            normalizeEvidence(message.content) == normalizeEvidence(response.response)
+                    }
                 }
                 if (sourceMessage == null) {
                     triageCount++
