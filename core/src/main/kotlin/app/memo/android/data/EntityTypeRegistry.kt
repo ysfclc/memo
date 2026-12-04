@@ -20,8 +20,9 @@ enum class EntityTypeDefinition(
     ORGANIZATION(true),
     DECISION(true),
     NOTE(true),
-    KNOWLEDGE(true),
-    ARTIFACT(true),
+    // Legacy persisted types remain readable but are no longer valid new writes.
+    KNOWLEDGE(false, applicationCreatable = false),
+    ARTIFACT(false, applicationCreatable = false),
     SELF_MODEL_FACT(true),
 
     // Application-owned records. These are not model-selected domain entities.
