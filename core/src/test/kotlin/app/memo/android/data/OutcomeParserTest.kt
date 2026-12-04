@@ -75,6 +75,15 @@ class OutcomeParserTest {
         assertEquals("JOB", OutcomeParser.parseDetailed(validJob, source).proposals.single().properties["opportunityKind"])
     }
 
+    @Test fun opportunityKindIsCanonicalizedInParsedProposal() {
+        val source = "A backend developer job is open at Example."
+        val raw = """{"entities":[
+          {"type":"OPPORTUNITY","title":"Backend developer job","properties":{"opportunityKind":" job "},"evidence":"backend developer job is open at Example"}
+        ]}"""
+        val result = OutcomeParser.parseDetailed(raw, source)
+        assertEquals("JOB", result.proposals.single().properties["opportunityKind"])
+    }
+
     @Test fun processingLimitIsReportedInsteadOfSilentlyDiscardingRows() {
         val source = "This source contains a candidate."
         val rows = (1..7).joinToString(",") { """{"type":"PROJECT","title":"Candidate $it","evidence":"candidate"}""" }
