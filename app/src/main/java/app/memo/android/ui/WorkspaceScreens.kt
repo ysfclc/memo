@@ -629,7 +629,7 @@ fun ChatsWorkspaceScreen(
                                         val triageRecords = parseResult.toEvidenceRecords(jobId, sourceConversationId = current.id, unprocessedRawOutput = response).take(availableEvidenceSlots)
                                         triageRecords.forEach(viewModel::addEvidence)
                                         var triageEvidenceSaved = triageRecords.size
-                                        var triageNotSaved = (triageCount - triageRecords.size).coerceAtLeast(0)
+                                        var triageNotSaved = parseResult.unpreservedCandidateCount(triageRecords)
                                         val proposals = parseResult.proposals
                                         if (proposals.isNotEmpty()) {
                                             var saved = 0
@@ -2013,7 +2013,7 @@ fun SelfModelStudioScreen(
             val triageRecords = parseResult.toEvidenceRecords(jobId, sourceEvidenceId = source.id, unprocessedRawOutput = response).take(availableEvidenceSlots)
             triageRecords.forEach(viewModel::addEvidence)
             val triageEvidenceSaved = triageRecords.size
-            val triageNotSaved = (triageCount - triageRecords.size).coerceAtLeast(0)
+            val triageNotSaved = parseResult.unpreservedCandidateCount(triageRecords)
             val proposals = parseResult.proposals
             var savedCount = 0
             proposals.forEach { proposal ->
