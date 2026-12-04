@@ -674,7 +674,7 @@ fun ChatsWorkspaceScreen(
                                                 else preserveProposalForTriage(proposal, index, createError)
                                             }
                                             if (saved == 0 && triageCount > 0) {
-                                                val detail = "No new proposals were saved. $triageCount candidate(s) remain in capture triage; $triageNotSaved could not be copied to Evidence because its capacity is full."
+                                                val detail = "No new proposals were saved. $triageCount candidate(s) remain in capture triage; $triageNotSaved could not be fully preserved within the workspace evidence limits."
                                                 job?.steps?.getOrNull(2)?.let { viewModel.updateJobStep(jobId, it.id, "NEEDS_REVIEW", detail, "triage-count:$triageCount") }
                                                 job?.steps?.getOrNull(3)?.let { viewModel.updateJobStep(jobId, it.id, "NEEDS_REVIEW", "Inspect CAPTURE_TRIAGE evidence and existing records before retrying.", "triage-count:$triageCount") }
                                                 viewModel.updateJobStatus(jobId, "WAITING_FOR_USER", detail)
@@ -695,7 +695,7 @@ fun ChatsWorkspaceScreen(
                                                 onOpenWork()
                                             }
                                         } else if (triageCount > 0) {
-                                            val detail = "No entity proposal passed validation. $triageCount candidate(s) were preserved for classification review; $triageNotSaved could not be copied to Evidence because its capacity is full."
+                                            val detail = "No entity proposal passed validation. $triageCount candidate(s) were preserved for classification review; $triageNotSaved could not be fully preserved within the workspace evidence limits."
                                             job?.steps?.getOrNull(2)?.let { viewModel.updateJobStep(jobId, it.id, "NEEDS_REVIEW", detail, "triage-count:$triageCount") }
                                             job?.steps?.getOrNull(3)?.let { viewModel.updateJobStep(jobId, it.id, "NEEDS_REVIEW", "Inspect CAPTURE_TRIAGE evidence in Work. No candidate was approved or converted.", "triage-count:$triageCount") }
                                             viewModel.updateJobStatus(jobId, "WAITING_FOR_USER", detail)
@@ -2036,7 +2036,7 @@ fun SelfModelStudioScreen(
                 if (createError == null) savedCount++
             }
             if (savedCount == 0 && triageCount > 0) {
-                val reason = "$triageCount profile candidate(s) need classification review; $triageNotSaved could not be copied to Evidence because its capacity is full."
+                val reason = "$triageCount profile candidate(s) need classification review; $triageNotSaved could not be fully preserved within the workspace evidence limits."
                 job?.steps?.getOrNull(2)?.let { viewModel.updateJobStep(jobId, it.id, "NEEDS_REVIEW", reason, "triage-count:$triageCount") }
                 job?.steps?.getOrNull(3)?.let { viewModel.updateJobStep(jobId, it.id, "NEEDS_REVIEW", "Inspect CAPTURE_TRIAGE evidence. No unvalidated claim was imported.", "triage-count:$triageCount") }
                 viewModel.updateJobStatus(jobId, "WAITING_FOR_USER", reason)
