@@ -1063,7 +1063,7 @@ private fun TodayWorkScreen(
             Column(verticalArrangement = Arrangement.spacedBy(MemoTokens.Spacing.xs)) {
                 MemoSectionHeading(
                     "Capture review",
-                    supporting = "${triageEvidence.size} candidate(s) were preserved as evidence because Memo could not safely classify or validate them. None became an approved entity."
+                    supporting = "Review preserved candidates before creating entities. None are approved automatically."
                 )
                 triageEvidence.forEach { record ->
                     MemoPanel {
