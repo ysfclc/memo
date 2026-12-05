@@ -749,6 +749,16 @@ if 'STUDIO_ARTIFACT' not in workspace_view_model or 'setOf("WORK_ARTIFACT", "ART
 for marker in ("StudioArtifactPolicy.prepare(cleanTitle, artifactType, cleanContent)", "metadata.put(\"contentDigest\", revisedDraft.contentDigest)", "metadata.put(\"version\", metadata.optInt(\"version\", 1) + 1)"):
     if marker not in workspace_view_model:
         fail(f"Studio artifact edits must refresh the content digest and revision version: {marker}")
+for marker in ("suspend fun acceptWorkArtifactDurably(", 'metadata.put("reviewStatus", "ACCEPTED")', 'metadata.put("requiresHumanReview", false)', "persistLatestSnapshotAndReadSafely()"):
+    if marker not in workspace_view_model:
+        fail(f"generated artifact acceptance is missing durable review-state persistence: {marker}")
+if 'metadata.put("reviewStatus", "DRAFT")' not in workspace_view_model:
+    fail("editing a generated artifact must reset its review state to DRAFT")
+for marker in ('"STUDIO_ARTIFACT"', '"Accept draft"', "onAccept: () -> Unit", "accepted by you"):
+    if marker not in talk_ui:
+        fail(f"Studio artifact review UI is missing its acceptance affordance: {marker}")
+if "acceptWorkArtifactDurably(item.id)" not in (ROOT / "app/src/main/java/app/memo/android/ui/MemoWorkspaceApp.kt").read_text():
+    fail("artifact acceptance UI is not wired to the durable ViewModel transition")
 if "studioArtifactSaveIsRegisteredAsAReversibleLocalWorkspaceWrite" not in agent_registry_tests:
     fail("Studio artifact runtime must be explicitly registered as a reversible local write")
 for marker in (
