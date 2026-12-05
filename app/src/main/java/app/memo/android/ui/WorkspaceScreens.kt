@@ -2262,7 +2262,7 @@ fun SelfModelStudioScreen(
                 }
             }
             if (artifacts.isNotEmpty()) {
-                item { MemoSectionHeading("Your generated artifacts", supporting = "Saved drafts remain editable and exportable") }
+                item { MemoSectionHeading("Your generated artifacts", supporting = "Private artifacts remain editable and exportable; acceptance does not publish them") }
                 items(artifacts, key = { it.id }) { artifact ->
                     MemoPanel(modifier = Modifier.clickable { onOpenEvidence(artifact.id) }) {
                         Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -2270,14 +2270,16 @@ fun SelfModelStudioScreen(
                             Column(Modifier.weight(1f)) {
                                 Text(artifact.title, style = MaterialTheme.typography.titleSmall)
                                 Text(artifact.summary.ifBlank { artifact.content.take(160) }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                                val artifactType = runCatching { org.json.JSONObject(artifact.metadata).optString("artifactType") }.getOrDefault("")
+                                val artifactMetadata = runCatching { org.json.JSONObject(artifact.metadata) }.getOrDefault(org.json.JSONObject())
+                                val artifactType = artifactMetadata.optString("artifactType")
+                                val reviewStatus = artifactMetadata.optString("reviewStatus", if (artifactMetadata.optBoolean("requiresHumanReview", true)) "DRAFT" else "ACCEPTED")
                                 val artifactStatus = listOfNotNull(
                                     artifactType.takeIf { it.isNotBlank() },
-                                    "Local draft",
-                                    "review required",
+                                    "Private artifact",
+                                    if (reviewStatus == "ACCEPTED") "Accepted" else "Needs review",
                                     formatWorkspaceDate(artifact.capturedAt)
                                 ).joinToString(" · ")
-                                Text(artifactStatus, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary)
+                                Text(artifactStatus, style = MaterialTheme.typography.labelSmall, color = if (reviewStatus == "ACCEPTED") MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary)
                             }
                             Icon(Icons.Rounded.OpenInNew, null, tint = MaterialTheme.colorScheme.primary)
                         }
