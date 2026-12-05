@@ -725,11 +725,23 @@ fun MemoWorkspaceApp(
             if (item == null) false else viewModel.updateWorkArtifact(item.id, title, content).fold(
                 onSuccess = {
                     evidenceDetail = viewModel.snapshot.value.evidence.firstOrNull { it.id == item.id }
-                    snack("Artifact revision saved in the encrypted workspace.")
+                    snack("Artifact revision saved in the encrypted workspace. Review it again before accepting.")
                     true
                 },
                 onFailure = { error -> snack(error.message ?: "Artifact could not be saved."); false }
             )
+        },
+        onAccept = {
+            val item = evidenceDetail
+            if (item != null) scope.launch {
+                viewModel.acceptWorkArtifactDurably(item.id).fold(
+                    onSuccess = {
+                        evidenceDetail = viewModel.snapshot.value.evidence.firstOrNull { it.id == item.id }
+                        snack("Artifact accepted and verified in the encrypted workspace. It remains private.")
+                    },
+                    onFailure = { error -> snack(error.message ?: "Artifact acceptance could not be verified.") }
+                )
+            }
         },
         onDelete = { deleteEvidence = evidenceDetail; evidenceDetail = null }
     )
@@ -1728,9 +1740,15 @@ private fun EvidenceDialog(
     onCopy: () -> Unit,
     onExport: (EvidenceRecord) -> Unit,
     onSave: (String, String) -> Boolean,
+    onAccept: () -> Unit,
     onDelete: () -> Unit
 ) {
-    val editable = evidence.kind in setOf("WORK_ARTIFACT", "ARTIFACT_DRAFT", "SELF_MODEL_ARTIFACT")
+    val editable = evidence.kind in setOf("WORK_ARTIFACT", "ARTIFACT_DRAFT", "SELF_MODEL_ARTIFACT", "STUDIO_ARTIFACT")
+    val artifactMetadata = remember(evidence.id, evidence.metadata) {
+        runCatching { org.json.JSONObject(evidence.metadata) }.getOrDefault(org.json.JSONObject())
+    }
+    val reviewStatus = artifactMetadata.optString("reviewStatus", if (artifactMetadata.optBoolean("requiresHumanReview", true)) "DRAFT" else "ACCEPTED")
+    val factualityFindingCount = artifactMetadata.optInt("factualityFindingCount", 0).coerceAtLeast(0)
     var editing by remember(evidence.id) { mutableStateOf(false) }
     var titleDraft by remember(evidence.id, evidence.title) { mutableStateOf(evidence.title) }
     var contentDraft by remember(evidence.id, evidence.content) { mutableStateOf(evidence.content) }
@@ -1754,7 +1772,20 @@ private fun EvidenceDialog(
                             item { Text(evidence.content, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface) }
                         }
                     }
-                    if (editable) Text("Memo artifact · review required · ${(runCatching { org.json.JSONObject(evidence.metadata).optString("provenance", "local workspace") }.getOrDefault("local workspace"))}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary)
+                    if (editable) {
+                        Text(
+                            "Memo artifact · ${if (reviewStatus == "ACCEPTED") "accepted by you" else "review required"} · ${artifactMetadata.optString("provenance", "local workspace")}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (reviewStatus == "ACCEPTED") MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary
+                        )
+                        if (factualityFindingCount > 0) {
+                            Text(
+                                "$factualityFindingCount factuality flag(s) were detected. Check the highlighted claims in the draft before accepting.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
+                    }
                 }
             }
         },
@@ -1764,6 +1795,13 @@ private fun EvidenceDialog(
                     Button(onClick = { if (onSave(titleDraft, contentDraft)) editing = false }, enabled = titleDraft.isNotBlank() && contentDraft.trim().length >= 2, modifier = Modifier.fillMaxWidth()) { Text("Save revision") }
                     TextButton(onClick = { titleDraft = evidence.title; contentDraft = evidence.content; editing = false }, modifier = Modifier.fillMaxWidth()) { Text("Discard edits") }
                 } else {
+                    if (editable && reviewStatus != "ACCEPTED") {
+                        Button(onClick = onAccept, modifier = Modifier.fillMaxWidth()) {
+                            Icon(Icons.Rounded.CheckCircle, null)
+                            Spacer(Modifier.width(6.dp))
+                            Text("Accept draft")
+                        }
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.fillMaxWidth()) {
                         TextButton(onClick = onCopy) { Icon(Icons.Rounded.Bookmark, null); Spacer(Modifier.width(4.dp)); Text("Copy") }
                         TextButton(onClick = { onExport(evidence) }) { Icon(Icons.Rounded.FileDownload, null); Spacer(Modifier.width(4.dp)); Text("Export") }
