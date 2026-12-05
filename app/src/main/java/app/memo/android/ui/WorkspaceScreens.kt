@@ -2057,7 +2057,6 @@ fun SelfModelStudioScreen(
             }
         }
     }
-    }
 
     fun generateArtifact() {
         if (runtimeState.running) { onShowMessage("The local model is already working. Finish or stop that request first."); return }
