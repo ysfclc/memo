@@ -251,6 +251,8 @@ object MemoLocalization {
         "Lock workspace now" to ("Zablokuj obszar roboczy" to "Çalışma alanını şimdi kilitle"),
         "Cancel" to ("Anuluj" to "İptal"),
         "Approve" to ("Zatwierdź" to "Onayla"),
+        "Approve proposal" to ("Zatwierdź propozycję" to "Öneriyi onayla"),
+        "Accept draft" to ("Zaakceptuj wersję roboczą" to "Taslağı kabul et"),
         "Reject" to ("Odrzuć" to "Reddet"),
         "Approve and send" to ("Zatwierdź i wyślij" to "Onayla ve gönder"),
         "Approve exact external prompt?" to ("Zatwierdzić dokładny prompt zewnętrzny?" to "Harici istemin aynen gönderilmesini onaylıyor musun?"),
