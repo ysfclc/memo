@@ -705,6 +705,7 @@ fun ChatsWorkspaceScreen(
                                             onShowMessage("No source-grounded entities were found. Nothing was created.")
                                         }
                                     }
+                                    }
                                 }
                             }, enabled = !runtimeState.running && selectedConversation.messages.isNotEmpty() && modelOptions.isNotEmpty() && (selectedModelId != REMOTE_MODEL_ID || allowRemote),
                             modifier = Modifier.weight(1f).height(42.dp), contentPadding = PaddingValues(horizontal = 8.dp)
