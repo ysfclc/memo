@@ -105,6 +105,17 @@ for marker in ("URI(destination)", "uri.rawUserInfo != null", "uri.rawQuery != n
     if marker not in ledger:
         fail(f"action ledger is missing an envelope or audit integrity guard: {marker}")
 print("PASS: central approval inbox is integrated; stale proposals cannot be approved from history; live rejection stops the awaiting workflow")
+
+workspace_screen = (ROOT / "app/src/main/java/app/memo/android/ui/WorkspaceScreens.kt").read_text()
+detail_start = workspace_screen.index("private fun EntityDetailDialog(")
+detail_end = workspace_screen.index("@Composable", detail_start + 1)
+entity_detail = workspace_screen[detail_start:detail_end]
+for marker in ("onApprove: () -> Unit", 'if (entity.reviewStatus == "PROPOSED")', 'Text("Approve proposal")'):
+    if marker not in entity_detail:
+        fail(f"proposed entity detail review is missing its approve action: {marker}")
+if 'onApprove = {' not in workspace_screen[workspace_screen.index("if (selectedEntity != null)"):]:
+    fail("proposed entity detail review is not wired to the entity approval state transition")
+print("PASS: proposed entity detail review exposes and wires an explicit approve action")
 for marker in ("fun stopActiveWork()", "browser.stopBrowserWorkflow()", "browser.cancelPendingTask()", "aiRuntime.cancelRun()", "AutomationAccessibilityService.requestCancel()", "viewModel.markExternalActionNeedsReview(", "client.cancel(jobId)", "Stop active work"):
     if marker not in app_navigation:
         fail(f"product-wide stop control is missing cancellation/review wiring: {marker}")
