@@ -2119,6 +2119,8 @@ class MemoWorkspaceViewModel(application: Application) : AndroidViewModel(applic
             metadata.put("format", "MARKDOWN")
         }
         metadata.put("reviewStatus", "DRAFT")
+        metadata.remove("acceptedAt")
+        metadata.remove("acceptedBy")
         metadata.put("version", metadata.optInt("version", 1) + 1)
         metadata.put("lastEditedAt", nowMillis())
         metadata.put("editedBy", "user")
