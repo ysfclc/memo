@@ -105,6 +105,17 @@ for marker in ("URI(destination)", "uri.rawUserInfo != null", "uri.rawQuery != n
     if marker not in ledger:
         fail(f"action ledger is missing an envelope or audit integrity guard: {marker}")
 print("PASS: central approval inbox is integrated; stale proposals cannot be approved from history; live rejection stops the awaiting workflow")
+
+workspace_screen = (ROOT / "app/src/main/java/app/memo/android/ui/WorkspaceScreens.kt").read_text()
+detail_start = workspace_screen.index("private fun EntityDetailDialog(")
+detail_end = workspace_screen.index("@Composable", detail_start + 1)
+entity_detail = workspace_screen[detail_start:detail_end]
+for marker in ("onApprove: () -> Unit", 'if (entity.reviewStatus == "PROPOSED")', 'Text("Approve proposal")'):
+    if marker not in entity_detail:
+        fail(f"proposed entity detail review is missing its approve action: {marker}")
+if 'onApprove = {' not in workspace_screen[workspace_screen.index("if (selectedEntity != null)"):]:
+    fail("proposed entity detail review is not wired to the entity approval state transition")
+print("PASS: proposed entity detail review exposes and wires an explicit approve action")
 for marker in ("fun stopActiveWork()", "browser.stopBrowserWorkflow()", "browser.cancelPendingTask()", "aiRuntime.cancelRun()", "AutomationAccessibilityService.requestCancel()", "viewModel.markExternalActionNeedsReview(", "client.cancel(jobId)", "Stop active work"):
     if marker not in app_navigation:
         fail(f"product-wide stop control is missing cancellation/review wiring: {marker}")
@@ -738,6 +749,20 @@ if 'STUDIO_ARTIFACT' not in workspace_view_model or 'setOf("WORK_ARTIFACT", "ART
 for marker in ("StudioArtifactPolicy.prepare(cleanTitle, artifactType, cleanContent)", "metadata.put(\"contentDigest\", revisedDraft.contentDigest)", "metadata.put(\"version\", metadata.optInt(\"version\", 1) + 1)"):
     if marker not in workspace_view_model:
         fail(f"Studio artifact edits must refresh the content digest and revision version: {marker}")
+for marker in ("suspend fun acceptWorkArtifactDurably(", 'metadata.put("reviewStatus", "ACCEPTED")', 'metadata.put("requiresHumanReview", false)', "persistLatestSnapshotAndReadSafely()"):
+    if marker not in workspace_view_model:
+        fail(f"generated artifact acceptance is missing durable review-state persistence: {marker}")
+if 'metadata.put("reviewStatus", "DRAFT")' not in workspace_view_model:
+    fail("editing a generated artifact must reset its review state to DRAFT")
+for marker in ('"Private artifact"', '"Accepted" else "Needs review"', 'artifactMetadata.optString("reviewStatus"'):
+    if marker not in talk_ui:
+        fail(f"Studio artifact list does not reflect its persisted review state: {marker}")
+evidence_ui = (ROOT / "app/src/main/java/app/memo/android/ui/MemoWorkspaceApp.kt").read_text()
+for marker in ('"STUDIO_ARTIFACT"', '"Accept draft"', "onAccept: () -> Unit", "accepted by you"):
+    if marker not in evidence_ui:
+        fail(f"Studio artifact review UI is missing its acceptance affordance: {marker}")
+if "acceptWorkArtifactDurably(item.id)" not in evidence_ui:
+    fail("artifact acceptance UI is not wired to the durable ViewModel transition")
 if "studioArtifactSaveIsRegisteredAsAReversibleLocalWorkspaceWrite" not in agent_registry_tests:
     fail("Studio artifact runtime must be explicitly registered as a reversible local write")
 for marker in (
