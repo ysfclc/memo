@@ -754,6 +754,9 @@ for marker in ("suspend fun acceptWorkArtifactDurably(", 'metadata.put("reviewSt
         fail(f"generated artifact acceptance is missing durable review-state persistence: {marker}")
 if 'metadata.put("reviewStatus", "DRAFT")' not in workspace_view_model:
     fail("editing a generated artifact must reset its review state to DRAFT")
+for marker in ('"Private artifact"', '"Accepted" else "Needs review"', 'artifactMetadata.optString("reviewStatus"'):
+    if marker not in talk_ui:
+        fail(f"Studio artifact list does not reflect its persisted review state: {marker}")
 evidence_ui = (ROOT / "app/src/main/java/app/memo/android/ui/MemoWorkspaceApp.kt").read_text()
 for marker in ('"STUDIO_ARTIFACT"', '"Accept draft"', "onAccept: () -> Unit", "accepted by you"):
     if marker not in evidence_ui:
