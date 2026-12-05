@@ -2044,6 +2044,54 @@ class MemoWorkspaceViewModel(application: Application) : AndroidViewModel(applic
         }
     }
 
+    /** Accept a user-reviewed generated artifact and verify the decision after encrypted read-back. */
+    suspend fun acceptWorkArtifactDurably(id: String): Result<Unit> {
+        if (!_vaultReady.value) return Result.failure(IllegalStateException("Unlock the workspace before accepting an artifact."))
+        _vaultError.value?.let { return Result.failure(IllegalStateException("Encrypted workspace persistence is unavailable: $it")) }
+        val existing = _snapshot.value.evidence.firstOrNull { it.id == id }
+            ?: return Result.failure(IllegalArgumentException("This artifact no longer exists."))
+        if (existing.kind !in setOf("WORK_ARTIFACT", "ARTIFACT_DRAFT", "SELF_MODEL_ARTIFACT", "STUDIO_ARTIFACT")) {
+            return Result.failure(IllegalStateException("Captured source evidence cannot be accepted as a generated artifact."))
+        }
+        val metadata = runCatching { JSONObject(existing.metadata) }.getOrElse {
+            return Result.failure(IllegalStateException("The artifact review metadata is invalid.", it))
+        }
+        if (metadata.optString("reviewStatus") == "ACCEPTED" && !metadata.optBoolean("requiresHumanReview", true)) {
+            return Result.success(Unit)
+        }
+        metadata.put("reviewStatus", "ACCEPTED")
+        metadata.put("requiresHumanReview", false)
+        metadata.put("acceptedAt", nowMillis())
+        metadata.put("acceptedBy", "user")
+        val updated = existing.copy(metadata = metadata.toString())
+        updateSnapshot { latest ->
+            if (latest.evidence.none { it.id == id }) latest
+            else latest.copy(evidence = latest.evidence.map { if (it.id == id) updated else it })
+                .withActivity("Generated artifact accepted by user: ${existing.title}")
+        }
+        if (_snapshot.value.evidence.none { it.id == id && it.metadata == updated.metadata }) {
+            return Result.failure(IllegalStateException("The artifact review decision could not be committed."))
+        }
+        return try {
+            val persisted = withContext(Dispatchers.IO) { persistLatestSnapshotAndReadSafely() }
+            val saved = persisted?.evidence?.firstOrNull { it.id == id }
+            if (saved != null && saved.kind == existing.kind && saved.title == existing.title &&
+                saved.content == existing.content && saved.metadata == updated.metadata) {
+                Result.success(Unit)
+            } else {
+                val message = "The artifact acceptance could not be verified after encrypted workspace read-back."
+                _vaultError.value = message
+                Result.failure(IllegalStateException(message))
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Throwable) {
+            val message = safeError(error, "Memo could not persist the artifact review decision.")
+            _vaultError.value = message
+            Result.failure(IllegalStateException(message, error))
+        }
+    }
+
     /** Edit a generated work artifact while keeping its identity and a small, inspectable revision history. Source captures stay immutable. */
     fun updateWorkArtifact(id: String, title: String, content: String): Result<Unit> {
         if (!_vaultReady.value || _vaultError.value != null) return Result.failure(IllegalStateException("Workspace persistence is unavailable."))
@@ -2069,8 +2117,8 @@ class MemoWorkspaceViewModel(application: Application) : AndroidViewModel(applic
                 .getOrElse { error -> return Result.failure(IllegalArgumentException(error.message ?: "The Studio draft no longer passes artifact validation.", error)) }
             metadata.put("contentDigest", revisedDraft.contentDigest)
             metadata.put("format", "MARKDOWN")
-            metadata.put("reviewStatus", "DRAFT")
         }
+        metadata.put("reviewStatus", "DRAFT")
         metadata.put("version", metadata.optInt("version", 1) + 1)
         metadata.put("lastEditedAt", nowMillis())
         metadata.put("editedBy", "user")
