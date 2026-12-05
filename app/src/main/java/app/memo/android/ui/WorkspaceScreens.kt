@@ -2053,6 +2053,7 @@ fun SelfModelStudioScreen(
                 sourceText = ""
                 onShowMessage("$savedCount profile claim(s) remain proposed; $triageCount candidate(s) need classification review.")
             }
+            }
         }
     }
 
