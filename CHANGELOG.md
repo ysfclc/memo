@@ -1,5 +1,13 @@
 # Changelog
 
+## 5 December 2026 — Review decision affordances
+
+- Added an explicit approval action to proposed entity detail; the list and detail views now offer the same decision path.
+- Added durable acceptance for generated artifacts, with encrypted read-back verification, visible accepted/review-required state, and automatic return to Draft when edited.
+- Added Talk-created Studio artifacts to the editable artifact detail flow and localized new decision labels in Polish and Turkish.
+- Acceptance remains local/private; publishing or external submission still requires its separate destination-specific approval.
+- Full product-wide review-state audit and physical-device UX acceptance remain open.
+
 ## 8 November 2026 — Typed workflow proposal foundation
 
 - Added canonical TaskSpec records and dynamic DAG compilation while preserving schema-v1 graph serialization compatibility.
