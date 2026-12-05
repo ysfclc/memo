@@ -1393,6 +1393,11 @@ fun WorkWorkspaceScreen(
             onOpenSource = { sourceId -> selectedEntity = null; onOpenConversation(sourceId) },
             onAddRelationship = { showRelationEditor = true },
             onEdit = { editingEntity = entity; selectedEntity = null },
+            onApprove = {
+                viewModel.setEntityReviewStatus(entity.id, "APPROVED")
+                selectedEntity = null
+                onShowMessage("Approved ${entity.title}.")
+            },
             onMerge = { mergingEntity = entity; selectedEntity = null },
             onCreateFollowUpTask = { followUpSource = entity; selectedEntity = null },
             onDelete = {
@@ -2400,6 +2405,7 @@ private fun EntityDetailDialog(
     onOpenSource: (String) -> Unit,
     onAddRelationship: () -> Unit,
     onEdit: () -> Unit,
+    onApprove: () -> Unit,
     onMerge: () -> Unit,
     onCreateFollowUpTask: () -> Unit,
     onDelete: () -> Unit,
@@ -2443,7 +2449,17 @@ private fun EntityDetailDialog(
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } },
+        confirmButton = {
+            if (entity.reviewStatus == "PROPOSED") {
+                Button(onClick = onApprove) {
+                    Icon(Icons.Rounded.CheckCircle, null)
+                    Spacer(Modifier.width(6.dp))
+                    Text("Approve proposal")
+                }
+            } else {
+                TextButton(onClick = onDismiss) { Text("Done") }
+            }
+        },
         dismissButton = {
             if (entity.type != "CONVERSATION") Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 if (entity.reviewStatus == "APPROVED") {
