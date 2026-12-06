@@ -527,7 +527,7 @@ class MemoWorkspaceViewModel(application: Application) : AndroidViewModel(applic
         return try {
             val persisted = withContext(Dispatchers.IO) { persistLatestSnapshotAndReadSafely() }
             val saved = persisted?.evidence?.firstOrNull { it.id == evidence.id }
-            if (saved == evidence) Result.success(saved)
+            if (saved != null && saved == evidence) Result.success(saved)
             else Result.failure(IllegalStateException("The encrypted vault write completed, but the exact capture could not be read back."))
         } catch (cancelled: CancellationException) {
             throw cancelled
