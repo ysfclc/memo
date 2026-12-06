@@ -47,6 +47,7 @@ REQUIRED = [
     "remote-runner/server.py",
     "remote-runner/tests/test_runner.py",
     ".github/workflows/build-apk.yml",
+    ".github/workflows/security-dependency-validation.yml",
     "FEATURE_AUDIT.md",
     "PRODUCT_GAP_REGISTRY.md",
     "DEVICE_ACCEPTANCE_CHECKLIST.md",
@@ -572,6 +573,16 @@ for marker in ("rememberSaveable(selectedConversationId)", "shouldAppendTalkUser
         fail(f"Talk draft/retry recovery invariant is missing: {marker}")
 if "rememberSaveable" not in workspace_app:
     fail("top-level navigation and selected conversation state must survive Activity recreation")
+
+for gradle_path in ("app/build.gradle", "core/build.gradle"):
+    gradle_text = (ROOT / gradle_path).read_text()
+    if "org.json:json:20260814" not in gradle_text:
+        fail(f"{gradle_path} must pin org.json:json to fixed release 20260814")
+    if any(version in gradle_text for version in ("org.json:json:20240303", "org.json:json:20250517", "org.json:json:20260719")):
+        fail(f"{gradle_path} still references an affected org.json release")
+security_workflow = (ROOT / ".github/workflows/security-dependency-validation.yml").read_text()
+if "20260814" not in security_workflow or "20240303|20250517|20260719" not in security_workflow or "releaseRuntimeClasspath" not in security_workflow or "runtimeClasspath" not in security_workflow:
+    fail("Security dependency workflow must validate the fixed org.json 20260814 release")
 
 source_manifest = ROOT / "SOURCE_SHA256SUMS.txt"
 if not source_manifest.is_file():
