@@ -572,6 +572,31 @@ for marker in ("AGENT_FAILED", "AGENT_ERROR", "AGENT_NEEDS_REVIEW", "AGENT_CANCE
         fail(f"Talk retry safety policy is missing status coverage: {marker}")
 if "toolCalls == 0" not in talk_retry_policy or "NEEDS_REVIEW" not in talk_retry_test:
     fail("Talk retries must inspect durable run state and reject any run that may have started a tool.")
+continuation_policy = (ROOT / "core/src/main/kotlin/app/memo/android/data/AgentRunContinuationPolicy.kt").read_text()
+continuation_transaction = (ROOT / "core/src/main/kotlin/app/memo/android/data/AgentRunStartTransaction.kt").read_text()
+continuation_tests = (ROOT / "core/src/test/kotlin/app/memo/android/data/AgentRunContinuationPolicyTest.kt").read_text()
+transaction_tests = (ROOT / "core/src/test/kotlin/app/memo/android/data/AgentRunStartTransactionTest.kt").read_text()
+for marker in ("resolveParent(", "run.status != \"NEEDS_REVIEW\"", "pendingApprovalCallId.isNotBlank()", "TOOL_STARTED", "TOOL_FAILED"):
+    if marker not in continuation_policy:
+        fail(f"safe Talk continuation policy is missing: {marker}")
+for marker in ("AgentRunContinuationPolicy.resolveParent(", "parentRunId = parentRun?.id.orEmpty()", "existingUserMessageId", "MAX_USER_MESSAGES_PER_CONVERSATION"):
+    if marker not in continuation_transaction:
+        fail(f"atomic Talk start transaction is missing: {marker}")
+for marker in ("persistAgentRunAndVerify(runId)", "savedRun.parentRunId == expectedRun.parentRunId", "savedConversation?.messages?.any"):
+    if marker not in view_model:
+        fail(f"Talk message/run atomic persistence read-back is missing: {marker}")
+for marker in ("Continue in Talk", "AgentRunContinuationPolicy.assess(run)", "onContinueRun"):
+    if marker not in live:
+        fail(f"Live safe continuation action is missing: {marker}")
+for marker in ("initialContinuationRunId", "onInitialContinuationConsumed", "onContinuationDraftChanged", "continuationOfRunId = initialContinuationRunId"):
+    if marker not in home:
+        fail(f"Talk continuation draft handoff is missing: {marker}")
+for marker in ("rejectsMissingOrCrossConversationParent", "rejectsAnyPersistedApprovalReference", "rejectsInconsistentCapabilityCounters"):
+    if marker not in continuation_tests:
+        fail(f"Talk continuation safety regression coverage is missing: {marker}")
+for marker in ("storesUserMessageAndNewRunInOneSnapshot", "rejectsUnsafeParentWithoutPartialAppend", "retryReusesTheExactPreviouslySavedUserMessageWithoutAppendingADuplicate"):
+    if marker not in transaction_tests:
+        fail(f"atomic Talk start regression coverage is missing: {marker}")
 for marker in ("rememberSaveable(selectedConversationId)", "shouldAppendTalkUserMessage(", "successfulResponse && appendResultError == null"):
     if marker not in talk_screen:
         fail(f"Talk draft/retry recovery invariant is missing: {marker}")
