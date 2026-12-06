@@ -1121,7 +1121,7 @@ jobs:
                       if mode:
                           os.chmod(target, mode & 0o755)
           PY
-          rsync -a --delete --exclude='/.git/' --exclude='/.github/' --exclude='/incoming/' "$STAGING/" "$GITHUB_WORKSPACE/"
+          rsync -a --delete --exclude='/.git/' --exclude='/.github/' --exclude='/incoming/' --exclude='/docs/***' "$STAGING/" "$GITHUB_WORKSPACE/"
 
       - name: Commit without executing repository source
         shell: bash
