@@ -129,3 +129,10 @@ Retained from the integrated source branch: visible browser-based frontier consu
 
 - Notification delivery now checks Android 13+ `POST_NOTIFICATIONS` runtime permission immediately before posting and safely ignores a permission-revocation race. The existing user-initiated permission request flow remains unchanged.
 - This repairs the sole blocking lint error reported by CI run #74; the non-blocking warning/hint backlog remains open pending separate review.
+
+
+## 6 December 2026 — Talk state and retry recovery
+
+- Persist the top-level destination, selected conversation, pending prompt, tool/work section and Talk draft across Activity recreation.
+- Reuse the existing USER message only after a recorded pre-response failure; cancellation, review pauses and partial execution remain distinct turns.
+- Keep the composer text until the final assistant response is durably persisted.

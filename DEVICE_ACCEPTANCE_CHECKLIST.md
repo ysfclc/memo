@@ -92,3 +92,10 @@ A passing emulator build is not a substitute for these physical-device checks. R
 - [ ] Interrupt the response stream or navigate away. Confirm NEEDS_REVIEW, no prompt resubmission and no false completed response evidence.
 - [ ] Test an unsupported provider DOM and a response that never stabilizes. Confirm timeout/baseline loss becomes NEEDS_REVIEW rather than an empty successful response.
 - [ ] With a remote model selected, revoke/disable page-sharing consent and confirm the response adapter disappears from the available tool set.
+
+## Talk draft and retry recovery
+
+- [ ] Enter a multi-line Talk draft, recreate the Activity, and verify the selected conversation and draft are restored.
+- [ ] Trigger a recorded model/runtime failure; verify the composer retains the original text and retrying it does not append a duplicate USER message.
+- [ ] Cancel an execution or pause it for review; verify the existing turn remains distinct and is not treated as a safe automatic retry.
+- [ ] Complete a Talk request; verify the composer clears only after the final assistant message is durably saved and read back.
