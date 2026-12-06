@@ -129,3 +129,9 @@ Retained from the integrated source branch: visible browser-based frontier consu
 
 - Notification delivery now checks Android 13+ `POST_NOTIFICATIONS` runtime permission immediately before posting and safely ignores a permission-revocation race. The existing user-initiated permission request flow remains unchanged.
 - This repairs the sole blocking lint error reported by CI run #74; the non-blocking warning/hint backlog remains open pending separate review.
+
+
+## 6 December 2026 — JSON-java dependency security update
+
+- Updated test-only `org.json:json` dependencies in the app and core modules to upstream fixed release 20260719 for CVE-2026-59171.
+- Added a dedicated dependency-validation workflow and documented that the current declarations are test-only, not app runtime dependencies.

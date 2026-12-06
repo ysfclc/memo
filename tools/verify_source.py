@@ -46,6 +46,7 @@ REQUIRED = [
     "remote-runner/server.py",
     "remote-runner/tests/test_runner.py",
     ".github/workflows/build-apk.yml",
+    ".github/workflows/security-dependency-validation.yml",
     "FEATURE_AUDIT.md",
     "PRODUCT_GAP_REGISTRY.md",
     "DEVICE_ACCEPTANCE_CHECKLIST.md",
@@ -555,6 +556,16 @@ if "plain JSON or passphrase-encrypted" not in workspace_app:
     fail("vault recovery UI must explain both supported backup formats")
 print("PASS: vault failure blocks share capture and keeps encrypted-backup recovery available")
 
+
+for gradle_path in ("app/build.gradle", "core/build.gradle"):
+    gradle_text = (ROOT / gradle_path).read_text()
+    if "org.json:json:20260719" not in gradle_text:
+        fail(f"{gradle_path} must pin org.json:json to fixed release 20260719")
+    if "org.json:json:20240303" in gradle_text or "org.json:json:20250517" in gradle_text:
+        fail(f"{gradle_path} still references an affected org.json release")
+security_workflow = (ROOT / ".github/workflows/security-dependency-validation.yml").read_text()
+if "20260719" not in security_workflow or "20250517" in security_workflow:
+    fail("Security dependency workflow must validate the fixed org.json 20260719 release")
 
 source_manifest = ROOT / "SOURCE_SHA256SUMS.txt"
 if not source_manifest.is_file():
