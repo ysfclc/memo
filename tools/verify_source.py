@@ -564,7 +564,7 @@ for gradle_path in ("app/build.gradle", "core/build.gradle"):
     if any(version in gradle_text for version in ("org.json:json:20240303", "org.json:json:20250517", "org.json:json:20260719")):
         fail(f"{gradle_path} still references an affected org.json release")
 security_workflow = (ROOT / ".github/workflows/security-dependency-validation.yml").read_text()
-if "20260814" not in security_workflow or "20250517" in security_workflow:
+if "20260814" not in security_workflow or "20240303|20250517|20260719" not in security_workflow or "releaseRuntimeClasspath" not in security_workflow or "runtimeClasspath" not in security_workflow:
     fail("Security dependency workflow must validate the fixed org.json 20260814 release")
 
 source_manifest = ROOT / "SOURCE_SHA256SUMS.txt"
