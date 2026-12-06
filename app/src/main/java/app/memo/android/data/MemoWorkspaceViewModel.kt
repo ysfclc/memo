@@ -197,6 +197,137 @@ class MemoWorkspaceViewModel(application: Application) : AndroidViewModel(applic
         }
     }
 
+    /**
+     * Start a Talk run only after its exact user message and run lineage have been persisted
+     * together and read back from the encrypted workspace.
+     */
+    fun launchAgentExecution(
+        conversationId: String,
+        goal: String,
+        modelId: String,
+        userMessage: String,
+        continuationOfRunId: String = "",
+        existingUserMessageId: String = "",
+        onRunCreationRejected: (String) -> Unit = {},
+        onUserMessagePersisted: (String) -> Unit = {},
+        block: suspend (String, String) -> Unit
+    ): Boolean {
+        if (conversationId.isBlank() || !_vaultReady.value || agentExecutionJob?.isActive == true) return false
+        val runId = newId()
+        var savedMessageId = ""
+        _agentExecutionState.value = AgentExecutionUiState(
+            running = true,
+            conversationId = conversationId,
+            stage = "Saving request and Memo execution together"
+        )
+        agentExecutionJob = viewModelScope.launch {
+            var runCreated = false
+            try {
+                val created = createAgentRunWithMessageDurably(
+                    runId = runId,
+                    conversationId = conversationId,
+                    goal = goal,
+                    modelId = modelId,
+                    userMessage = userMessage,
+                    continuationOfRunId = continuationOfRunId,
+                    existingUserMessageId = existingUserMessageId
+                )
+                if (created.messageId == null) {
+                    onRunCreationRejected(created.reason.ifBlank {
+                        "The user message and new Memo run could not be verified together in encrypted storage."
+                    })
+                    return@launch
+                }
+                runCreated = true
+                savedMessageId = created.messageId
+                onUserMessagePersisted(savedMessageId)
+                block(runId, savedMessageId)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Throwable) {
+                _vaultError.value = safeError(error, "Memo execution stopped before a terminal state could be recorded.")
+            } finally {
+                try {
+                    if (runCreated || _snapshot.value.agentRuns.any { it.id == runId }) {
+                        withContext(NonCancellable) {
+                            try {
+                                settleAgentApprovals(conversationId)
+                            } finally {
+                                closeUnfinishedAgentRunDurably(runId)
+                            }
+                        }
+                    }
+                } catch (error: Throwable) {
+                    _vaultError.value = safeError(error, "Unresolved Talk execution state could not be settled safely.")
+                } finally {
+                    _agentExecutionState.value = AgentExecutionUiState()
+                    agentExecutionJob = null
+                }
+            }
+        }
+        return true
+    }
+
+    private data class AgentRunCreationResult(
+        val messageId: String? = null,
+        val reason: String = ""
+    )
+
+    private suspend fun createAgentRunWithMessageDurably(
+        runId: String,
+        conversationId: String,
+        goal: String,
+        modelId: String,
+        userMessage: String,
+        continuationOfRunId: String,
+        existingUserMessageId: String
+    ): AgentRunCreationResult {
+        if (!_vaultReady.value) return AgentRunCreationResult(reason = "Unlock the workspace before continuing.")
+        _vaultError.value?.let {
+            return AgentRunCreationResult(reason = "Encrypted workspace persistence is unavailable: $it")
+        }
+        val prepared = AgentRunStartTransaction.prepare(
+            current = _snapshot.value,
+            runId = runId,
+            conversationId = conversationId,
+            goal = goal,
+            modelId = modelId,
+            userMessage = userMessage,
+            continuationOfRunId = continuationOfRunId,
+            existingUserMessageId = existingUserMessageId
+        )
+        val candidate = prepared.snapshot
+            ?: return AgentRunCreationResult(reason = prepared.reason)
+        val expectedRun = candidate.agentRuns.firstOrNull { it.id == runId }
+            ?: return AgentRunCreationResult(reason = "The new Memo run was not included in its prepared workspace snapshot.")
+        val expectedMessageContent = userMessage.trim().take(24_000)
+        val conversationTitle = candidate.conversations.firstOrNull { it.id == conversationId }?.title ?: "conversation"
+        val next = candidate.withActivity("Message added to $conversationTitle")
+        _snapshot.value = next
+        persist(next)
+        val verified = persistAgentRunAndVerify(runId) { saved ->
+            val savedRun = saved.agentRuns.firstOrNull { it.id == runId }
+            val savedConversation = saved.conversations.firstOrNull { it.id == conversationId }
+            savedRun?.status == "RUNNING" &&
+                savedRun.conversationId == conversationId &&
+                savedRun.goal == goal.trim().take(6_000) &&
+                savedRun.parentRunId == expectedRun.parentRunId &&
+                savedConversation?.messages?.any {
+                    it.id == prepared.userMessageId &&
+                        it.role == "USER" &&
+                        it.content == expectedMessageContent
+                } == true
+        }
+        return if (verified) {
+            AgentRunCreationResult(messageId = prepared.userMessageId)
+        } else {
+            AgentRunCreationResult(
+                reason = _vaultError.value
+                    ?: "The user message and new Memo run could not be verified together in encrypted storage."
+            )
+        }
+    }
+
     /** Event transcript message and run state are written together, then reopened and verified. */
     suspend fun appendAgentEventDurably(
         runId: String,
@@ -437,7 +568,7 @@ class MemoWorkspaceViewModel(application: Application) : AndroidViewModel(applic
         if (normalizedRole !in setOf("USER", "ASSISTANT", "SYSTEM", "SOURCE", "TOOL")) return "Unsupported message role."
         val current = _snapshot.value
         val currentConversation = current.conversations.firstOrNull { it.id == conversationId } ?: return "Conversation no longer exists."
-        val messageLimit = if (normalizedRole == "USER") 249 else 250
+        val messageLimit = if (normalizedRole == "USER") MAX_USER_MESSAGES_PER_CONVERSATION else MAX_MESSAGES_PER_CONVERSATION
         if (currentConversation.messages.size >= messageLimit) return "This conversation is at its message limit. Export the full history before continuing in a linked conversation."
         val message = ChatMessageRecord(role = normalizedRole, content = cleanContent, modelId = modelId.take(160), sourceType = sourceType.take(40))
         updateSnapshot { snapshot ->
