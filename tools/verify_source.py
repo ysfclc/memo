@@ -21,6 +21,8 @@ REQUIRED = [
     "core/src/main/kotlin/app/memo/android/data/AgentRunStartTransaction.kt",
     "core/src/test/kotlin/app/memo/android/data/AgentRunContinuationPolicyTest.kt",
     "core/src/test/kotlin/app/memo/android/data/AgentRunStartTransactionTest.kt",
+    "app/src/androidTest/java/app/memo/android/ui/LiveContinuationUiTest.kt",
+    "app/src/androidTest/java/app/memo/android/browser/BrowserPromptSubmissionSafetyInstrumentedTest.kt",
     "core/src/main/kotlin/app/memo/android/data/WorkGraphExecutionJournal.kt",
     "core/src/main/kotlin/app/memo/android/orchestration/WorkGraphScheduler.kt",
     "core/src/test/kotlin/app/memo/android/data/WorkGraphExecutionJournalTest.kt",
@@ -572,6 +574,9 @@ for marker in ("AGENT_FAILED", "AGENT_ERROR", "AGENT_NEEDS_REVIEW", "AGENT_CANCE
         fail(f"Talk retry safety policy is missing status coverage: {marker}")
 if "toolCalls == 0" not in talk_retry_policy or "NEEDS_REVIEW" not in talk_retry_test:
     fail("Talk retries must inspect durable run state and reject any run that may have started a tool.")
+live = (ROOT / "app/src/main/java/app/memo/android/ui/LiveWorkspaceScreen.kt").read_text()
+continuation_ui_test = (ROOT / "app/src/androidTest/java/app/memo/android/ui/LiveContinuationUiTest.kt").read_text()
+browser_prompt_test = (ROOT / "app/src/androidTest/java/app/memo/android/browser/BrowserPromptSubmissionSafetyInstrumentedTest.kt").read_text()
 continuation_policy = (ROOT / "core/src/main/kotlin/app/memo/android/data/AgentRunContinuationPolicy.kt").read_text()
 continuation_transaction = (ROOT / "core/src/main/kotlin/app/memo/android/data/AgentRunStartTransaction.kt").read_text()
 continuation_tests = (ROOT / "core/src/test/kotlin/app/memo/android/data/AgentRunContinuationPolicyTest.kt").read_text()
@@ -588,9 +593,20 @@ for marker in ("persistAgentRunAndVerify(runId)", "savedRun.parentRunId == expec
 for marker in ("Continue in Talk", "AgentRunContinuationPolicy.assess(run)", "onContinueRun"):
     if marker not in live:
         fail(f"Live safe continuation action is missing: {marker}")
-for marker in ("initialContinuationRunId", "onInitialContinuationConsumed", "onContinuationDraftChanged", "continuationOfRunId = initialContinuationRunId"):
+for marker in ("initialContinuationRunId = pendingContinuationRunId", "onInitialContinuationConsumed", "onContinuationDraftChanged"):
     if marker not in home:
         fail(f"Talk continuation draft handoff is missing: {marker}")
+for marker in ("continuationOfRunId = initialContinuationRunId", "existingUserMessageId = existingUserMessageId", "AgentRunContinuationPolicy.resolveParent("):
+    if marker not in chat:
+        fail(f"Talk continuation execution handoff is missing: {marker}")
+for marker in ("eligibleInterruptedRunShowsActionAndPassesExactParentToCallback", "uncertainCapabilityOutcomeNeverShowsContinuationAction"):
+    if marker not in continuation_ui_test:
+        fail(f"Live continuation UI regression coverage is missing: {marker}")
+for marker in ("preparationPreservesAnExistingDifferentComposerDraft", "sendRefusesAComposerChangedAfterApproval", "exactNewUserMessageAndClearedComposerVerifySubmission", "preExistingExactMessageDoesNotCountAsANewSubmission"):
+    if marker not in browser_prompt_test:
+        fail(f"Browser prompt submission safety instrumentation is missing: {marker}")
+if "androidTestImplementation 'androidx.compose.ui:ui-test-junit4'" not in (ROOT / "app/build.gradle").read_text():
+    fail("Live continuation Compose UI instrumentation requires the Compose test dependency")
 for marker in ("rejectsMissingOrCrossConversationParent", "rejectsAnyPersistedApprovalReference", "rejectsInconsistentCapabilityCounters"):
     if marker not in continuation_tests:
         fail(f"Talk continuation safety regression coverage is missing: {marker}")
