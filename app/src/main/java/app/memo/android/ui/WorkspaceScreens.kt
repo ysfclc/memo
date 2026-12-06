@@ -83,6 +83,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -177,7 +178,7 @@ fun ChatsWorkspaceScreen(
     var messageDeleteTarget by remember { mutableStateOf<ChatMessageRecord?>(null) }
     var promoteMessageTarget by remember { mutableStateOf<ChatMessageRecord?>(null) }
     var promoteIntent by remember { mutableStateOf("") }
-    var draft by remember(selectedConversationId) { mutableStateOf("") }
+    var draft by rememberSaveable(selectedConversationId) { mutableStateOf("") }
     LaunchedEffect(selectedConversationId, initialPrompt) {
         if (selectedConversationId != null && initialPrompt.isNotBlank()) {
             draft = initialPrompt.take(6_000)
@@ -735,7 +736,10 @@ fun ChatsWorkspaceScreen(
                                 if (modelOptions.isEmpty()) { onShowMessage("Install a local model or configure a provider first."); return@IconButton }
                                 if (selectedModelId == REMOTE_MODEL_ID && !allowRemote) { onShowMessage("Remote use is blocked until you approve this request."); return@IconButton }
                                 val current = viewModel.snapshot.value.conversations.firstOrNull { it.id == selectedConversation.id }
-                                val history = ((current?.messages.orEmpty().map { "${it.role}: ${it.content}" } + "USER: $userText").takeLast(14)).joinToString("\n\n").take(14_000)
+                                val appendUserTurn = shouldAppendTalkUserMessage(current?.messages.orEmpty(), userText)
+                                val historyMessages = current?.messages.orEmpty().map { "${it.role}: ${it.content}" }
+                                val history = (if (appendUserTurn) historyMessages + "USER: $userText" else historyMessages)
+                                    .takeLast(14).joinToString("\n\n").take(14_000)
                                 val selectedContext = if (useWorkspaceContext && (selectedModelId != REMOTE_MODEL_ID || shareWorkspaceContextRemotely)) {
                                     WorkspaceContextRetriever.select(userText, contextCandidates, maxHits = 6, maxCharacters = 4_500).asPromptContext(4_500)
                                 } else "Workspace retrieval was not included in this request."
@@ -745,11 +749,13 @@ fun ChatsWorkspaceScreen(
                                 shareBrowserPageRemotely = false
                                 val launched = viewModel.launchAgentExecution(selectedConversation.id, userText, selectedModelId) { runId ->
                                     try {
-                                        val appendError = viewModel.appendChatMessageDurably(
-                                            selectedConversation.id,
-                                            "USER",
-                                            userText
-                                        )
+                                        val appendError = if (appendUserTurn) {
+                                            viewModel.appendChatMessageDurably(
+                                                selectedConversation.id,
+                                                "USER",
+                                                userText
+                                            )
+                                        } else null
                                         if (appendError != null) {
                                             onShowMessage(appendError)
                                             return@launchAgentExecution
@@ -759,6 +765,10 @@ fun ChatsWorkspaceScreen(
                                         }
                                         val sourceMessageId = durableConversation?.messages
                                             ?.lastOrNull { it.role == "USER" && it.content == userText }?.id.orEmpty()
+                                        if (sourceMessageId.isBlank()) {
+                                            onShowMessage("Memo could not verify the saved Talk message. The request was not executed.")
+                                            return@launchAgentExecution
+                                        }
                                         val agentContextCandidates = buildList {
                                             addAll(contextCandidates)
                                             if (durableConversation != null) {
@@ -810,6 +820,9 @@ fun ChatsWorkspaceScreen(
                                                 "AGENT_${result.status.name}"
                                             }
                                         )
+                                        if (successfulResponse && appendResultError == null && draft.trim() == userText) {
+                                            draft = ""
+                                        }
                                         if (appendResultError != null) {
                                             onShowMessage("The execution ended, but its final message could not be saved: $appendResultError")
                                         }
@@ -847,8 +860,6 @@ fun ChatsWorkspaceScreen(
                                 }
                                 if (!launched) {
                                     onShowMessage("Another Memo execution is already active, or the encrypted workspace is unavailable.")
-                                } else {
-                                    draft = ""
                                 }
                             },
                             enabled = !agentRunning && !runtimeState.running && draft.isNotBlank() && modelOptions.isNotEmpty() && (selectedModelId != REMOTE_MODEL_ID || allowRemote),

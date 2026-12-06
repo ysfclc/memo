@@ -33,6 +33,7 @@ REQUIRED = [
     "app/src/main/java/app/memo/android/notifications/MemoNotificationCenter.kt",
     "app/src/main/res/drawable/ic_notification.xml",
     "app/src/main/java/app/memo/android/ui/WorkspaceScreens.kt",
+    "app/src/main/java/app/memo/android/ui/TalkRetryPolicy.kt",
     "app/src/main/java/app/memo/android/ai/MemoExecutionHost.kt",
     "app/src/main/java/app/memo/android/ui/MemoWorkspaceApp.kt",
     "app/src/main/java/app/memo/android/ui/LiveWorkspaceScreen.kt",
@@ -54,6 +55,7 @@ REQUIRED = [
     "TASKS.md",
     "BUILD_STATUS.md",
     "app/src/test/java/app/memo/android/ui/MemoLocalizationTest.kt",
+    "app/src/test/java/app/memo/android/ui/TalkRetryPolicyTest.kt",
 ]
 
 def fail(message: str) -> None:
@@ -501,7 +503,7 @@ for marker in ("val executionHost = remember(viewModel, aiRuntime, browser)", "e
         fail(f"Memo app root must own and pass one shared execution host: {marker}")
 if "MainActivity.notifyRuntimeChanged" in (ROOT / "app/src/main/java/com/synthos/runtime/engine/AutomationAccessibilityService.java").read_text():
     fail("accessibility runtime still targets legacy Activity helpers")
-if "var tab by remember { mutableStateOf(AppTab.HOME) }" not in home:
+if "var tab by rememberSaveable { mutableStateOf(AppTab.HOME) }" not in home:
     fail("Memo must open on the universal Talk intent entry point")
 for marker in (
     'Triple(AppTab.HOME, Icons.Rounded.ChatBubbleOutline, "Talk")',
@@ -555,6 +557,19 @@ if "plain JSON or passphrase-encrypted" not in workspace_app:
     fail("vault recovery UI must explain both supported backup formats")
 print("PASS: vault failure blocks share capture and keeps encrypted-backup recovery available")
 
+
+talk_retry_policy = (ROOT / "app/src/main/java/app/memo/android/ui/TalkRetryPolicy.kt").read_text()
+talk_screen = (ROOT / "app/src/main/java/app/memo/android/ui/WorkspaceScreens.kt").read_text()
+workspace_app = (ROOT / "app/src/main/java/app/memo/android/ui/MemoWorkspaceApp.kt").read_text()
+talk_retry_test = (ROOT / "app/src/test/java/app/memo/android/ui/TalkRetryPolicyTest.kt").read_text()
+for marker in ("AGENT_FAILED", "AGENT_ERROR", "AGENT_NEEDS_REVIEW", "AGENT_CANCELLED"):
+    if marker not in talk_retry_policy + talk_retry_test:
+        fail(f"Talk retry safety policy is missing status coverage: {marker}")
+for marker in ("rememberSaveable(selectedConversationId)", "shouldAppendTalkUserMessage(", "successfulResponse && appendResultError == null"):
+    if marker not in talk_screen:
+        fail(f"Talk draft/retry recovery invariant is missing: {marker}")
+if "rememberSaveable" not in workspace_app:
+    fail("top-level navigation and selected conversation state must survive Activity recreation")
 
 source_manifest = ROOT / "SOURCE_SHA256SUMS.txt"
 if not source_manifest.is_file():
