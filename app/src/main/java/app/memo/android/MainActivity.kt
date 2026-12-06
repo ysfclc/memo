@@ -57,6 +57,10 @@ class MainActivity : FragmentActivity() {
     private var authMessage by mutableStateOf("")
     private var pendingSharedText by mutableStateOf<String?>(null)
     private var pendingSharedSubject by mutableStateOf<String?>(null)
+    private var pendingCaptureText by mutableStateOf<String?>(null)
+    private var pendingCaptureLabel by mutableStateOf<String?>(null)
+    private var pendingCapturePackage by mutableStateOf<String?>(null)
+    private var pendingCaptureAt by mutableStateOf(0L)
     private var pendingWorkspace by mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -84,8 +88,22 @@ class MainActivity : FragmentActivity() {
                         viewModel = viewModel,
                         sharedText = pendingSharedText,
                         sharedSubject = pendingSharedSubject,
+                        sharedCaptureText = pendingCaptureText,
+                        sharedCaptureLabel = pendingCaptureLabel,
+                        sharedCapturePackage = pendingCapturePackage,
+                        sharedCaptureAt = pendingCaptureAt,
                         initialWorkspace = pendingWorkspace,
                         onSharedTextConsumed = { pendingSharedText = null; pendingSharedSubject = null },
+                        onCaptureConsumed = {
+                            pendingCaptureText = null
+                            pendingCaptureLabel = null
+                            pendingCapturePackage = null
+                            pendingCaptureAt = 0L
+                            intent.removeExtra("memo_capture_text")
+                            intent.removeExtra("memo_capture_label")
+                            intent.removeExtra("memo_capture_package")
+                            intent.removeExtra("memo_capture_at")
+                        },
                         onInitialWorkspaceConsumed = { pendingWorkspace = null },
                         onLock = {
                             viewModel.clearSensitiveMemory()
@@ -161,14 +179,16 @@ class MainActivity : FragmentActivity() {
     private fun captureShareIntent(incoming: Intent?) {
         if (incoming == null) return
         incoming.getStringExtra("memo_screen")?.trim()?.takeIf { it.isNotBlank() }?.let { pendingWorkspace = it }
-        val capturedText = incoming.getStringExtra("memo_capture_text")?.trim().orEmpty()
+        val capturedText = incoming.getStringExtra("memo_capture_text").orEmpty()
         if (capturedText.isNotBlank()) {
-            pendingSharedText = capturedText.take(24_000)
-            val appLabel = incoming.getStringExtra("memo_capture_label")?.trim().orEmpty().ifBlank { "Android app" }
-            val sourcePackage = incoming.getStringExtra("memo_capture_package")?.trim().orEmpty()
-            val sourceDetail = sourcePackage.takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty()
-            pendingSharedSubject = "Screen capture · $appLabel$sourceDetail"
-            pendingWorkspace = "CHATS"
+            pendingSharedText = null
+            pendingSharedSubject = null
+            pendingCaptureText = capturedText.take(24_000)
+            pendingCaptureLabel = incoming.getStringExtra("memo_capture_label")?.trim().orEmpty().ifBlank { "Android app" }
+            pendingCapturePackage = incoming.getStringExtra("memo_capture_package")?.trim().orEmpty()
+            pendingCaptureAt = incoming.getLongExtra("memo_capture_at", System.currentTimeMillis())
+                .takeIf { it > 0L } ?: System.currentTimeMillis()
+            pendingWorkspace = "EVIDENCE"
             return
         }
         if (incoming.getBooleanExtra("memo_quick_task", false)) {

@@ -58,7 +58,7 @@ public final class MemoRuntimeBridge {
         });
     }
 
-    public static void openForExternalCapture(Context context, String packageName, String label, String content) {
+    public static void openForExternalCapture(Context context, String packageName, String label, String content, long capturedAt) {
         if (context == null) return;
         Intent intent = new Intent(context, app.memo.android.MainActivity.class);
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
@@ -66,6 +66,7 @@ public final class MemoRuntimeBridge {
         intent.putExtra("memo_capture_package", packageName == null ? "" : packageName);
         intent.putExtra("memo_capture_label", label == null ? "External app" : label);
         intent.putExtra("memo_capture_text", content == null ? "" : content);
+        intent.putExtra("memo_capture_at", capturedAt);
         context.startActivity(intent);
     }
 

@@ -503,6 +503,41 @@ class MemoWorkspaceViewModel(application: Application) : AndroidViewModel(applic
         }
     }
 
+    /**
+     * Save an immutable Android accessibility capture as source evidence, never as an inferred entity.
+     * The exact record is read back from the encrypted vault before the capture is acknowledged.
+     */
+    suspend fun saveCapturedEvidenceDurably(evidence: EvidenceRecord): Result<EvidenceRecord> {
+        if (evidence.kind != AccessibilityCapturePolicy.KIND) {
+            return Result.failure(IllegalArgumentException("Only accessibility capture evidence can use this save path."))
+        }
+        if (!_vaultReady.value) return Result.failure(IllegalStateException("Unlock the workspace before saving this capture."))
+        _vaultError.value?.let { return Result.failure(IllegalStateException("Encrypted workspace persistence is unavailable: $it")) }
+        val existing = _snapshot.value.evidence.firstOrNull { it.id == evidence.id }
+        if (existing != null && existing != evidence) {
+            return Result.failure(IllegalStateException("A different evidence record already uses this capture identity."))
+        }
+        if (existing == null && _snapshot.value.evidence.size >= 150) {
+            return Result.failure(IllegalStateException("Evidence limit reached. Export a workspace backup and delete older evidence before capturing more."))
+        }
+        if (existing == null) addEvidence(evidence)
+        if (_snapshot.value.evidence.firstOrNull { it.id == evidence.id } != evidence) {
+            return Result.failure(IllegalStateException("The capture was not added to the workspace snapshot."))
+        }
+        return try {
+            val persisted = withContext(Dispatchers.IO) { persistLatestSnapshotAndReadSafely() }
+            val saved = persisted?.evidence?.firstOrNull { it.id == evidence.id }
+            if (saved != null && saved == evidence) Result.success(saved)
+            else Result.failure(IllegalStateException("The encrypted vault write completed, but the exact capture could not be read back."))
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Throwable) {
+            val message = safeError(error, "The encrypted workspace could not save the capture.")
+            _vaultError.value = message
+            Result.failure(IllegalStateException(message, error))
+        }
+    }
+
     /** Save a private draft note and verify its exact identity by reopening the encrypted vault. */
     suspend fun saveWorkArtifactDurably(evidence: EvidenceRecord): Result<Unit> {
         if (!_vaultReady.value) return Result.failure(IllegalStateException("Unlock the workspace before saving an artifact."))

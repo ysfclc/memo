@@ -757,9 +757,10 @@ public class AutomationAccessibilityService extends AccessibilityService {
             overlayToast("This app exposes no readable labels to Android Accessibility. Nothing was saved.");
             return;
         }
+        long capturedAt = System.currentTimeMillis();
         StringBuilder content = new StringBuilder("Source app: ").append(label)
                 .append(" ( ").append(packageName).append(" )\nCaptured: ")
-                .append(java.text.DateFormat.getDateTimeInstance().format(new java.util.Date()));
+                .append(java.text.DateFormat.getDateTimeInstance().format(new java.util.Date(capturedAt)));
         content.append("\n\nAccessible labels observed on the visible screen. Editable field values and passwords were excluded:\n");
         for (SurfaceItem item : snapshot.items) {
             content.append(item.clickable ? "• [action] " : "• ").append(item.label).append('\n');
@@ -767,7 +768,7 @@ public class AutomationAccessibilityService extends AccessibilityService {
         boolean restoreGlobal = globalAssistantMode && globalAssistantEnabled;
         if (restoreGlobal) { removeOverlay(false); monitoredPackage = ""; monitoredLabel = ""; }
         else { globalAssistantEnabled = false; removeOverlay(true); }
-        MemoRuntimeBridge.openForExternalCapture(this, packageName, label, content.toString());
+        MemoRuntimeBridge.openForExternalCapture(this, packageName, label, content.toString(), capturedAt);
     }
 
     private String findForegroundExternalPackage() {
