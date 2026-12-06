@@ -736,7 +736,12 @@ fun ChatsWorkspaceScreen(
                                 if (modelOptions.isEmpty()) { onShowMessage("Install a local model or configure a provider first."); return@IconButton }
                                 if (selectedModelId == REMOTE_MODEL_ID && !allowRemote) { onShowMessage("Remote use is blocked until you approve this request."); return@IconButton }
                                 val current = viewModel.snapshot.value.conversations.firstOrNull { it.id == selectedConversation.id }
-                                val appendUserTurn = shouldAppendTalkUserMessage(current?.messages.orEmpty(), userText)
+                                val appendUserTurn = shouldAppendTalkUserMessage(
+                                    current?.messages.orEmpty(),
+                                    userText,
+                                    selectedConversation.id,
+                                    viewModel.snapshot.value.agentRuns
+                                )
                                 val historyMessages = current?.messages.orEmpty().map { "${it.role}: ${it.content}" }
                                 val history = (if (appendUserTurn) historyMessages + "USER: $userText" else historyMessages)
                                     .takeLast(14).joinToString("\n\n").take(14_000)

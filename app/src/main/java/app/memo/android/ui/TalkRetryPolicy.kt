@@ -1,5 +1,6 @@
 package app.memo.android.ui
 
+import app.memo.android.data.AgentRunRecord
 import app.memo.android.data.ChatMessageRecord
 
 /**
@@ -8,7 +9,9 @@ import app.memo.android.data.ChatMessageRecord
  */
 internal fun shouldAppendTalkUserMessage(
     messages: List<ChatMessageRecord>,
-    userText: String
+    userText: String,
+    conversationId: String = "",
+    agentRuns: List<AgentRunRecord> = emptyList()
 ): Boolean {
     val normalizedText = userText.trim()
     if (normalizedText.isBlank()) return false
@@ -18,6 +21,21 @@ internal fun shouldAppendTalkUserMessage(
 
     val lastUser = messages[lastUserIndex]
     if (lastUser.content.trim() != normalizedText) return true
+
+    val matchingRun = agentRuns
+        .asSequence()
+        .filter {
+            (conversationId.isBlank() || it.conversationId == conversationId) &&
+                it.goal.trim() == normalizedText &&
+                it.createdAt >= lastUser.createdAt
+        }
+        .maxByOrNull { it.createdAt }
+    if (matchingRun != null) {
+        val safePreResponseFailure = matchingRun.status == "FAILED" &&
+            matchingRun.toolCalls == 0 &&
+            matchingRun.pendingApprovalCallId.isBlank()
+        if (!safePreResponseFailure) return true
+    }
 
     val trailingMessages = messages.drop(lastUserIndex + 1)
     val retryableFailure = trailingMessages.isEmpty() || trailingMessages.all { message ->

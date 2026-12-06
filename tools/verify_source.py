@@ -565,6 +565,8 @@ talk_retry_test = (ROOT / "app/src/test/java/app/memo/android/ui/TalkRetryPolicy
 for marker in ("AGENT_FAILED", "AGENT_ERROR", "AGENT_NEEDS_REVIEW", "AGENT_CANCELLED"):
     if marker not in talk_retry_policy + talk_retry_test:
         fail(f"Talk retry safety policy is missing status coverage: {marker}")
+if "toolCalls == 0" not in talk_retry_policy or "NEEDS_REVIEW" not in talk_retry_test:
+    fail("Talk retries must inspect durable run state and reject any run that may have started a tool.")
 for marker in ("rememberSaveable(selectedConversationId)", "shouldAppendTalkUserMessage(", "successfulResponse && appendResultError == null"):
     if marker not in talk_screen:
         fail(f"Talk draft/retry recovery invariant is missing: {marker}")
