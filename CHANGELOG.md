@@ -133,5 +133,5 @@ Retained from the integrated source branch: visible browser-based frontier consu
 
 ## 6 December 2026 — JSON-java dependency security update
 
-- Updated test-only `org.json:json` dependencies in the app and core modules to upstream fixed release 20260814 for CVE-2026-59171.
-- Added a dedicated dependency-validation workflow and documented that the current declarations are test-only, not app runtime dependencies.
+- Updated the core runtime and app test `org.json:json` dependencies to upstream fixed release 20260814 for CVE-2026-59171.
+- Added a dedicated dependency-validation workflow and documented the core-to-app runtime dependency path and added resolved-version checks across runtime and test classpaths.

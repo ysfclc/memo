@@ -133,21 +133,18 @@ jobs:
           gradle --no-daemon --stacktrace :app:dependencies --configuration releaseRuntimeClasspath > "$RUNNER_TEMP/memo-app-release-runtime.txt"
           gradle --no-daemon --stacktrace :app:dependencies --configuration debugUnitTestRuntimeClasspath > "$RUNNER_TEMP/memo-app-test-runtime.txt"
           for report in \
-            "$RUNNER_TEMP/memo-core-test-runtime.txt" \
-            "$RUNNER_TEMP/memo-app-test-runtime.txt"; do
-            echo "Checking fixed test dependency in $report"
-            grep -F 'org.json:json:20260814' "$report"
-          done
-          for report in \
             "$RUNNER_TEMP/memo-core-runtime.txt" \
-            "$RUNNER_TEMP/memo-app-release-runtime.txt"; do
-            echo "Checking runtime isolation in $report"
-            if grep -F 'org.json:json:' "$report"; then
-              echo '::error::org.json must remain test-only in Memo runtime configurations.'
+            "$RUNNER_TEMP/memo-core-test-runtime.txt" \
+            "$RUNNER_TEMP/memo-app-release-runtime.txt" \
+            "$RUNNER_TEMP/memo-app-test-runtime.txt"; do
+            echo "Checking fixed org.json version in $report"
+            grep -F 'org.json:json:20260814' "$report"
+            if grep -E 'org.json:json:(20240303|20250517|20260719)' "$report"; then
+              echo '::error::An affected org.json version remains in a resolved configuration.'
               exit 1
             fi
           done
-          echo 'Fixed org.json test dependency verified; app and core runtime configurations remain free of org.json.'
+          echo 'Fixed org.json runtime and test dependency verified across core and app configurations.'
 
       - name: Record no-APK guarantee
         shell: bash
