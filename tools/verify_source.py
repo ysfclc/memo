@@ -319,7 +319,7 @@ for marker in (
     "data class WorkflowCapabilityRef(",
     "val toolCapabilities: List<WorkflowCapabilityRef>",
     'put("toolCapabilities"',
-    'row.optJSONArray("toolCapabilities")',
+    'optionalCapabilityRefs(row, "toolCapabilities")',
     "task.toolCapabilities.any",
     "requires tool capability",
 ):
