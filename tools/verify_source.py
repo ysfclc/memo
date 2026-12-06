@@ -670,12 +670,18 @@ if "humanApprovalInboxIsARegisteredRuntimeDistinctFromTheJobWorkbench" not in ru
 for marker in ("data class TaskSpec(", "externalSideEffect: Boolean = false", "requiredToolCapabilities: List<WorkflowCapabilityRef> = emptyList()", "put(\"requiredToolCapabilities\"", "Required tool capabilities must be unique", "object WorkflowRequiredToolPolicy", "node.requiredToolCapabilities.all { it in node.toolCapabilities }", "it.type == AgentExecutionEventType.TOOL_FINISHED", 'it.status == "SUCCEEDED"', "it.evidenceReference.isNotBlank()", "typealias WorkflowNodeSpec = TaskSpec", "fun compile(\n        goal: String", "Workflow model-call budget exceeded", "Workflow total timeout exceeds", "approval-gated capability", "dedicated approval checkpoint", "cannot be automatically retried", "User checkpoints must target"):
     if marker not in task_spec_source:
         fail(f"typed dynamic workflow graph contract is missing: {marker}")
+for marker in ("import java.math.BigDecimal", "legacySideEffectFormat", "private fun requiredString(", "private fun requiredBoolean(", "BigDecimal(value.toString()).longValueExact()", "private fun optionalCapabilityRefs("):
+    if marker not in task_spec_source:
+        fail(f"persisted workflow graph decoding is missing strict validation: {marker}")
 for marker in ("fun compileForTasks(", "task.runtimeId to it", "externalSideEffect = capability.externalSideEffect", "unresolvedRequirements = missing", "registeredRuntimeIds = registeredRuntimes.map", "mode=task-spec"):
     if marker not in capability_source:
         fail(f"dynamic capability assembly is missing: {marker}")
 for marker in ("MAX_RAW_CHARS = 64_000", "UUID.randomUUID()", "capabilityRefs(row, \"requiredToolCapabilities\")", "requiredToolCapabilities = requiredToolCapabilities", "CapabilityCompiler.compileForTasks", "WorkflowGraphCompiler.compile", "private fun integer(", "numeric % 1.0 == 0.0"):
     if marker not in proposal_parser:
         fail(f"untrusted TaskSpec proposal parser is missing: {marker}")
+for marker in ("persistedGraphDecoderRejectsOverlongFieldsInsteadOfSilentlyTruncating", "persistedGraphDecoderRejectsMixedSideEffectClassificationAndNonStringCapabilities", "persistedGraphDecoderRejectsFractionalLimitsAndMissingBudget", "persistedGraphDecoderPreservesLegacyApprovalAndConsentSemanticsWithoutSideEffectField", "persistedGraphDecoderRejectsIntegerOverflow"):
+    if marker not in task_graph_tests:
+        fail(f"persisted workflow graph decoder regression coverage is missing: {marker}")
 for marker in ("dynamicTaskSpecsCompileIntoAValidatedFanOutAndJoinDag", "requiredToolContractsRoundTripRejectUngrantableAndLoadLegacyGraphs", "requiredToolPolicyRejectsStartedFailedAndEvidenceFreeEvents", "NeverBorrowsAnIdenticallyNamedCapability", "dynamicGraphRejectsModelAndDurationBudgetOverruns"):
     if marker not in task_graph_tests:
         fail(f"dynamic workflow graph regression coverage is missing: {marker}")
