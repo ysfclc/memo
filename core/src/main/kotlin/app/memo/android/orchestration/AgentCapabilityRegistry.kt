@@ -15,6 +15,8 @@ class AgentCapabilityRegistry(
     init {
         val runtimesById = runtimes.associateBy { it.id }
         require(runtimesById.size == runtimes.size) { "Runtime IDs must be unique." }
+        // Events identify adapters by capability ID alone. Work's required-tool evidence policy
+        // relies on that identity, so IDs must remain globally unique within one execution run.
         require(adaptersById.size == adapters.size) { "Capability IDs must be unique within a run." }
 
         adapters.forEach { adapter ->
