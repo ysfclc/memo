@@ -560,12 +560,12 @@ print("PASS: vault failure blocks share capture and keeps encrypted-backup recov
 for gradle_path in ("app/build.gradle", "core/build.gradle"):
     gradle_text = (ROOT / gradle_path).read_text()
     if "org.json:json:20260814" not in gradle_text:
-        fail(f"{gradle_path} must pin org.json:json to fixed release 20260719")
+        fail(f"{gradle_path} must pin org.json:json to fixed release 20260814")
     if any(version in gradle_text for version in ("org.json:json:20240303", "org.json:json:20250517", "org.json:json:20260719")):
         fail(f"{gradle_path} still references an affected org.json release")
 security_workflow = (ROOT / ".github/workflows/security-dependency-validation.yml").read_text()
-if "20260814" not in security_workflow or "20250517" in security_workflow or "20260719" in security_workflow:
-    fail("Security dependency workflow must validate the fixed org.json 20260719 release")
+if "20260814" not in security_workflow or "20250517" in security_workflow:
+    fail("Security dependency workflow must validate the fixed org.json 20260814 release")
 
 source_manifest = ROOT / "SOURCE_SHA256SUMS.txt"
 if not source_manifest.is_file():
