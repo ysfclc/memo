@@ -1,9 +1,10 @@
 d7e13280de3d7b2d47cd2a719bea6205dfc7cf2b7c2b902c576529f6a75cae3f  ./.circleci/config.yml
 4fb33c335fd9a653786ccd4918b09d93f1eff78919d38fa2e45064c85982c8fb  ./.github/workflows/build-apk.yml
+4dd5857cc01f2aa06cc97d3c74949378fc4ebbc6c3cc567ebf9bf0910b02b435  ./.github/workflows/security-dependency-validation.yml
 35d51b623486a63a825aeffa712fe00e73c069ff4db4cb783affe14783203641  ./.gitignore
 9e90374820273fbe8dae31941a1f964ca83fd5584fd9e7a1196fdef06d95a782  ./AGENTS.md
-6e37f886efdb82b3718b8baef3f517fe8c2e0dd936ccf626978e9ce9759e3d9f  ./BUILD_STATUS.md
-c9a71627f90e135bc236740514c7005a946be504ad28b83b927bf0f196267ac0  ./CHANGELOG.md
+0585b6b6d1484a58704e9d126c37634d8f8662bce649bb4dc80c2b19b22def82  ./BUILD_STATUS.md
+8015bdc6fd2c7f9f31d0f79f0af49095ef7aba2314088939da1495e70f7bc2ce  ./CHANGELOG.md
 2aee5ab8aa8c837fab1d8597ae6d13bc61d2dffb0ac2ad8a969c397a8aace1f3  ./DEVELOPMENT_GOVERNANCE.md
 acebd2039c4511572de5cdd137232a245f9d238bb7947ef3848e21ccc2069828  ./DEVICE_ACCEPTANCE_CHECKLIST.md
 07e582e71b1c406ebcdd65bfb4012bc872453c9a55d2a6fc6cde9856a46d0aa3  ./FEATURE_AUDIT.md
@@ -16,7 +17,7 @@ e4c7b1fc1ac7c07efb6e766028c3a7427d18475813efd17b3548b85ebabac236  ./PRODUCT_GAP_
 ce2bcd53a712bd22e83da53d4a3961e3af299d3ee715e51f91898db29fa779c6  ./REMOTE_RUNNER_SETUP.md
 5f25ce047732d8fd048215a3a85e51b052c5346f687953187452e626d18a03be  ./ROADMAP.md
 28198a3da0cc621ec6804ca57bd0fa2e70c2a3df7439d9087f6c4e4b8cdb9b1b  ./TASKS.md
-fffd90afb3bac71a13f00aee813fbce642df5c8dece65df51d81fbbd091fbe70  ./app/build.gradle
+5237dd364e1a154154f3d86001824561f0ff78786a8a43520adc10c723e41075  ./app/build.gradle
 cf9961550854acab5317b4efa543fb1657e49e39b5de3f4a363565f85e2f704a  ./app/proguard-rules.pro
 97b317ecef3a48b16a90786ca24cfaba247ade229fe3ef99c5a66fffdbceca16  ./app/src/androidTest/java/app/memo/android/data/EncryptedStoreUpgradeTest.kt
 a5e79842ebe67ebc05c611b64e1a48a8a7e18f96dbd86bdaf40227dc68ba7413  ./app/src/main/AndroidManifest.xml
@@ -83,7 +84,7 @@ e33134b9bb949ebd4806d31d8c94b508956644d9b3b12cf4fa4c413d10779648  ./app/src/test
 6d9f0c9cb7fe89695f426e567e5ed782d05246a47de8fedddcd4ad86d8303f88  ./app/src/test/java/app/memo/android/ui/TalkRetryPolicyTest.kt
 37e2bc9ac428a67193eea44dd9223fa77bca9bc220d49e638cd31591282b63fe  ./app/src/test/java/com/synthos/runtime/engine/WorkflowPolicyTest.java
 21acd1687a0a9180acdd7ade75f2f3e378a4d229e71865ccf8ddb344c0c20bf7  ./build.gradle
-65d89e7226d918bcea5cf0e986e3f2d18f8e184ed28640e73c154486ff9d484a  ./core/build.gradle
+db24feacda06c873323e43a98f4c1172fda196ecb947d79dbc545863b914f551  ./core/build.gradle
 71bead65b0eb040e63e6cc17e4e0001b03cd0d570222127d294f35cda8d00b2a  ./core/src/main/kotlin/app/memo/android/automation/TaskRules.kt
 ff0fd84c7c2854420f9d0744a68ff223b96ff28f5bf08a6ee004cdd176064784  ./core/src/main/kotlin/app/memo/android/context/WorkspaceContextRetriever.kt
 9e83b69b59d9b25ff7d1fa4a8f369920a215f16d142c3c01b7bf17ec2abc3372  ./core/src/main/kotlin/app/memo/android/data/ActionApprovalLedger.kt
@@ -258,6 +259,7 @@ fb30851d631c4605c415554ac7e1a28bce4ca1c1565819bde2895d24510c3508  ./docs/handoff
 a43bdb5403b7dfbc4006c94c8ffa1b91c1a17482189e6ec8007d1431fd05fb87  ./docs/product/MEMO_PRODUCT_EXPERIENCE_V1.md
 4a60de680b9cc0ca4f23f6d2c118e811782956977ec413d5b70493bd66ed7f84  ./docs/product/MEMO_UX_RELIABILITY_AUDIT.md
 6c7958c5113d2d527587e38d6b27c322d261f2e2fcac0b7e72ac1e4e7cc49121  ./docs/security/CI_CREDENTIAL_BOUNDARIES.md
+099c1f80faca7fe0bdae45da361950837a29b256733cf0b415839fa8867c37bc  ./docs/security/DEPENDENCY_FINDING_CVE-2026-59171.md
 6d708f6010dde5db659f136d76cea60e0c4af4b0ca47ef576c18c857bf198a1e  ./docs/security/NATIVE_AUTOMATION_APPROVAL.md
 02d781a9cb6374c8a7bbd7f1915a443f7f7d456c43796e09e38915b844783ee0  ./docs/use-cases/sales-operations/01-account-discovery-and-research.md
 65cabe734230916b25c7448cefc8083a3a6415aab7f500fbfbfdf28fc35ae6b5  ./docs/use-cases/sales-operations/02-qualification-and-opportunity-hypotheses.md
@@ -276,4 +278,4 @@ d82dc17d418f2ce0b7f3b68b7304901400290e60aa3de8515fbfa8f2f617492d  ./gradle.prope
 a1453a88e5bc19e7b20a521b56d36acbaec90fc742b79fb49fca11b7ddda73af  ./remote-runner/tests/test_runner.py
 19280c23fb304e503d1037eb423b17d0a14dd2a6fbb3e916574f4c5be17dfebf  ./settings.gradle
 af82b8e9bc8cc7166cefb8f5b282aeb7bec2d7dd6db9fbf72d565502953bc642  ./tools/ci/circleci-android.sh
-da44d8c7b654b17f9e6dd0c25a8b8d5c2dde9ebb0c7d926da547c8dc783a33b9  ./tools/verify_source.py
+9b8f8261c96f2a0059d0e13e196e2d3d66dc331a66db4e5e834f61e7cc1e05b4  ./tools/verify_source.py
