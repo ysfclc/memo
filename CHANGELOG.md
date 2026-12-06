@@ -136,3 +136,9 @@ Retained from the integrated source branch: visible browser-based frontier consu
 - Persist the top-level destination, selected conversation, pending prompt, tool/work section and Talk draft across Activity recreation.
 - Reuse the existing USER message only after a recorded pre-response failure; cancellation, review pauses and partial execution remain distinct turns.
 - Keep the composer text until the final assistant response is durably persisted.
+
+
+## 6 December 2026 — JSON-java dependency security update
+
+- Updated the core runtime and app test `org.json:json` dependencies to upstream fixed release 20260814 for CVE-2026-59171.
+- Added a dedicated dependency-validation workflow and documented the core-to-app runtime dependency path with resolved-version checks across runtime and test classpaths.

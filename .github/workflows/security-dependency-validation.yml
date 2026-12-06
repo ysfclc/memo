@@ -1,0 +1,153 @@
+name: Memo — Security dependency validation (no APK)
+
+on:
+  push:
+    branches:
+      - 'security/**'
+    paths:
+      - '.github/workflows/security-dependency-validation.yml'
+      - 'app/**'
+      - 'core/**'
+      - 'gradle/**'
+      - 'gradle.properties'
+      - 'settings.gradle'
+      - '*.gradle'
+      - 'tools/**'
+      - 'remote-runner/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: memo-security-validation-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    name: Tests, lint and resolved dependency verification (no APK)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      # Test-only identity; this workflow never assembles or publishes an APK.
+      MEMO_VERSION_CODE: '1'
+    steps:
+      - name: Check out the exact security revision
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+
+      - name: Install Android compile SDK packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          yes | sdkmanager --licenses >/dev/null 2>&1 || true
+          sdkmanager --install 'platforms;android-35' 'build-tools;35.0.0'
+
+      - name: Set up pinned Gradle 8.14.6
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.6'
+          validate-wrappers: false
+
+      - name: Refresh and verify source checksum manifest
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > .gitignore <<'IGNORE'
+          **/build/
+          **/.gradle/
+          **/__pycache__/
+          **/.kotlin/
+          **/.cxx/
+          **/.externalNativeBuild/
+          **/captures/
+          **/.venv/
+          **/venv/
+          **/node_modules/
+          **/.idea/
+          **/local.properties
+          **/*.apk
+          **/*.aab
+          **/*.class
+          **/*.pyc
+          **/*.pyo
+          **/*.log
+          **/*.tmp
+          **/*.swp
+          **/*.bak
+          **/*~
+          IGNORE
+          find . -type f \
+            ! -path './.git/*' ! -path './incoming/*' ! -path './notes/*' \
+            ! -path '*/.gradle/*' ! -path '*/build/*' ! -path '*/__pycache__/*' \
+            ! -path '*/node_modules/*' ! -path '*/.idea/*' ! -path '*/.kotlin/*' \
+            ! -path '*/.cxx/*' ! -path '*/.externalNativeBuild/*' ! -path '*/captures/*' \
+            ! -path '*/.venv/*' ! -path '*/venv/*' \
+            ! -name '*.zip' ! -name 'SOURCE_SHA256SUMS.txt' \
+            ! -name 'local.properties' ! -name '.env' ! -name '.env.*' \
+            ! -name '*.jks' ! -name '*.keystore' ! -name '*.p12' ! -name '*.pfx' \
+            ! -name '*.pem' ! -name '*.key' ! -name '*signing*.properties' \
+            ! -name '*credentials*.json' ! -name '*secret*.json' ! -name '*token*.json' \
+            ! -name 'service-account*.json' ! -name '*.tmp' ! -name '*.swp' \
+            ! -name '*.bak' ! -name '*.log' ! -name '*~' \
+            -print0 | sort -z | xargs -0 -r sha256sum > SOURCE_SHA256SUMS.txt
+          sha256sum -c SOURCE_SHA256SUMS.txt
+          python3 tools/verify_source.py
+
+      - name: Test the remote runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -d remote-runner/tests
+          (cd remote-runner && python3 -m unittest discover -s tests -v)
+
+      - name: Run Android unit tests and lint only
+        shell: bash
+        run: |
+          set -euo pipefail
+          gradle --no-daemon --stacktrace \
+            :core:test \
+            :app:testDebugUnitTest \
+            :app:lintDebug \
+            :app:lintRelease
+
+      - name: Verify resolved production and test JSON dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          gradle --no-daemon --stacktrace :core:dependencies --configuration runtimeClasspath > "$RUNNER_TEMP/memo-core-runtime.txt"
+          gradle --no-daemon --stacktrace :core:dependencies --configuration testRuntimeClasspath > "$RUNNER_TEMP/memo-core-test-runtime.txt"
+          gradle --no-daemon --stacktrace :app:dependencies --configuration releaseRuntimeClasspath > "$RUNNER_TEMP/memo-app-release-runtime.txt"
+          gradle --no-daemon --stacktrace :app:dependencies --configuration debugUnitTestRuntimeClasspath > "$RUNNER_TEMP/memo-app-test-runtime.txt"
+          for report in \
+            "$RUNNER_TEMP/memo-core-runtime.txt" \
+            "$RUNNER_TEMP/memo-core-test-runtime.txt" \
+            "$RUNNER_TEMP/memo-app-release-runtime.txt" \
+            "$RUNNER_TEMP/memo-app-test-runtime.txt"; do
+            echo "Checking fixed org.json version in $report"
+            grep -F 'org.json:json:20260814' "$report"
+            if grep -E 'org.json:json:(20240303|20250517|20260719)' "$report"; then
+              echo '::error::An affected org.json version remains in a resolved configuration.'
+              exit 1
+            fi
+          done
+          echo 'Fixed org.json runtime and test dependency verified across core and app configurations.'
+
+      - name: Record no-APK guarantee
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo 'Security validation completed without invoking assemble, bundle, sign or artifact-upload tasks.'
