@@ -11,7 +11,6 @@ import java.util.UUID
 object AccessibilityCapturePolicy {
     const val KIND = "ACCESSIBILITY_CAPTURE"
     private const val MAX_CONTENT_CHARS = 15_000
-    private val packagePattern = Regex("^[A-Za-z0-9_]+(?:\\\\.[A-Za-z0-9_]+)+$")
 
     fun create(
         sourceLabel: String,
@@ -22,7 +21,10 @@ object AccessibilityCapturePolicy {
         val label = sourceLabel.trim().take(120)
         val packageName = sourcePackage.trim().take(240)
         require(label.isNotBlank()) { "The source app label is missing." }
-        require(packagePattern.matches(packageName)) { "The source app package is invalid." }
+        val packageSegments = packageName.split('.')
+        require(packageSegments.size >= 2 && packageSegments.all { segment ->
+            segment.isNotEmpty() && segment.all { it.isLetterOrDigit() || it == '_' }
+        }) { "The source app package is invalid." }
         require(content.isNotBlank()) { "The capture contains no accessible text." }
         require(capturedAt > 0L) { "The capture timestamp is invalid." }
 
