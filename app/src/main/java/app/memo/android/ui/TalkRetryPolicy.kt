@@ -30,16 +30,21 @@ internal fun shouldAppendTalkUserMessage(
                 it.createdAt >= lastUser.createdAt
         }
         .maxByOrNull { it.createdAt }
-    if (matchingRun != null) {
-        val safePreResponseFailure = matchingRun.status == "FAILED" &&
-            matchingRun.toolCalls == 0 &&
-            matchingRun.pendingApprovalCallId.isBlank()
-        if (!safePreResponseFailure) return true
-    }
+    val safePreResponseFailure = matchingRun != null &&
+        matchingRun.status == "FAILED" &&
+        matchingRun.toolCalls == 0 &&
+        matchingRun.pendingApprovalCallId.isBlank()
 
     val trailingMessages = messages.drop(lastUserIndex + 1)
-    val retryableFailure = trailingMessages.isEmpty() || trailingMessages.all { message ->
+    val onlyRecordedFailureMessages = trailingMessages.all { message ->
         message.role == "SYSTEM" && message.sourceType in RETRYABLE_TALK_FAILURE_TYPES
+    }
+    // Without a matching durable run record, any intervening system event is ambiguous.
+    // Fail closed rather than risk replaying a partially executed action.
+    val retryableFailure = if (matchingRun == null) {
+        trailingMessages.isEmpty()
+    } else {
+        safePreResponseFailure && onlyRecordedFailureMessages
     }
     return !retryableFailure
 }

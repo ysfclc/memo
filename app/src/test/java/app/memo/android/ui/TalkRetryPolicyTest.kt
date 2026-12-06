@@ -36,22 +36,23 @@ class TalkRetryPolicyTest {
     }
 
     @Test
-    fun samePromptAfterRecordedFailureReusesTheExistingUserMessage() {
+    fun samePromptAfterRecordedPreResponseFailureReusesTheExistingUserMessage() {
         val messages = listOf(
             message("USER", "Find the supplier"),
             message("SYSTEM", "The model request failed before a response.", "AGENT_FAILED")
         )
-        assertFalse(shouldAppendTalkUserMessage(messages, "Find the supplier"))
-        assertFalse(shouldAppendTalkUserMessage(messages, "  Find the supplier  "))
+        val safeFailure = run(status = "FAILED", toolCalls = 0)
+        assertFalse(shouldAppendTalkUserMessage(messages, "Find the supplier", "conversation-1", listOf(safeFailure)))
+        assertFalse(shouldAppendTalkUserMessage(messages, "  Find the supplier  ", "conversation-1", listOf(safeFailure)))
     }
 
     @Test
-    fun samePromptAfterErrorWithoutRunRecordCanBeRetriedWithoutDuplication() {
+    fun unmatchedErrorWithoutDurableRunRecordStartsANewTurn() {
         val messages = listOf(
             message("USER", "Find the supplier"),
             message("SYSTEM", "Network error", "AGENT_ERROR")
         )
-        assertFalse(shouldAppendTalkUserMessage(messages, "Find the supplier"))
+        assertTrue(shouldAppendTalkUserMessage(messages, "Find the supplier"))
     }
 
     @Test
