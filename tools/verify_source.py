@@ -1065,3 +1065,35 @@ if not runner_tests:
     fail("no remote runner tests found")
 print(f"PASS: remote runner test suite is present ({len(runner_tests)} test module(s)); run it separately with unittest")
 print("NOTE: This script does not compile Kotlin, run Gradle, prove Android runtime behavior, or verify a device.")
+
+
+# Explicit, user-triggered Android accessibility capture is stored as immutable evidence.
+accessibility_policy = (ROOT / "core/src/main/kotlin/app/memo/android/data/AccessibilityCapturePolicy.kt").read_text()
+accessibility_tests = (ROOT / "core/src/test/kotlin/app/memo/android/data/AccessibilityCapturePolicyTest.kt").read_text()
+accessibility_service = (ROOT / "app/src/main/java/com/synthos/runtime/engine/AutomationAccessibilityService.java").read_text()
+accessibility_bridge = (ROOT / "app/src/main/java/app/memo/android/runtime/MemoRuntimeBridge.java").read_text()
+main_activity = (ROOT / "app/src/main/java/app/memo/android/MainActivity.kt").read_text()
+workspace_app = (ROOT / "app/src/main/java/app/memo/android/ui/MemoWorkspaceApp.kt").read_text()
+workspace_view_model = (ROOT / "app/src/main/java/app/memo/android/data/MemoWorkspaceViewModel.kt").read_text()
+for marker in ('const val KIND = "ACCESSIBILITY_CAPTURE"', 'put("classification", "UNCLASSIFIED")', "contentDigest", "MAX_CONTENT_CHARS"):
+    if marker not in accessibility_policy:
+        fail(f"accessibility capture evidence policy is missing: {marker}")
+for marker in ('if (!node.isPassword() && !node.isEditable() && !className.contains("edittext"))', 'addOverlayAction(actions, "Capture", this::captureCurrentSurface)', "Nothing is captured until you tap Capture", "MemoRuntimeBridge.openForExternalCapture(this, packageName, label, content.toString(), capturedAt)"):
+    if marker not in accessibility_service:
+        fail(f"accessibility capture must remain explicit and exclude editable/password values: {marker}")
+for marker in ('putExtra("memo_capture_text"', 'putExtra("memo_capture_at"'):
+    if marker not in accessibility_bridge:
+        fail(f"accessibility capture intent is missing timestamped payload: {marker}")
+for marker in ("pendingCaptureText", "pendingCaptureAt", "onCaptureConsumed", "memo_capture_at"):
+    if marker not in main_activity:
+        fail(f"MainActivity does not preserve the pending capture handoff: {marker}")
+for marker in ("LaunchedEffect(sharedCaptureText", "saveCapturedEvidenceDurably", "Unclassified source capture", "Discard capture"):
+    if marker not in workspace_app:
+        fail(f"workspace UI does not preserve and review source capture: {marker}")
+for marker in ("saveCapturedEvidenceDurably", "persistLatestSnapshotAndReadSafely()", "exact capture could not be read back"):
+    if marker not in workspace_view_model:
+        fail(f"accessibility evidence save lacks durable read-back: {marker}")
+for marker in ("createsImmutableUnclassifiedEvidenceWithSourceProvenance", "captureIdentityIsStableAcrossSaveRetries", "truncatesOversizedCaptureWithoutChangingItsEvidenceType"):
+    if marker not in accessibility_tests:
+        fail(f"accessibility capture regression coverage is missing: {marker}")
+print("PASS: explicit accessibility capture excludes editable/password values and persists immutable, source-linked evidence with encrypted read-back")

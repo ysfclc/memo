@@ -142,3 +142,9 @@ Retained from the integrated source branch: visible browser-based frontier consu
 
 - Updated the core runtime and app test `org.json:json` dependencies to upstream fixed release 20260814 for CVE-2026-59171.
 - Added a dedicated dependency-validation workflow and documented the core-to-app runtime dependency path with resolved-version checks across runtime and test classpaths.
+
+
+## 6 December 2026 — Explicit accessibility source capture
+
+- Completed the user-tapped cross-app capture handoff into Memo's evidence ledger. Captures preserve source app/package/time, digest and unclassified status; editable/password values remain excluded.
+- Added encrypted read-back verification, retry/discard handling and tests for stable capture identity and bounded content.

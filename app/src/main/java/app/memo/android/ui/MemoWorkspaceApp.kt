@@ -149,6 +149,7 @@ import app.memo.android.data.AppSnapshot
 import app.memo.android.data.ArtifactExportPolicy
 import app.memo.android.data.ActivityRecord
 import app.memo.android.data.EvidenceRecord
+import app.memo.android.data.AccessibilityCapturePolicy
 import app.memo.android.data.MemoWorkspaceViewModel
 import app.memo.android.notifications.MemoNotificationCenter
 import com.synthos.runtime.engine.AutomationAccessibilityService
@@ -197,8 +198,13 @@ fun MemoWorkspaceApp(
     onLock: () -> Unit,
     sharedText: String? = null,
     sharedSubject: String? = null,
+    sharedCaptureText: String? = null,
+    sharedCaptureLabel: String? = null,
+    sharedCapturePackage: String? = null,
+    sharedCaptureAt: Long = 0L,
     initialWorkspace: String? = null,
     onSharedTextConsumed: () -> Unit = {},
+    onCaptureConsumed: () -> Unit = {},
     onInitialWorkspaceConsumed: () -> Unit = {}
 ) {
     val snapshot by viewModel.snapshot.collectAsState()
@@ -258,6 +264,8 @@ fun MemoWorkspaceApp(
     var encryptedImportPassphrase by remember { mutableStateOf("") }
     var showEncryptedImportDialog by remember { mutableStateOf(false) }
     var lastVisitedHost by remember { mutableStateOf("") }
+    var captureRetryCount by remember { mutableStateOf(0) }
+    var captureSaveError by remember { mutableStateOf<String?>(null) }
 
     fun snack(message: String) { scope.launch { snackbarHost.showSnackbar(message) } }
 
@@ -278,6 +286,59 @@ fun MemoWorkspaceApp(
                 }
             )
         }
+    }
+    LaunchedEffect(sharedCaptureText, sharedCaptureLabel, sharedCapturePackage, sharedCaptureAt, vaultReady, vaultError, captureRetryCount) {
+        val captured = sharedCaptureText.orEmpty()
+        if (captured.isBlank() || !vaultReady) return@LaunchedEffect
+        if (vaultError != null) {
+            captureSaveError = "The encrypted workspace is unavailable: $vaultError"
+            return@LaunchedEffect
+        }
+        val evidence = runCatching {
+            AccessibilityCapturePolicy.create(
+                sourceLabel = sharedCaptureLabel.orEmpty(),
+                sourcePackage = sharedCapturePackage.orEmpty(),
+                content = captured,
+                capturedAt = sharedCaptureAt.takeIf { it > 0L } ?: System.currentTimeMillis()
+            )
+        }.getOrElse { error ->
+            captureSaveError = error.message ?: "The accessibility capture is invalid."
+            return@LaunchedEffect
+        }
+        viewModel.saveCapturedEvidenceDurably(evidence).fold(
+            onSuccess = { saved ->
+                captureSaveError = null
+                evidenceDetail = saved
+                toolSection = ToolSection.EVIDENCE
+                tab = AppTab.BROWSER
+                onCaptureConsumed()
+            },
+            onFailure = { error ->
+                captureSaveError = error.message ?: "The capture could not be saved."
+            }
+        )
+    }
+
+    if (captureSaveError != null && !sharedCaptureText.isNullOrBlank()) {
+        AlertDialog(
+            onDismissRequest = {},
+            title = { Text("Capture not saved") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Memo has kept this capture pending in memory. It has not been classified or added to your records. Retry the encrypted save or discard this capture.")
+                    Text(captureSaveError.orEmpty(), color = MaterialTheme.colorScheme.error)
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    captureSaveError = null
+                    if (vaultError != null) lockWorkspace() else captureRetryCount++
+                }) { Text(if (vaultError != null) "Lock and retry" else "Retry save") }
+            },
+            dismissButton = {
+                TextButton(onClick = { captureSaveError = null; onCaptureConsumed() }) { Text("Discard capture") }
+            }
+        )
     }
     val browser = remember(viewModel, context) {
         BrowserSession(
@@ -1723,6 +1784,10 @@ private fun EvidenceCard(item: EvidenceRecord, onSelect: () -> Unit, onDelete: (
                 Text(formatDate(item.capturedAt), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Text(item.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            val captureSource = runCatching { org.json.JSONObject(item.metadata).optString("sourceLabel") }.getOrDefault("")
+            if (captureSource.isNotBlank()) {
+                Text("Captured from $captureSource", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             Text(item.summary.ifBlank { item.content.take(220) }, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis)
             Text(item.sourceUrl, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
@@ -1759,7 +1824,20 @@ private fun EvidenceDialog(
         title = { Text(if (editing) "Edit artifact" else evidence.title, style = MaterialTheme.typography.titleLarge) },
         text = {
             Column(modifier = Modifier.heightIn(max = 520.dp), verticalArrangement = Arrangement.spacedBy(MemoTokens.Spacing.xs)) {
-                Text("${evidence.kind} · ${formatDate(evidence.capturedAt)}${if (editable) " · v$revision" else ""}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                val captureMetadata = runCatching { org.json.JSONObject(evidence.metadata) }.getOrNull()
+                val isAccessibilityCapture = evidence.kind == AccessibilityCapturePolicy.KIND
+                Text(if (isAccessibilityCapture) "Unclassified source capture" else evidence.kind, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                Text("${formatDate(evidence.capturedAt)}${if (editable) " · v$revision" else ""}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                val captureSource = captureMetadata?.optString("sourceLabel").orEmpty()
+                if (captureSource.isNotBlank()) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("Captured from", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(captureSource, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface)
+                    }
+                }
+                if (captureMetadata?.optBoolean("truncated", false) == true) {
+                    Text("Capture was truncated to fit Memo's evidence limit.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                }
                 if (evidence.sourceUrl.isNotBlank()) Text(evidence.sourceUrl, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (editing) {
                     OutlinedTextField(titleDraft, { titleDraft = it.take(240) }, modifier = Modifier.fillMaxWidth(), label = { Text("Artifact title") }, singleLine = true)
@@ -1806,7 +1884,9 @@ private fun EvidenceDialog(
                     Row(horizontalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.fillMaxWidth()) {
                         TextButton(onClick = onCopy) { Icon(Icons.Rounded.Bookmark, null); Spacer(Modifier.width(4.dp)); Text("Copy") }
                         TextButton(onClick = { onExport(evidence) }) { Icon(Icons.Rounded.FileDownload, null); Spacer(Modifier.width(4.dp)); Text("Export") }
-                        TextButton(onClick = onOpenSource) { Icon(Icons.Rounded.OpenInNew, null); Spacer(Modifier.width(4.dp)); Text("Source") }
+                        if (evidence.sourceUrl.startsWith("https://")) {
+                            TextButton(onClick = onOpenSource) { Icon(Icons.Rounded.OpenInNew, null); Spacer(Modifier.width(4.dp)); Text("Source") }
+                        }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.fillMaxWidth()) {
                         if (editable) TextButton(onClick = { titleDraft = evidence.title; contentDraft = evidence.content; editing = true }) { Icon(Icons.Rounded.Edit, null); Spacer(Modifier.width(4.dp)); Text("Edit artifact") }
