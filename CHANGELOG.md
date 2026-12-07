@@ -148,3 +148,11 @@ Retained from the integrated source branch: visible browser-based frontier consu
 
 - Completed the user-tapped cross-app capture handoff into Memo's evidence ledger. Captures preserve source app/package/time, digest and unclassified status; editable/password values remain excluded.
 - Added encrypted read-back verification, retry/discard handling and tests for stable capture identity and bounded content.
+
+
+## 7 December 2026 — Safe Talk continuation
+
+- Added explicit continuation for eligible interrupted Talk runs. Memo preserves the original conversation and editable draft, records parent-run lineage, atomically persists the new user turn, and verifies encrypted read-back before starting a fresh run.
+- Continuation eligibility fails closed when an earlier approval is unresolved or an external side effect is uncertain. New continuations use fresh capability discovery and approvals; prior actions are never replayed.
+- Added regression coverage for continuation policy, atomic run starts, localization, Live handoff and real WebView submission safety.
+- Corrected the encrypted-store CI assertion to accept the AndroidJUnitRunner's non-zero aggregate test count (the suite now reports eight tests per phase). Exact-head build and install-over-existing verification are being rerun after the workflow correction.
