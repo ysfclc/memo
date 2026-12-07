@@ -141,6 +141,18 @@ class MemoLocalizationTest {
     }
 
     @Test
+    fun interruptedTalkContinuationLabelsAndReasonsTranslateInPolishAndTurkish() {
+        assertEquals("Kontynuuj w Rozmowie", MemoLocalization.translate("Continue in Talk", "PL"))
+        assertEquals("Talk'ta devam et", MemoLocalization.translate("Continue in Talk", "TR"))
+        assertTrue(MemoLocalization.translate(
+            "A capability may have started without a verified completion. Inspect its destination before continuing.", "PL"
+        ).contains("sprawdź miejsce docelowe"))
+        assertTrue(MemoLocalization.translate(
+            "A capability may have started without a verified completion. Inspect its destination before continuing.", "TR"
+        ).contains("hedefini inceleyin"))
+    }
+
+    @Test
     fun userContentAndUnknownStringsRemainUntouched() {
         val userText = "I met a person called Deniz at the event."
         assertEquals(userText, MemoLocalization.translate(userText, "TR"))
