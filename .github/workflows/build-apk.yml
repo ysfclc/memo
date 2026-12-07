@@ -746,7 +746,8 @@ jobs:
             adb shell am instrument -w -e phase "$phase" "$TEST_RUNNER" 2>&1 | tee "$output" | tee -a "$MEMO_BUILD_LOG"
             # AndroidJUnitRunner reports the aggregate count; this phase now contains
             # multiple focused migration/recovery cases, so do not pin the gate to one test.
-            if ! grep -Eq '^OK ([1-9][0-9]* tests?)
+            if ! awk '/^OK [(][1-9][0-9]* tests?[)]$/ { found=1 } END { exit !found }' "$output"; then
+              echo "::error::Encrypted-store instrumentation phase '$phase' did not report a non-zero passing test count."
               cat "$output"
               exit 1
             fi
