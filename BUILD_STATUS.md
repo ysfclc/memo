@@ -1,3 +1,43 @@
+# Current repository checkpoint — 11 December 2026
+
+This checkpoint supersedes the older "Current PR candidate — 27 November 2026" heading below for current-main status. Historical entries are retained as dated evidence.
+
+## Mainline inspected
+
+- Repository: `ysfclc/memo` (Memo Android; not Memo-2).
+- Default branch: `main`.
+- Inspected main commit: `4a3b3dcb7dc28c5e32cffac8bf6aff6d7fb1a93f` (7 December 2026).
+- Current package contract remains `app.memo.android`; debug package identity is separately configured by the Android build.
+- The current source includes the application-owned `MemoExecutionHost`, shared `AgentExecutionEngine`, runtime-validated `AgentCapabilityRegistry`, encrypted Talk event journaling, durable Work-node invocation journal, DAG readiness scheduler, and required-tool evidence contracts.
+- Required Work tools are represented separately from allowed grants. The current local-model artifact node contract requires a verified `workspace.save_artifact` invocation; browser navigation/open-observed-link nodes require corresponding capture evidence. The source verifier and JVM tests contain guards for these contracts.
+- This is implementation/source evidence, not proof of a complete cross-runtime agent or physical-device acceptance.
+
+## Latest mainline CI observation
+
+- Latest inspected build workflow: [run #1547](https://github.com/ysfclc/memo/actions/runs/47861144969), commit `4a3b3dcb7dc28c5e32cffac8bf6aff6d7fb1a93f`, push on 7 December 2026.
+- GitHub reports conclusion `failure`.
+- The preceding run #1546 on `5a7d630b8d71b94817c119f39486dbb43dbb6933` also reports `failure`.
+- The connected GitHub API returned zero jobs for run #1547, so this audit could not establish the failing job/step or root cause. Do not infer a signing, test, source-verifier or build failure without job logs.
+- No fresh successful exact-head main build was found in the inspected latest ten runs. No new APK, release signing or installable artifact is claimed.
+
+## Open work and review state
+
+- Open draft PR #10: UI/UX regression and state-continuity recovery.
+- Open draft PR #11: browser workflow reliability and generic research mode.
+- Open draft PR #15: explicit browser page capture sharing.
+- These branches are old relative to the inspected main head. They must be rebased/reconciled and independently validated before any merge decision; their historical CI claims do not validate current main.
+- The repository's binding invariants remain: one outcome-first Talk path, one shared dispatcher/lifecycle, real callable adapters only, exact approval for external side effects, durable evidence, postcondition verification and no automatic replay of uncertain writes.
+- Physical-device acceptance, complete cross-runtime scheduling/recovery, universal action control and full native capability coverage remain open.
+
+## Verification boundary
+
+This was a GitHub source/docs/CI metadata audit. No local checkout, Android SDK, emulator or physical device was available in this run. No unit test, lint, Gradle build, APK signing, install-over-existing or device acceptance was performed by this audit.
+
+## Next engineering action
+
+Retrieve the full job logs for main build run #1547 (and #1546 if needed), identify the first failing step, and fix that root cause on a focused branch. Do not add product features until the mainline verification pipeline is understood and green. Then reconcile the three stale draft PRs against current main without merging them automatically.
+
+
 # Current PR candidate — 27 November 2026
 
 ## M3.A4-S11 — Unify Work local-model execution with the shared Talk engine
