@@ -132,3 +132,54 @@ For each new material input, append a new entry:
 - Found and corrected a second source of redundant browser checkpoints: the capability registry had marked safe prompt preparation and the multi-chat orchestrator itself as approval-gated, while each actual send already has a separate exact-content approval.
 - browser.prepare_prompt and browser.run_multi_chat_workflow are now non-side-effect capabilities; browser.submit_prompt remains the approval-gated side effect. CapabilityCompiler now selects submit_prompt for external browser sends.
 - Added unit and source-verifier regression coverage. This does not close the wider cross-runtime checkpoint audit.
+
+
+---
+
+### INPUT-2026-12-11-001 — The ambition is an owned agentic environment, not a set of disconnected apps
+
+- **Date:** 2026-12-11
+- **Type:** REQUIREMENT / product-direction input
+- **User wording:**
+  > I just realized. In short, with memo, trader, BusyBee and all, I was trying to build what muse, dots, grok bot and similar tools were doing, but not limiting myself to paid ais and browser only, I wanted to do it with local ai, proper environment, proper runtime (for model size).
+- **Preserved meaning:** The long-term ambition is a personal agentic environment with local-first intelligence, model-appropriate inference runtimes, a real computer/execution environment and the ability to do work beyond a paid AI website/browser. Existing product contracts and individual project identities remain distinct.
+- **Scope boundary:** This does not silently change Memo's current Android-first product target or approve a desktop rewrite. It does not merge Memo, Trader, BusyBee or any other product into one app.
+- **Related:** ARCH-001; Product Contract §§1–5; new research synthesis in `docs/research/2026-12-11-agentic-environment-comparative-synthesis.md`.
+- **Status:** Active product direction; architecture choices remain open where not explicitly decided.
+
+### INPUT-2026-12-11-002 — Learn from products; do not copy their code
+
+- **Date:** 2026-12-11
+- **Type:** REQUIREMENT / CONSTRAINT
+- **User wording:**
+  > No, stop buudkgin for a second, and start learning. Deeply analyse these tools. Properly. And bring back more data, Architecture. Then compare with what I established, then merge them. And then, make sure you take the best parts.
+  >
+  > We learn from them we don't have to steal the code.
+  >
+  > And take your notes to memo for now. If I see improvement, I'll take that to other repos.
+- **Preserved meaning:** Research the products and public implementation evidence deeply; extract useful product and architecture lessons; compare those with Memo's user-approved intent/invariants; produce an original Memo synthesis. Source-code inspection is permitted for reverse engineering and learning, but copying code is not the task.
+- **Scope boundary:** This work package is documentation/research only. Memo is the first repository to receive the notes. Do not change other repositories or treat the proposal as an approved implementation plan until the user reviews it.
+- **Related:** GOV-001; ARCH-001; research synthesis and product identity boundaries documents.
+- **Status:** Active; this research pass is recorded in Memo.
+
+### INPUT-2026-12-11-003 — Build and run small applications inside Memo
+
+- **Date:** 2026-12-11
+- **Type:** REQUIREMENT
+- **User wording:**
+  > I also wanna be able to build small apps inside the tool itself, just like muse does.
+- **Preserved meaning:** The user must be able to describe a small app, have Memo build a working interactive application and then use that application inside Memo. The result must be runnable, not merely code text, a mock-up or a static artifact.
+- **Scope boundary:** This is a Studio capability within Memo's existing product surfaces and shared execution architecture. It does not authorize an unrestricted code runner, automatic access to Memo secrets/other apps, a new agent engine, app marketplace or external publishing without separate approval.
+- **Related:** MEMO-STUDIO-002; Product Contract §3 Studio; comparative research §6.5.
+- **Status:** specified.
+
+### INPUT-2026-12-11-004 — Preserve the identity of every separate product
+
+- **Date:** 2026-12-11
+- **Type:** REQUIREMENT / CONSTRAINT
+- **User wording:**
+  > And make sure you remember the product in each app.
+- **Preserved meaning:** When working in one repository, preserve that product's own purpose and constraints. Shared architecture or reusable technology must not cause Memo, Trader, BusyBee, QRKey, EBO/Juicer or other projects to be reinterpreted as the same product.
+- **Scope boundary:** The current change records context in Memo only. It does not update or redefine any other project's repository contract. Where the product identity is not known well enough, record it as unknown rather than inventing it.
+- **Related:** `docs/product/PRODUCT_IDENTITY_BOUNDARIES.md`; GOV-001/GOV-002.
+- **Status:** Active.
