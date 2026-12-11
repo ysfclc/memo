@@ -40,3 +40,14 @@ This log records material product and engineering decisions. Add dated entries; 
 - **Scope:** This decision does not require every task to use an LLM, does not require multi-agent orchestration by default, does not grant arbitrary tool access, and does not claim all modalities/providers already exist.
 - **Status:** Active; changes to these invariants require the user's explicit product decision.
 
+
+
+## 2026-12-11 — RESEARCH-001: Comparative agentic-environment research recorded
+
+- **Decision:** Record a source-grounded study of Muse, OpenAI Dots, Grok Bot, Ashhart OpenBOT, Jccrump OpenBot and CopilotKit OpenBot, compare them with Memo's binding product contract/source baseline, and preserve cross-project product identities in Memo.
+- **User constraint:** Learn from the systems; do not copy their code. Memo is the first repository receiving these notes. Other repositories are out of scope until the user chooses to carry the work forward.
+- **Important scope:** The architecture in `docs/research/2026-12-11-agentic-environment-comparative-synthesis.md` is an original **proposal**, not a new user-approved implementation architecture. It does not supersede the Android-first Product Contract or ARCH-001 and does not authorize a platform rewrite or parallel execution engine.
+- **Requirement recorded:** The user explicitly requested small interactive apps that can be built and run inside Memo. This is tracked separately as MEMO-STUDIO-002. App-building must remain within Studio and the existing shared execution/capability/policy architecture.
+- **Product boundary:** `docs/product/PRODUCT_IDENTITY_BOUNDARIES.md` records the distinct purposes currently known for Memo, Trader, BusyBee, QRKey, EBO/Juicer, VaultOS and Locco; uncertain definitions remain explicitly unknown.
+- **Consequences:** No competitor code was copied; no Memo implementation source, runtime behavior, application ID, data schema or signing configuration was changed in this research work package. Review the synthesis before creating implementation tasks.
+- **Status:** Research recorded; architecture proposal awaiting user review.

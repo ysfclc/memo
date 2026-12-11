@@ -83,10 +83,16 @@ Job search and CRM are workflows/views over this shared graph, not separate data
 
 - Private, editable, versioned artifacts generated from selected context and evidence.
 - Career documents, CVs, cover letters and job-specific applications; research reports; plans and proposals; notes and other documents; content drafts and media as capabilities mature.
+- **Small interactive applications are also Studio deliverables.** The user can describe an app in Talk, have Memo build it, then open and use the working app inside Memo. A code listing, mock-up or screenshot alone does not satisfy this requirement.
+- A generated app has versioned source, a declared data model/schema, persistent user-owned app data, an interactive preview/runtime, and visible build/test/verification status. The user can iterate on it through ordinary conversation and inspect its revision history.
+- Generated apps run in an isolated app runtime. They do not inherit access to Memo's vault, provider credentials, other project files, network or Android capabilities. Any required file, network, connector or device operation is declared as a scoped capability and is mediated by Memo's existing capability registry and policy/approval boundary.
+- Creating a private local app is distinct from publishing, sharing, installing or connecting it to external services. Those external actions require their own destination-aware preview and explicit approval.
 - Self Model is a user-owned factual profile used as an evidence-controlled source—not a generic profile dashboard.
 - Every factual claim about the user must be supported by an approved fact or explicitly marked for confirmation.
 - Editing, revision comparison, export and artifact provenance are first-class.
 - Publishing, submitting or syncing externally is a separate action with a complete preview, destination and explicit content-bound approval. Track a verified receipt and later metrics where supported.
+
+**Architecture note:** app building is a capability within the existing Talk → shared execution engine → capability/runtime path, with the result managed in Studio. It must not introduce a separate planner, execution engine, permissions model or primary product surface. See the [comparative agentic-environment research](research/2026-12-11-agentic-environment-comparative-synthesis.md) for a non-binding architecture proposal.
 
 Settings, model management, capability management, permissions and diagnostics are supporting controls. They must not displace these four surfaces.
 
