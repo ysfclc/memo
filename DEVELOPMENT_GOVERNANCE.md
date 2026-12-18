@@ -30,6 +30,37 @@ When records conflict, resolve them in this order:
 A source file, screen, mock, prototype, fixture or old completion marker does not override the product contract. A task is not complete merely because a related class or UI exists.
 
 ### Change control
+### Binding classification: defect, requirement, enhancement or idea
+
+Every new user observation, complaint, correction, request or suggestion must be classified before it becomes implementation work. User feedback is important evidence and direction; it is not, by itself, authorization to add a feature or change the current phase.
+
+| Class | Meaning | Required response |
+|---|---|---|
+| **Defect / regression** | Existing accepted behaviour is broken, incorrect, unsafe or has regressed. | Reproduce it, identify the violated existing requirement/contract, fix the smallest responsible cause, and add a regression test. Do not add product scope. |
+| **Unimplemented accepted requirement** | The behaviour is already promised by the Product Contract, a locked phase, or an approved requirement but is missing or incomplete. | Track it against its existing requirement ID and phase. Do not relabel it as a new feature. |
+| **Enhancement / new capability** | A new outcome or behaviour is being proposed that is not already required. | Record it as a candidate only. Assess mission fit, dependencies, security, cost, phase fit and trade-offs. It enters the roadmap only after explicit user approval and a stable requirement/acceptance definition. |
+| **Idea / observation / question** | Feedback, exploration, a possible solution, or an unclear statement of intent. | Understand and discuss it. Do not create a task, alter architecture or write code until its intended outcome and classification are clear. |
+| **Architecture conflict / systemic blocker** | The requested change or discovered defect cannot be safely handled within the locked architecture or phase. | Stop at the boundary. Present evidence, impact and the smallest viable decision. Do not silently bypass an invariant or expand scope. |
+
+**Defect-fix rules**
+- A bug fix restores an already intended behaviour; it does not create a new behaviour, screen, workflow, abstraction or capability unless that change is strictly necessary to restore the contract.
+- Reproduce the defect against the current source and record the violated requirement, accepted behaviour or invariant before editing.
+- Make the smallest safe change. Preserve unrelated behaviour, data, navigation, permissions, architecture and user workflows.
+- Add a test that fails before the fix and passes after it; run relevant neighbouring regression tests.
+- Do not hide a defect by weakening/removing a requirement, suppressing a test, changing expected behaviour, replacing real execution with a mock, or marking the area unsupported.
+- If the correct fix requires a broader refactor or a change to an accepted contract, stop and propose that separately. Do not bundle it into a routine bug fix.
+- Existing P0 safety, security, data-loss and core-flow defects may be fixed immediately, but the fix still follows the same minimal-scope and evidence rules.
+
+**Feature-admission rules**
+- A new idea never automatically enters the active phase, sprint, task ledger or implementation branch.
+- Before admission, state the user outcome, why existing capabilities cannot already satisfy it, the requirement it supports, phase fit, non-goals, dependencies, risks, acceptance evidence and what must be delayed or displaced.
+- Require explicit user approval for a new material requirement, a changed acceptance criterion, a phase change, or any reduction/change to a non-negotiable.
+- Keep unapproved ideas in a clearly labelled candidate/backlog state. Do not implement them speculatively.
+- Do not reopen, reorder or expand a locked phase because of incidental feedback. Change the phase only through a recorded decision that explains the impact on existing commitments.
+- When the user says something ambiguous, ask one focused question or offer a classification; never guess that it means "build a feature".
+
+This classification is mandatory for every contributor and every work package. The default is **preserve the contract, fix defects without scope expansion, and defer new capabilities until explicitly admitted**.
+
 
 - Never silently delete, narrow, rename away or weaken a product requirement.
 - If a requirement changes, add a dated decision with the old requirement ID, new wording, reason, impact and user approval where the change reduces scope or changes a non-negotiable.
