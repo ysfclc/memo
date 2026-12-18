@@ -5,6 +5,50 @@
 **Base:** `main` at `4a3b3dcb7dc28c5e32cffac8bf6aff6d7fb1a93f`  
 **Authority:** This document operationalizes the 11 December comparative research synthesis. It does not replace the Product Contract or AI Execution Invariants. If a conflict exists, the user's latest explicit direction and binding execution invariants govern.
 
+## 0. Phase 0 — Architecture, preservation and feasibility lock
+
+**Purpose:** establish an evidence-backed baseline for the next Memo implementation without losing, prematurely replacing or blindly carrying forward existing work.
+
+### Binding preservation principle
+
+**Preserve before replacing. Inspect before rebuilding. Reuse before introducing duplication. Refactor only when justified. Never discard existing functionality without an explicit decision and evidence.**
+
+The existing Memo implementation is a toolbox and a source of recoverable product work—not disposable scaffolding and not an architecture that every future component must inherit unchanged.
+
+### Required treatment of existing work
+
+1. Preserve the complete existing source history and establish a clearly identified, immutable recovery point before structural changes. Use Git history plus a named archive tag or equivalent protected reference; do not copy the whole codebase into a second active product.
+2. Keep the existing implementation available as the reference toolbox. Do not delete, overwrite, mass-migrate or rewrite existing modules as part of the assessment.
+3. Build an evidence-backed inventory of significant modules, capabilities, data stores, runtimes, tests, build configuration and user-facing behaviours.
+4. Classify each relevant component:
+   - **Reuse:** proven behaviour and architecture fit; integrate with minimal change.
+   - **Adapt:** useful implementation that needs a bounded change to satisfy the new contract.
+   - **Extract:** valuable logic can be separated from unsuitable coupling or lifecycle assumptions.
+   - **Replace:** the capability is required, but the implementation cannot safely or reliably meet the contract.
+   - **Retire:** no longer required, duplicated, unsafe or incompatible; retirement needs an explicit rationale and must preserve recoverability.
+   - **Unverified:** insufficient source, test or runtime evidence; do not treat as reusable or broken until investigated.
+5. For each decision, record the component/path, current behaviour, evidence, dependencies, data/security implications, target contract, decision rationale and follow-up work.
+6. Reuse existing engines, stores, journals, policies, adapters and UI wherever they satisfy the accepted contracts. Do not create parallel engines or sources of truth.
+7. Do not treat the archive as a second live branch for feature development. New implementation belongs to the active architecture branch; the archive is consulted for recovery, comparison and selective extraction.
+8. A defect discovered during assessment remains a defect against the existing accepted behaviour. Fix it under the defect-fix rules; do not use it to smuggle in a redesign. A new capability remains outside scope until explicitly approved.
+9. Preserve app identity, signing assumptions, encrypted data, keys, storage paths and user data. Any migration or retirement that could affect them requires a separate reviewed migration and rollback plan.
+
+### Phase 0 deliverables
+
+- **P0.1 — Recovery point:** exact source SHA, named archive reference, repository state and proof that the reference is retrievable.
+- **P0.2 — Baseline:** current build/CI/test status, exact commands and results, known limitations and any unavailable device evidence.
+- **P0.3 — Source map:** architecture/module map showing ownership, dependencies, data stores, runtime boundaries and entry points.
+- **P0.4 — Capability inventory:** capability-by-capability classification (reuse/adapt/extract/replace/retire/unverified), with evidence and rationale.
+- **P0.5 — Data and security map:** sensitive data, encryption/key ownership, permissions, network boundaries, external side effects and migration risks.
+- **P0.6 — Gap and dependency register:** what the target architecture requires, what already exists, what is missing, what is defective and what blocks the Phase 1 vertical slice.
+- **P0.7 — Phase 1 work package:** bounded implementation sequence, requirement links, regression coverage, acceptance evidence and rollback plan. No Phase 1 code is authorized merely by completing the inventory.
+
+### Phase 0 exit gate
+
+Phase 0 is accepted only when the recovery point is verified; the baseline is reproducible or its blockers are explicitly recorded; relevant source and capability inventories are evidence-backed; every major reuse/replacement decision has a rationale; data/security and migration risks are visible; and the Phase 1 work package is ready for explicit authorization.
+
+**Phase 0 does not require rewriting, deleting or integrating code.** Its success is knowing what we already have, what can be trusted, what should be reused, and what genuinely needs to be built. No Phase 1 implementation begins before this gate is accepted.
+
 ## 1. Mission
 
 **Memo is a machine that enables local AI to perform useful, verifiable work across the web and Android applications, and to create and operate its own small applications.**
@@ -124,7 +168,7 @@ Only Phase 1 is detailed and open for implementation. Later phases are direction
 
 | Phase | Outcome | Exit proof |
 |---|---|---|
-| 0 — Architecture and feasibility lock | Adopt this architecture, baseline current source, record platform constraints and define acceptance | Approved architecture record, source map, risk/threat model and phase acceptance |
+| 0 — Architecture, preservation and feasibility lock | Preserve the existing implementation as a recoverable toolbox; establish source/test baseline, map capabilities and dependencies, assess risks, and prepare the Phase 1 work package | Verified recovery point, reproducible/recorded baseline, evidence-backed source and capability inventories, data/security map, reuse decisions and approved Phase 1 work package |
 | 1 — Local-first execution kernel | One app-owned host connects the current local model, shared engine, browser and a bounded Android app runtime | One Talk request completes a real local-only web-to-app task with verified state, evidence, approval and Live visibility |
 | 2 — Studio mini-app builder | Local AI creates, tests, launches and revises interactive apps in Studio | A user-described app runs interactively, persists data, survives app restart and has a version/test/permission record |
 | 3 — Model Manager expansion | Add truthful model discovery, capability profiling, resource-aware routing and optional user-owned local host | At least two local inference backends can be inspected/selected by real capability and resource readiness; no silent remote fallback |
