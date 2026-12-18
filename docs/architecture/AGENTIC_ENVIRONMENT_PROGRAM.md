@@ -288,6 +288,40 @@ Before any implementation, verify:
 
 If any condition fails, stop and redesign the slice before coding.
 
+### 8.1 Binding change-control protocol
+
+This programme is governed by `DEVELOPMENT_GOVERNANCE.md` and `AGENTS.md`. The following rules apply to every future Memo session, contributor and implementation phase.
+
+**Classify every input before creating work.** A user observation, complaint, correction, request or idea is not automatically a feature request. Classify it as one of:
+- **Defect/regression:** accepted behaviour is broken. Restore that behaviour with the smallest safe fix and a regression test; do not add scope.
+- **Accepted requirement not yet implemented:** track and implement the existing requirement within its authorized phase.
+- **New enhancement/capability:** keep it as a candidate until mission/phase fit, trade-offs, stable requirement ID, acceptance evidence and explicit user approval are recorded.
+- **Idea/observation/question:** discuss and clarify; create no implementation task by assumption.
+- **Architecture conflict/systemic blocker:** stop, provide evidence and propose a separate decision; never bypass an invariant.
+
+**Bug-fix boundary**
+1. Reproduce the issue against the current branch and identify the existing requirement, accepted behaviour or invariant being violated.
+2. Make the smallest change that restores that behaviour.
+3. Preserve all unrelated product behaviour, data, permissions, navigation, architecture and phase commitments.
+4. Add a regression test that demonstrates the defect and proves the correction; run relevant neighbouring tests.
+5. Never resolve a bug by deleting or weakening requirements, suppressing tests, replacing real behaviour with a mock, or silently changing the expected product.
+6. If the correct repair needs a wider refactor or changes an accepted contract, stop and submit that as a separate proposal. Do not bundle a feature or redesign into the defect fix.
+
+**Feature-admission boundary**
+1. New ideas stay outside the active phase and implementation queue by default.
+2. Before admission, document the user outcome, why current capabilities are insufficient, mission alignment, phase fit, non-goals, dependencies, risks, cost, displaced work and measurable acceptance evidence.
+3. Obtain explicit user approval for every new material requirement, phase change, acceptance-criteria change or modification to a non-negotiable.
+4. Record the decision and stable requirement ID before implementation. Unapproved ideas remain candidates, not commitments.
+5. User feedback may correct our understanding of the existing product without changing scope. Do not interpret every sentence as an instruction to build.
+
+**Phase stability**
+- The current phase and its exit gate remain binding. Do not skip ahead or mix later-phase capabilities into the current implementation to make a demonstration look more impressive.
+- Fixing a defect in existing accepted functionality is not permission to reopen the roadmap.
+- If a defect blocks the current phase, fix the blocker narrowly. If it reveals an architectural contradiction, stop for a decision rather than improvising a new architecture.
+- Every work package states its classification, requirement IDs, scope, non-goals and regression obligations before code changes.
+
+**Default operating rule:** preserve what is already accepted; fix what is broken without expanding scope; admit new capabilities only through explicit change control. This is binding, not advisory.
+
 ## 9. Source alignment
 
 This program operationalizes:
