@@ -88,7 +88,7 @@ The current-main commit has recent Android workflow runs, but the available job 
 | [Run #1567](https://github.com/ysfclc/memo/actions/runs/50402625345) | 1567 | 4a3b3dcb… | failure | GitHub job-list response returned zero jobs |
 | [Run #1559](https://github.com/ysfclc/memo/actions/runs/50309377698) | 1559 | 4a3b3dcb… | failure | GitHub job-list response returned zero jobs |
 
-The combined commit status exposed a Vercel success context, not a successful Android build. GitHub's check-run lookup also returned zero check runs. The failing job/step and root cause are therefore **UNVERIFIED**. Do not infer the cause or treat these runs as passing.
+The combined commit status exposed a Vercel success context, not a successful Android build. GitHub's check-run lookup also returned zero check runs. Both runs expose zero retained workflow artifacts; the workflow-log endpoint returned 404 and the attempt job-list endpoint returned zero jobs. The failing job/step and root cause are therefore **UNVERIFIED**. Do not infer the cause or treat these runs as passing.
 
 A useful historical reference is merged PR #37: its recorded exact-head Actions run #1461 on **010c14f4629709fce5a75a3a21cdd738466ba885** passed source invariants, remote-runner tests, Android unit tests, lint, debug/release assembly, APK identity/signature checks and emulator install-over-existing encrypted-store preservation. This is evidence for that earlier commit, not for current main.
 
