@@ -69,6 +69,24 @@ This classification is mandatory for every contributor and every work package. T
 - Every implementation task references one or more requirement IDs. Engineering tasks may support several requirements; each requirement retains its own acceptance criteria.
 - A temporary deferral is not a product-scope deletion. Record the reason, dependencies, risk and revisit condition.
 
+## Existing implementation preservation and reuse
+
+The existing implementation must be treated as a recoverable toolbox, not disposable scaffolding and not a design that every new component must inherit unchanged.
+
+**Binding principle:** Preserve before replacing. Inspect before rebuilding. Reuse before introducing duplication. Refactor only when justified. Never discard existing functionality without an explicit decision and evidence.
+
+Before substantial architectural implementation:
+- Establish and verify a named immutable recovery point using Git history and a protected tag or equivalent reference.
+- Keep existing source and history intact during assessment. Do not mass-delete, overwrite or rewrite modules as a cleanup exercise.
+- Inventory relevant source modules, capabilities, data stores, runtimes, tests, build configuration and user-facing behaviour.
+- Classify each component as reuse, adapt, extract, replace, retire or unverified. Attach source/test/runtime evidence and rationale.
+- Map dependencies, ownership, data flows, permissions, secrets, network boundaries, external side effects and migration risks.
+- Reuse existing engines, stores, journals, policies and adapters when they satisfy accepted contracts. Do not create parallel sources of truth.
+- Record explicit retirement/replacement rationale and preserve a recovery path. Protect app identity, signing, encrypted data, keys and storage paths.
+- Keep defect fixes minimal and separate from architectural redesign. New capabilities require normal explicit feature admission.
+
+An archive is a recovery and inspection reference, not a second active development branch. New implementation belongs to the authorized active branch and consumes only components that have passed the reuse assessment.
+
 ## 3. Required status vocabulary
 
 | Status | Meaning |
