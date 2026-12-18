@@ -11,6 +11,11 @@ These instructions apply to every human or AI contributor working in this reposi
 5. `docs/DECISION_LOG.md` and the latest session checkpoint — decisions and current state.
 
 ## Hard stops
+- **Classify before acting.** Every user observation/request must first be classified as a defect/regression, an already accepted but unimplemented requirement, a proposed enhancement, an idea/question, or an architecture conflict. Feedback is not automatic feature authorization.
+- **Bug fixes do not expand scope.** Restore the existing accepted behaviour with the smallest safe change; preserve unrelated behaviour and add a regression test. Do not add screens, workflows, capabilities or redesigns under a bug-fix label. If a wider change is genuinely necessary, stop and propose it separately.
+- **No automatic feature intake.** A new capability remains a candidate until its mission/phase fit, trade-offs, requirement ID, acceptance evidence and explicit user approval are recorded. Do not silently add it to the active phase or displace locked work.
+- **Do not reinterpret user feedback as a build instruction.** Understand the intended outcome first. If ambiguous, ask one focused question. Never turn an observation, complaint, question or possible solution into code by assumption.
+- **Locked phase discipline.** Work only on the currently authorized phase and its accepted requirements. Do not skip gates, broaden scope, reorder milestones or change non-negotiables without a recorded user-approved decision.
 
 - **One intent path.** Every tool-using request from Talk must enter the same provider-agnostic execution loop and shared capability dispatcher. Do not build another route for a new example or modality.
 - **Outcome, not category.** The user states what they want. Memo discovers the needed capabilities. Never turn examples into keyword domains, fixed workflows, templates, mandatory mode selectors or dedicated primary screens.
