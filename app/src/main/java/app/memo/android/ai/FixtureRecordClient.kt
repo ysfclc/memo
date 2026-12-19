@@ -5,8 +5,9 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
 
-/** Transport only. The caller must enforce the canonical approval ledger before create.
- * No adapter is registered until the approval and evidence contract is integrated.
+/** Bounded transport for the signature-protected fixture provider.
+ * The create operation is called only by FixtureRecordCreateAdapter after the canonical
+ * approval has been durably consumed; this client never creates its own approval path.
  */
 internal class FixtureRecordClient(context: Context) {
     private val context = context.applicationContext
