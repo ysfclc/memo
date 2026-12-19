@@ -24,10 +24,14 @@ public final class FixtureActivity extends Activity {
         heading.setText("Memo fixture records");
         heading.setTextSize(22);
         list.addView(heading);
-        try (Cursor c = db.getReadableDatabase().query("records", new String[]{"id","value","source","invocation"}, null, null, null, null, "id DESC")) {
+        try (Cursor c = db.getReadableDatabase().query("records", new String[]{"id","value","source","invocation","source_evidence_id","source_digest"}, null, null, null, null, "id DESC")) {
             while (c.moveToNext()) {
                 TextView item = new TextView(this);
-                item.setText("Record " + c.getLong(0) + "\n" + c.getString(1) + "\n" + c.getString(2) + "\n" + c.getString(3));
+                item.setText("Record " + c.getLong(0) + "\nValue: " + c.getString(1) +
+                    "\nSource URL: " + c.getString(2) +
+                    "\nInvocation: " + c.getString(3) +
+                    "\nMemo evidence: " + c.getString(4) +
+                    "\nSource SHA-256: " + c.getString(5));
                 item.setPadding(0, 20, 0, 20);
                 list.addView(item);
             }
