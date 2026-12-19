@@ -54,7 +54,8 @@ object MemoWorkspaceAgentTools {
         sourceMessageId: String,
         sourceExcerpt: String,
         browser: BrowserSession? = null,
-        includeBrowserPageContent: Boolean = false
+        includeBrowserPageContent: Boolean = false,
+        includeFixtureAppApi: Boolean = false
     ): List<AgentCapabilityAdapter> = buildList {
         if (includeWorkspaceSearch) add(WorkspaceSearchAdapter(viewModel, contextCandidates))
         add(SaveNoteAdapter(viewModel))
@@ -74,7 +75,7 @@ object MemoWorkspaceAgentTools {
                 add(BrowserCaptureAdapter(browser, viewModel, sourceConversationId, sourceMessageId, browserScope))
                 add(BrowserPromptResponseAdapter(browser, viewModel, sourceConversationId, sourceMessageId, sourceExcerpt, browserScope))
                 add(BrowserOpenObservedLinkAdapter(browser, browserScope))
-                add(
+                if (includeFixtureAppApi) add(
                     FixtureRecordCreateAdapter(
                         viewModel = viewModel,
                         sourceConversationId = sourceConversationId,
@@ -84,6 +85,9 @@ object MemoWorkspaceAgentTools {
                     )
                 )
             }
+        }
+        if (includeFixtureAppApi) {
+            add(FixtureRecordReadAdapter(FixtureRecordClient(viewModel.getApplication())))
         }
     }
 
@@ -346,6 +350,66 @@ object MemoWorkspaceAgentTools {
                 verified = verified,
                 description = if (verified) "The settled visible WebView URL and title match Memo's navigation result." else "The visible browser state no longer matches the navigation result.",
                 evidenceReference = evidence
+            )
+        }
+    }
+
+    private class FixtureRecordReadAdapter(
+        private val fixture: FixtureRecordClient
+    ) : AgentCapabilityAdapter {
+        override val definition = AgentToolDefinition(
+            id = "android.fixture.read_record",
+            description = "Read one existing record from the controlled Memo Fixture app by its exact invocation key. This is read-only and exposes only the fixture's bounded record fields.",
+            inputSchemaJson = """{"type":"object","properties":{"invocationKey":{"type":"string","minLength":1,"maxLength":200}},"required":["invocationKey"],"additionalProperties":false}""",
+            executionClass = AgentToolExecutionClass.READ_ONLY,
+            runtimeId = "runtime.android.app_api"
+        )
+
+        override fun isAvailable(): Boolean = fixture.canRead()
+
+        override suspend fun invoke(arguments: JSONObject, invocation: AgentToolInvocation): AgentToolResult {
+            val key = arguments.getString("invocationKey").trim()
+            require(key.isNotBlank() && key.length <= 200 && key.indexOf('\u0000') < 0) {
+                "The fixture invocation key is invalid."
+            }
+            val record = fixture.read(key)
+                ?: return AgentToolResult(AgentToolStatus.FAILED, "No fixture record exists for that invocation key.", "Fixture record not found.")
+            val output = JSONObject()
+                .put("recordId", record.id)
+                .put("invocationKey", record.invocation)
+                .put("value", record.value)
+                .put("sourceUrl", record.source)
+                .toString()
+            return AgentToolResult(
+                AgentToolStatus.SUCCEEDED,
+                "Read a record from Memo Fixture: $output",
+                "Read fixture record ${record.id}.",
+                "fixture-record:${record.id}"
+            )
+        }
+
+        override suspend fun verifyPostcondition(
+            arguments: JSONObject,
+            invocation: AgentToolInvocation,
+            result: AgentToolResult
+        ): AgentToolPostconditionVerification {
+            val key = arguments.optString("invocationKey").trim()
+            val record = runCatching { fixture.read(key) }.getOrNull()
+            val expected = record?.let {
+                JSONObject()
+                    .put("recordId", it.id)
+                    .put("invocationKey", it.invocation)
+                    .put("value", it.value)
+                    .put("sourceUrl", it.source)
+                    .toString()
+            }.orEmpty()
+            val verified = isAvailable() && record != null &&
+                result.evidenceReference == "fixture-record:${record.id}" &&
+                result.output.contains(expected)
+            return AgentToolPostconditionVerification(
+                verified,
+                if (verified) "The exact fixture record was independently queried again." else "Fixture read result could not be independently confirmed.",
+                result.evidenceReference
             )
         }
     }
