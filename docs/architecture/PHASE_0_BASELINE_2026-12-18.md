@@ -272,9 +272,9 @@ The controlled fixture must be the first native-app acceptance target. Adding a 
 | Item | Status | Required closure |
 |---|---|---|
 | Archive tag or protected reference | **Partial** — exact commit branch exists, but reference is unprotected. | Owner-side GitHub protection or tag operation; verify immutable reference. |
-| Current-main Android CI root cause | **UNVERIFIED** — runs #1559 and #1567 failed; the available API returned no job records. | Obtain inspectable job/log evidence or a new successful exact-head run. |
-| Local build/test baseline | **UNVERIFIED** — no local checkout/Android SDK in this execution environment. | Run exact main SHA in configured CI; retain reports/artifacts. |
-| Physical-device behavior | **Not tested here** | Complete target Android 14 phone acceptance checklist. |
+| Current-main Android CI | **Root cause structurally identified; current-source CI passed** — a malformed appended tail in `build-apk.yml` prevented GitHub from creating jobs. PR #55's corrected workflow completed run #1573 successfully against unchanged app sources. The old run's exact parser message remains unavailable. | Review and approve the minimal workflow repair in PR #55; do not merge without explicit authorization. |
+| Local build/test baseline | **CI verified; local environment unavailable** — no `/testbed` checkout, Gradle executable or Android SDK was available here. The exact app source from main passed the configured GitHub Actions build/test path in run #1573. | Preserve the run log and `Memo-Android-Build-Reports` artifact; local reproduction can follow when a checkout/SDK is available. |
+| Physical-device behavior | **Not tested here; separate device-acceptance gate** | Complete the target Android 14 phone acceptance checklist during Phase 1 acceptance. Emulator evidence is not physical-phone evidence. |
 | Full source/reuse map | **Partial** — key runtime, data and orchestration files inspected; not every one of 449 tree entries manually audited. | Extend only where the Phase 1 package touches code. |
 | Security/threat model | **Partial** — stores, keys, manifest permissions and main action paths mapped. | Review WebView JS boundary, Accessibility, credential lifecycle, logging, deletion and remote boundaries. |
 | Interactive Studio app runtime | **Missing in inspected source** | Phase 2 design/spike; not a Phase 1 blocker. |
@@ -283,23 +283,22 @@ The controlled fixture must be the first native-app acceptance target. Adding a 
 ## 10. Phase 0 status and acceptance
 
 **Completed with evidence**
-- Current main source SHA and full Git tree identified.
-- Recoverable archive branch created and exact commit target verified.
+- Current main source SHA and complete 449-entry Git tree identified.
+- Recoverable archive branch created and verified against the exact main commit.
 - Repository/module/test-file counts recorded.
 - Major execution, browser, Android automation, persistence, approval, Work and Studio components mapped.
 - Existing code reuse decisions and major integration gaps documented.
 - Relevant merged, superseded and open branch/PR lineage identified without deleting or merging anything.
+- Current app source from main passed GitHub Actions run #1573: source invariants, checksum validation, remote-runner tests, core/app unit tests, debug/release lint, debug/release APK assembly, APK identity/signature checks, and both encrypted-store emulator seed/verify phases (8 tests each).
+- The malformed workflow tail was isolated to `build-apk.yml`, traced to commit `f3edd733...`, removed in the isolated PR branch and validated by a successful real PR workflow run.
 
 **Still open**
-- Technically protected/immutable archive reference.
-- Inspectable, successful exact-head CI evidence for current main.
-- Local build/test baseline where tooling is available.
-- Physical-device acceptance.
-- Any deeper threat-model review required by the Phase 1 implementation.
+- A technically protected archive tag/reference. The exact SHA and archive branch are verified, but the branch remains unprotected because the connected GitHub integration cannot administer branch rules or create tags.
+- Physical-device acceptance. This is a Phase 1/device release gate, not evidence supplied by emulator CI.
+- Deeper threat-model review for the newly integrated Android adapter before adding any mutating native-app capability.
+- Local Gradle reproduction is unavailable in this execution environment; the configured CI path successfully built and tested the unchanged app source.
 
-**Phase 0 is not accepted yet.** The source baseline and reuse assessment are useful and documented, but the unresolved gates above remain real. No application source code was modified, no branch was deleted, no PR was merged and no Phase 1 implementation was started by this assessment.
-
-The next safe action is to close the archive protection and obtain inspectable CI evidence. After that, review and explicitly authorize the bounded Phase 1 work package.
+**Phase 0 is nearly closed, but not formally accepted.** The only remaining Phase 0 exit-gate blocker is the protected recovery reference. The current CI baseline is now reproducible in GitHub Actions. No application source code was modified by the CI repair, no branch was deleted, no PR was merged and no Phase 1 implementation was started in this assessment.
 
 
 ## 11. CI workflow defect found during Phase 0 closeout — 19 December 2026
@@ -329,10 +328,14 @@ The malformed workflow structure is directly confirmed by the committed file com
 - Only two files differ from assessed main: `.github/workflows/build-apk.yml` and the diagnostic note `docs/checkpoints/2026-12-19-phase0-ci-verification.md`.
 - The workflow diff removes 451 appended lines and makes no Kotlin, Java, Gradle, manifest, resource, encrypted-store, package, signing or runtime changes.
 - Static inspection of the corrected file confirms one each of `preflight`, `build`, `sign` and `commit`, with the updated multi-test instrumentation assertion retained.
-- Pull-request Actions run #1573, ID `50427540831`, is now executing real jobs on the corrected workflow. Preflight, checked-out-source verification, checksum-manifest refresh, source invariants and remote-runner tests have passed. Android unit tests, lint, debug/release assembly and APK identity/signature checks have also passed.
-- The emulator install-over-existing encrypted-store preservation phase is still running at the time of this addendum. Its outcome is not yet verified. No APK has been released or installed on the user's physical phone.
-- PR #55 is a CI diagnostic and fix proposal only. It has not been merged. Do not merge it without explicit authorization.
+- Pull-request Actions run **#1573**, ID `50427540831`, completed with **success** on corrected head `cab0ff00f26385cb02d358f83255fcfd25382005` at `2026-12-19T01:54:35Z`. The only differences from assessed main were the workflow repair and a diagnostic note; all Kotlin/Java, Gradle, manifest, resource and app/runtime source remained unchanged.
+- Passed: checkout/toolchain setup, source checksum validation, `tools/verify_source.py`, remote-runner tests, `:core:test`, `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:lintRelease`, `:app:assembleDebug`, `:app:assembleRelease`, and `:app:assembleReleaseAndroidTest`. Gradle reported `BUILD SUCCESSFUL in 2m 42s` for the combined build/test command.
+- APK identity/signature step passed: debug package `app.memo.android.debug`, release package `app.memo.android`, version code `449411216`. This was the ephemeral CI build signature, not the pinned distribution certificate.
+- Emulator step passed. The baseline release APK was installed, the `seed` instrumentation phase reported `OK (8 tests)`, the newer release APK was installed with `adb install -r`, and the `verify` phase also reported `OK (8 tests)`. Final log: `PASS: normal release-package in-place upgrade preserved both encrypted Memo stores; legacy recovery and corruption tests passed.`
+- Diagnostic artifact **Memo-Android-Build-Reports**, ID `17284633244`, size 224,253 bytes, expires 2 January 2027: [download through Actions run #1573](https://github.com/ysfclc/memo/actions/runs/50427540831/artifacts/17284633244). It includes source/build diagnostics and test reports.
+- Because this was a pull-request run, isolated pinned signing and the repository-write handoff jobs were intentionally skipped. No pinned-signed APK was published, and no physical-phone installation is claimed.
+- PR #55 contains only the workflow repair and the diagnostic note. It remains open and unmerged pending review; do not merge without explicit authorization.
 
 ### P0 impact
 
-The malformed CI workflow is a defect in the repository's verification infrastructure, not an Android application feature. It is being corrected as a minimal defect fix, with the original workflow jobs and all application behavior retained. Phase 0 remains open until the emulator preservation result is captured and the archive protection limitation is resolved or explicitly accepted.
+The malformed CI workflow was a defect in the repository's verification infrastructure, not an Android application feature. It was corrected as a minimal defect fix, preserving the original four jobs, the repaired multi-test assertion and all application behavior. The successful run #1573 provides current-source CI evidence. Phase 0 remains open only because the verified archive branch is not technically protected; that remaining administrative limitation must be resolved or explicitly accepted before formal P0 acceptance.
