@@ -1,0 +1,44 @@
+plugins {
+    id 'com.android.application'
+}
+
+def keyFile = System.getenv('MEMO_UPLOAD_KEYSTORE_FILE')
+def storePasswordValue = System.getenv('MEMO_UPLOAD_STORE_PASSWORD')
+def keyAliasValue = System.getenv('MEMO_UPLOAD_KEY_ALIAS')
+def keyPasswordValue = System.getenv('MEMO_UPLOAD_KEY_PASSWORD')
+def hasKey = [keyFile, storePasswordValue, keyAliasValue, keyPasswordValue].every { it != null && !it.trim().isEmpty() }
+
+android {
+    namespace 'app.memo.fixture'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'app.memo.fixture'
+        minSdk 29
+        targetSdk 35
+        versionCode 1
+        versionName '1'
+    }
+    signingConfigs {
+        if (hasKey) {
+            memoUpload {
+                storeFile file(keyFile)
+                storePassword storePasswordValue
+                keyAlias keyAliasValue
+                keyPassword keyPasswordValue
+            }
+        }
+    }
+    buildTypes {
+        debug {
+            if (hasKey) signingConfig signingConfigs.memoUpload
+        }
+        release {
+            if (hasKey) signingConfig signingConfigs.memoUpload
+            else signingConfig signingConfigs.debug
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
