@@ -755,12 +755,22 @@ jobs:
             fi
           }
 
+          FIXTURE_APK="$MEMO_PROJECT_DIR/fixture-app/build/outputs/apk/release/fixture-app-release.apk"
+          test -s "$FIXTURE_APK" || { echo "::error::Fixture APK missing"; exit 1; }
+          adb install "$FIXTURE_APK" 2>&1 | tee -a "$MEMO_BUILD_LOG"
           adb install "$BASELINE_APK" 2>&1 | tee -a "$MEMO_BUILD_LOG"
           adb install "$INSTRUMENTATION_APK" 2>&1 | tee -a "$MEMO_BUILD_LOG"
           run_store_acceptance_phase seed
 
           adb install -r "$CURRENT_APK" 2>&1 | tee -a "$MEMO_BUILD_LOG"
           run_store_acceptance_phase verify
+
+          FIXTURE_OUTPUT="$RUNNER_TEMP/Memo-fixture-contract.txt"
+          adb shell am instrument -w -e class app.memo.android.FixtureContractTest "$TEST_RUNNER" 2>&1 | tee "$FIXTURE_OUTPUT" | tee -a "$MEMO_BUILD_LOG"
+          if ! awk '/^OK [(][1-9][0-9]* tests?[)]$/ { found=1 } END { exit !found }' "$FIXTURE_OUTPUT"; then
+            echo "::error::Fixture contract tests did not pass"
+            exit 1
+          fi
 
           echo 'PASS: normal release-package in-place upgrade preserved both encrypted Memo stores; legacy recovery and corruption tests passed.' | tee -a "$MEMO_BUILD_LOG"
 
