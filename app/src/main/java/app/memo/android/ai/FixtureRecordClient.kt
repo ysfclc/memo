@@ -14,18 +14,25 @@ internal class FixtureRecordClient(context: Context) {
 
     data class Record(val id: Long, val invocation: String, val value: String, val source: String)
 
-    fun available(): Boolean = runCatching {
+    fun canRead(): Boolean = runCatching {
         val pm = context.packageManager
         val provider = pm.resolveContentProvider(AUTHORITY, 0) ?: return false
         provider.packageName == PACKAGE &&
             pm.checkSignatures(context.packageName, PACKAGE) == PackageManager.SIGNATURE_MATCH &&
             context.checkSelfPermission(READ) == PackageManager.PERMISSION_GRANTED &&
-            context.checkSelfPermission(WRITE) == PackageManager.PERMISSION_GRANTED &&
-            provider.readPermission == READ && provider.writePermission == WRITE
+            provider.readPermission == READ
     }.getOrDefault(false)
 
+    fun canWrite(): Boolean = canRead() && runCatching {
+        val provider = context.packageManager.resolveContentProvider(AUTHORITY, 0) ?: return false
+        context.checkSelfPermission(WRITE) == PackageManager.PERMISSION_GRANTED &&
+            provider.writePermission == WRITE
+    }.getOrDefault(false)
+
+    fun available(): Boolean = canWrite()
+
     fun read(invocation: String): Record? {
-        require(available()) { "Controlled fixture is unavailable or not trusted" }
+        require(canRead()) { "Controlled fixture read permission or trust check failed" }
         val args = base(invocation)
         val result = resolver.call(URI, "read_record", null, args) ?: return null
         return decode(result, invocation)
