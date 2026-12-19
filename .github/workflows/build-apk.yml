@@ -566,6 +566,8 @@ jobs:
             :app:lintRelease \
             :app:assembleDebug \
             :app:assembleRelease \
+            :fixture-app:assembleDebug \
+            :fixture-app:assembleRelease \
             :app:assembleReleaseAndroidTest 2>&1 | tee -a "$MEMO_BUILD_LOG"
 
       - name: Verify APK identity and signature
