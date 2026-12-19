@@ -7,7 +7,7 @@
 
 ## 0. Phase 0 — Architecture, preservation and feasibility lock
 
-**Current evidence record:** [Phase 0 baseline, source map and reuse inventory](PHASE_0_BASELINE_2026-12-18.md). This report records the assessed main SHA, archive-reference limitation, CI evidence boundary, source/capability inventory, data/security map, reuse decisions and unresolved acceptance gates. It is an in-progress assessment, not Phase 0 acceptance.
+**Current evidence record:** [Phase 0 baseline, source map and reuse inventory](PHASE_0_BASELINE_2026-12-18.md). The assessed Android source baseline has now passed exact-head GitHub Actions source, unit-test, lint, APK identity and encrypted-store emulator upgrade gates on PR #55 (the application source is unchanged from main). The remaining formal P0 blocker is that the verified archive branch is not technically protected; see the report for the exact evidence and limitation.
 
 **Purpose:** establish an evidence-backed baseline for the next Memo implementation without losing, prematurely replacing or blindly carrying forward existing work.
 
