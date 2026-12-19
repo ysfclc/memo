@@ -34,6 +34,18 @@ REQUIRED = [
     "core/src/test/kotlin/app/memo/android/data/ActionApprovalLedgerTest.kt",
     "app/build.gradle",
     "app/src/main/AndroidManifest.xml",
+    "app/src/main/java/app/memo/android/ai/FixtureRecordClient.kt",
+    "app/src/androidTest/java/app/memo/android/FixtureContractTest.java",
+    "app/src/androidTest/java/app/memo/android/FixtureRecordClientInstrumentedTest.kt",
+    "fixture-app/build.gradle",
+    "fixture-app/src/main/AndroidManifest.xml",
+    "fixture-app/src/main/java/app/memo/fixture/FixtureActivity.java",
+    "fixture-app/src/main/java/app/memo/fixture/RecordDb.java",
+    "fixture-app/src/main/java/app/memo/fixture/RecordProvider.java",
+    "core/src/test/kotlin/app/memo/android/orchestration/AgentExecutionEngineTest.kt",
+    "core/src/test/kotlin/app/memo/android/runtime/RuntimeRegistryTest.kt",
+    "docs/REQUIREMENT_TRACEABILITY.md",
+    "docs/architecture/PHASE_1_EXECUTION_KERNEL_SPEC.md",
     "app/src/main/java/app/memo/android/MainActivity.kt",
     "app/src/main/java/app/memo/android/ui/MemoLocalization.kt",
     "app/src/main/java/app/memo/android/notifications/MemoNotificationCenter.kt",
@@ -436,7 +448,7 @@ if "run.status != \"FINALIZING\"" not in agent_broker:
 if '"FINALIZING"' not in agent_models or "AgentExecutionEventType.RUN_FINISHED" not in agent_models:
     fail("the durable run reducer must preserve finalization as a recoverable nonterminal state")
 
-xml_files = sorted((ROOT / "app/src/main").rglob("*.xml"))
+xml_files = sorted((ROOT / "app/src/main").rglob("*.xml")) + sorted((ROOT / "fixture-app/src/main").rglob("*.xml"))
 for file in xml_files:
     try:
         ET.parse(file)
@@ -714,6 +726,71 @@ if "localInferenceAndRemoteProviderConsentAreDifferentCapabilities" not in runti
     fail("local and remote model approval policy test is missing")
 if "humanApprovalInboxIsARegisteredRuntimeDistinctFromTheJobWorkbench" not in runtime_registry_tests:
     fail("human approval runtime isolation test is missing")
+for marker in (
+    'id = "runtime.android.app_api"',
+    'RuntimeCapability("android.fixture.read_record"',
+    'RuntimeCapability("android.fixture.create_record"',
+):
+    if marker not in runtime_registry:
+        fail(f"fixture runtime policy is missing: {marker}")
+if "fixtureApiIsSeparateAndWritesRequireApproval" not in runtime_registry_tests:
+    fail("fixture read/write capability risk-class regression test is missing")
+
+fixture_gradle = (ROOT / "fixture-app/build.gradle").read_text()
+fixture_manifest = (ROOT / "fixture-app/src/main/AndroidManifest.xml").read_text()
+fixture_provider = (ROOT / "fixture-app/src/main/java/app/memo/fixture/RecordProvider.java").read_text()
+fixture_db = (ROOT / "fixture-app/src/main/java/app/memo/fixture/RecordDb.java").read_text()
+fixture_client = (ROOT / "app/src/main/java/app/memo/android/ai/FixtureRecordClient.kt").read_text()
+fixture_contract_test = (ROOT / "app/src/androidTest/java/app/memo/android/FixtureContractTest.java").read_text()
+fixture_client_test = (ROOT / "app/src/androidTest/java/app/memo/android/FixtureRecordClientInstrumentedTest.kt").read_text()
+for marker in ("applicationId 'app.memo.fixture'", "minSdk 29"):
+    if marker not in fixture_gradle:
+        fail(f"fixture package/build boundary is missing: {marker}")
+for marker in (
+    'android:name="app.memo.fixture.permission.READ_RECORD"',
+    'android:name="app.memo.fixture.permission.WRITE_RECORD"',
+    'android:protectionLevel="signature"',
+    'android:exported="true"',
+    'android:readPermission="app.memo.fixture.permission.READ_RECORD"',
+    'android:writePermission="app.memo.fixture.permission.WRITE_RECORD"',
+):
+    if marker not in fixture_manifest:
+        fail(f"fixture provider permission boundary is missing: {marker}")
+for marker in (
+    '"create_record".equals(method)',
+    '"read_record".equals(method)',
+    'requirePermission(WRITE)',
+    'requirePermission(READ)',
+    'db.beginTransaction()',
+    'db.setTransactionSuccessful()',
+    'source_evidence_id',
+    'source_digest',
+    'throw new IllegalArgumentException("Unsupported operation")',
+):
+    if marker not in fixture_provider:
+        fail(f"fixture provider contract is incomplete: {marker}")
+for marker in ("invocation TEXT NOT NULL UNIQUE", "onUpgrade", "ALTER TABLE records ADD COLUMN source_evidence_id", "ALTER TABLE records ADD COLUMN source_digest"):
+    if marker not in fixture_db:
+        fail(f"fixture persistence/idempotency contract is incomplete: {marker}")
+for marker in (
+    "PackageManager.SIGNATURE_MATCH",
+    "PermissionInfo.PROTECTION_SIGNATURE",
+    "isFixtureSignaturePermission(READ)",
+    "isFixtureSignaturePermission(WRITE)",
+    "provider.authority.split(';')",
+):
+    if marker not in fixture_client:
+        fail(f"Memo fixture client trust verification is incomplete: {marker}")
+for marker in ("persistedRecordIsIdempotentAndIndependentlyReadable", "rejectsNonHttpsSourceAndInvalidEvidenceDigest", "rejectsUnknownFieldsAndOperations"):
+    if marker not in fixture_contract_test:
+        fail(f"fixture provider contract instrumentation coverage is missing: {marker}")
+for marker in ("clientRequiresMatchingSignerAndCanCreateThenReadExactRecord", "sourceEvidenceId", "sourceDigest"):
+    if marker not in fixture_client_test:
+        fail(f"fixture Memo-client instrumentation coverage is missing: {marker}")
+for marker in ("check(currentSourceEvidence() == source)", "completeExternalActionDurably(", "NEEDS_REVIEW"):
+    if marker not in agent_tools:
+        fail(f"fixture source freshness or action-ledger completion boundary is missing: {marker}")
+print("PASS: isolated fixture package, signature permissions, source provenance, idempotency, exact approval and independent verification")
 for marker in ("data class TaskSpec(", "externalSideEffect: Boolean = false", "requiredToolCapabilities: List<WorkflowCapabilityRef> = emptyList()", "put(\"requiredToolCapabilities\"", "Required tool capabilities must be unique", "object WorkflowRequiredToolPolicy", "node.requiredToolCapabilities.all { it in node.toolCapabilities }", "it.type == AgentExecutionEventType.TOOL_FINISHED", 'it.status == "SUCCEEDED"', "it.evidenceReference.isNotBlank()", "typealias WorkflowNodeSpec = TaskSpec", "fun compile(\n        goal: String", "Workflow model-call budget exceeded", "Workflow total timeout exceeds", "approval-gated capability", "dedicated approval checkpoint", "cannot be automatically retried", "User checkpoints must target"):
     if marker not in task_spec_source:
         fail(f"typed dynamic workflow graph contract is missing: {marker}")
@@ -831,6 +908,8 @@ for marker in (
 ):
     if marker not in agent_tools:
         fail(f"current Talk adapter verification is incomplete: {marker}")
+if "approvalEnvelopeCanBindEngineGeneratedInvocationIdentity" not in agent_engine_tests:
+    fail("invocation-bound external approval regression test is missing")
 for marker in (
     "compoundGoalsAreDirectedToTheDurableWorkPlanCapability",
     "successfulReadOnlyResultWithoutVerifierFailsAndAllowsReplanning",
