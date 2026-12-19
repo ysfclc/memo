@@ -100,7 +100,7 @@ internal class FixtureRecordClient(context: Context) {
         const val AUTHORITY = "app.memo.fixture.records"
         const val READ = "app.memo.fixture.permission.READ_RECORD"
         const val WRITE = "app.memo.fixture.permission.WRITE_RECORD"
-        const val VERSION = 1
+        const val VERSION = 2
         val URI: Uri = Uri.parse("content://$AUTHORITY")
     }
 }
