@@ -379,6 +379,8 @@ object MemoWorkspaceAgentTools {
                 .put("invocationKey", record.invocation)
                 .put("value", record.value)
                 .put("sourceUrl", record.source)
+                .put("sourceEvidenceId", record.sourceEvidenceId)
+                .put("sourceEvidenceDigest", record.sourceDigest)
                 .toString()
             return AgentToolResult(
                 AgentToolStatus.SUCCEEDED,
@@ -401,6 +403,8 @@ object MemoWorkspaceAgentTools {
                     .put("invocationKey", it.invocation)
                     .put("value", it.value)
                     .put("sourceUrl", it.source)
+                    .put("sourceEvidenceId", it.sourceEvidenceId)
+                    .put("sourceEvidenceDigest", it.sourceDigest)
                     .toString()
             }.orEmpty()
             val verified = isAvailable() && record != null &&
@@ -589,7 +593,9 @@ object MemoWorkspaceAgentTools {
                 val written = fixture.create(
                     invocation = invocation.idempotencyKey,
                     value = arguments.getString("value").trim(),
-                    source = source.sourceUrl
+                    source = source.sourceUrl,
+                    sourceEvidenceId = source.id,
+                    sourceDigest = approvalPayload.getString("sourceEvidenceDigest")
                 )
                 val independentlyRead = fixture.read(invocation.idempotencyKey)
                     ?: error("The fixture write was called, but independent read-back found no record.")
@@ -600,6 +606,8 @@ object MemoWorkspaceAgentTools {
                     .put("invocationKey", independentlyRead.invocation)
                     .put("value", independentlyRead.value)
                     .put("sourceUrl", independentlyRead.source)
+                    .put("sourceEvidenceId", independentlyRead.sourceEvidenceId)
+                    .put("sourceEvidenceDigest", independentlyRead.sourceDigest)
                 val recordDigest = sha256(recordJson.toString())
                 val metadata = JSONObject()
                     .put("origin", "MEMO_AGENT")
@@ -711,7 +719,9 @@ object MemoWorkspaceAgentTools {
                 if (readBack.id != pending.fixtureRecordId ||
                     readBack.invocation != pending.invocationKey ||
                     readBack.value != pending.value ||
-                    readBack.source != pending.sourceUrl
+                    readBack.source != pending.sourceUrl ||
+                    readBack.sourceEvidenceId != pending.sourceEvidenceId ||
+                    readBack.sourceDigest != pending.sourceEvidenceDigest
                 ) {
                     return needsReview("The independently read fixture record differs from the exact approved payload.")
                 }
@@ -721,6 +731,8 @@ object MemoWorkspaceAgentTools {
                     .put("invocationKey", readBack.invocation)
                     .put("value", readBack.value)
                     .put("sourceUrl", readBack.source)
+                    .put("sourceEvidenceId", readBack.sourceEvidenceId)
+                    .put("sourceEvidenceDigest", readBack.sourceDigest)
                 val evidence = viewModel.snapshot.value.evidence.firstOrNull { it.id == pending.evidenceId }
                     ?: return needsReview("The fixture record exists, but its Memo evidence record is missing.")
                 val evidenceMetadata = runCatching { JSONObject(evidence.metadata) }.getOrNull()
