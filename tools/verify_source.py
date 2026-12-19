@@ -807,7 +807,7 @@ for adapter_name in ("FixtureRecordReadAdapter", "FixtureRecordCreateAdapter"):
     adapter_start = agent_tools.find(f"private class {adapter_name}(")
     if adapter_start < 0:
         fail(f"Phase 1 fixture adapter is missing: {adapter_name}")
-    next_adapter = agent_tools.find("\\n    private class ", adapter_start + 1)
+    next_adapter = agent_tools.find("\n    private class ", adapter_start + 1)
     adapter_source = agent_tools[adapter_start:next_adapter if next_adapter >= 0 else None]
     if "override suspend fun verifyPostcondition(" not in adapter_source:
         fail(f"Phase 1 fixture adapter has no explicit postcondition verifier: {adapter_name}")
