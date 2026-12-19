@@ -23,7 +23,7 @@ public final class FixtureContractTest {
 
     private Bundle args(String invocation, String value, String source, String evidenceId, String digest) {
         Bundle b = new Bundle();
-        b.putInt("version", 1);
+        b.putInt("version", 2);
         b.putString("invocation", invocation);
         if (value != null) b.putString("value", value);
         if (source != null) b.putString("source", source);
