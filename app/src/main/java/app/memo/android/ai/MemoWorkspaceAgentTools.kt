@@ -1287,7 +1287,8 @@ object MemoWorkspaceAgentTools {
                     val metadata = JSONObject(record.metadata)
                     metadata.optString("contentDigest") == digest &&
                         metadata.optString("observedLinksDigest") == linksDigest &&
-                        metadata.optString("sourceConversationId") == sourceConversationId
+                        metadata.optString("sourceConversationId") == sourceConversationId &&
+                        metadata.optString("sourceMessageId") == sourceMessageId
                 }.getOrDefault(false)
             }
             val evidence = if (existing != null) existing else {
