@@ -181,6 +181,8 @@ Only Phase 1 is detailed and open for implementation. Later phases are direction
 
 ## 5. Phase 1 — Local-first execution kernel
 
+**Detailed implementation contract:** [Phase 1 execution kernel specification](PHASE_1_EXECUTION_KERNEL_SPEC.md). This document defines the first fixture-app vertical slice, native app API boundary, exact approval/idempotency/postcondition contract, local-only model behavior, regression matrix and out-of-scope work. It is pre-implementation design; no Phase 1 code is authorized while the Phase 0 recovery-reference gate remains unresolved.
+
 ### 5.1 Outcome
 
 From one ordinary Talk request, Memo uses a local model on the Android device to understand an outcome, inspect a real public website, operate a bounded Android app target, verify the resulting state, and preserve the run and evidence. Live exposes what happened and allows stop/takeover. Work retains the durable result.
