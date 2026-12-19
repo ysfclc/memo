@@ -25,7 +25,11 @@ The uninstall commands target only the test packages. **Do not uninstall `app.me
 
 The downloaded artifact ZIP preserves the build-output folders. With a file manager, enable installation for the file manager if Android prompts, then open `fixture-app/build/outputs/apk/debug/fixture-app-debug.apk` first and `app/build/outputs/apk/debug/app-debug.apk` second.
 
-Open Memo Fixture Debug once and confirm that its record list loads. Open Memo Debug and unlock its separate test workspace.
+**Important: these are two separate apps, not two screens of one app.** Android should show two launcher apps:
+- **Memo** (`app.memo.android.debug`) — this is the actual Memo application. Open this one to see the MEMO welcome screen and the **Unlock workspace** button. Authenticate with the phone's configured screen lock, then use Talk, Live, Work, Studio and the other Memo areas.
+- **Memo Fixture** (`app.memo.fixture`) — this is only a test companion that displays records written by Memo. It is intentionally limited. Its empty state before the test is expected; it is not the Memo home screen.
+
+If you can see only **Memo Fixture**, the Memo Debug APK was not installed. Install `app/build/outputs/apk/debug/app-debug.apk` from the extracted ZIP. Do not remove or replace the production app (`app.memo.android`).
 
 ## 2. Configure a local-only run
 
