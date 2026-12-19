@@ -15,7 +15,7 @@ import java.util.Set;
 public final class RecordProvider extends ContentProvider {
     static final String READ = "app.memo.fixture.permission.READ_RECORD";
     static final String WRITE = "app.memo.fixture.permission.WRITE_RECORD";
-    static final int VERSION = 1;
+    static final int VERSION = 2;
     private RecordDb helper;
 
     @Override public boolean onCreate() {
