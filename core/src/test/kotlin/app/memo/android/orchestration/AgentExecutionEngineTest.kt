@@ -1,5 +1,6 @@
 package app.memo.android.orchestration
 
+import app.memo.android.data.ActionApprovalLedger
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
@@ -206,6 +207,103 @@ class AgentExecutionEngineTest {
             AgentExecutionEventType.TOOL_STARTED,
             AgentExecutionEventType.TOOL_FINISHED
         )))
+    }
+
+    @Test
+    fun approvalEnvelopeCanBindEngineGeneratedInvocationIdentity() = runBlocking {
+        var approvedPayload = ""
+        var executedInvocationKey = ""
+        var ordinaryEnvelopeHookCalled = false
+        val adapter = object : AgentCapabilityAdapter {
+            override val definition = AgentToolDefinition(
+                id = "android.fixture.create_record",
+                description = "Create a controlled fixture record.",
+                inputSchemaJson = """{"type":"object","properties":{"value":{"type":"string","minLength":1,"maxLength":120}},"required":["value"],"additionalProperties":false}""",
+                executionClass = AgentToolExecutionClass.EXTERNAL_WRITE,
+                requiresUserApproval = true,
+                runtimeId = "runtime.android.app_api"
+            )
+            override fun isAvailable() = true
+            override fun approvalEnvelope(arguments: JSONObject): AgentApprovalEnvelope? {
+                ordinaryEnvelopeHookCalled = true
+                return null
+            }
+            override fun approvalEnvelope(
+                arguments: JSONObject,
+                invocation: AgentToolInvocation
+            ): AgentApprovalEnvelope {
+                return AgentApprovalEnvelope(
+                    runtimeId = definition.runtimeId,
+                    capabilityId = definition.id,
+                    destination = "app.memo.fixture/app.memo.fixture.records#v1",
+                    title = "Create exact fixture record",
+                    payload = JSONObject()
+                        .put("value", arguments.getString("value"))
+                        .put("invocationKey", invocation.idempotencyKey)
+                        .toString()
+                )
+            }
+            override suspend fun invoke(arguments: JSONObject, invocation: AgentToolInvocation): AgentToolResult =
+                AgentToolResult(AgentToolStatus.FAILED, "Unapproved path must not execute.")
+            override suspend fun invokeApproved(
+                arguments: JSONObject,
+                invocation: AgentToolInvocation,
+                grant: AgentApprovalGrant
+            ): AgentToolResult {
+                val envelope = approvalEnvelope(arguments, invocation)!!
+                assertEquals(
+                    ActionApprovalLedger.contentHash(
+                        envelope.runtimeId, envelope.capabilityId, envelope.destination, envelope.payload
+                    ),
+                    grant.contentHash
+                )
+                assertTrue(envelope.payload.contains(invocation.idempotencyKey))
+                executedInvocationKey = invocation.idempotencyKey
+                approvedPayload = envelope.payload
+                return AgentToolResult(
+                    AgentToolStatus.SUCCEEDED,
+                    "Fixture record was read back.",
+                    evidenceReference = "evidence:fixture-record"
+                )
+            }
+            override suspend fun verifyPostcondition(
+                arguments: JSONObject,
+                invocation: AgentToolInvocation,
+                result: AgentToolResult
+            ) = AgentToolPostconditionVerification(
+                verified = result.evidenceReference == "evidence:fixture-record",
+                description = "Fixture postcondition proof was returned by the test adapter.",
+                evidenceReference = result.evidenceReference
+            )
+        }
+        val responses = ArrayDeque(
+            listOf(
+                """{"type":"tool_call","tool":"android.fixture.create_record","arguments":{"value":"literal source fact"}}""",
+                """{"type":"final","content":"The fixture record was created and verified."}"""
+            )
+        )
+        var approvalRequest: AgentApprovalRequest? = null
+        val result = AgentExecutionEngine(
+            AgentModelProvider { _, _ -> responses.removeFirst() },
+            listOf(adapter)
+        ).execute(
+            "Save the source fact to the fixture",
+            onApprovalRequired = { request ->
+                approvalRequest = request
+                val e = request.envelope
+                AgentApprovalGrant(
+                    "fixture-action",
+                    ActionApprovalLedger.contentHash(e.runtimeId, e.capabilityId, e.destination, e.payload)
+                )
+            }
+        )
+
+        assertEquals(AgentRunStatus.FINISHED, result.status)
+        assertFalse(ordinaryEnvelopeHookCalled)
+        assertTrue(executedInvocationKey.isNotBlank())
+        assertEquals(executedInvocationKey, JSONObject(approvedPayload).getString("invocationKey"))
+        assertEquals(approvedPayload, approvalRequest?.envelope?.payload)
+        assertEquals("runtime.android.app_api", approvalRequest?.envelope?.runtimeId)
     }
 
     @Test

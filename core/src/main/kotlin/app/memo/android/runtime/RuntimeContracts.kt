@@ -86,6 +86,18 @@ class RuntimeRegistry {
         )
     )
 
+    private val fixtureRuntime = RuntimeDescriptor(
+        id = "runtime.android.app_api",
+        name = "Controlled Android app API",
+        kind = RuntimeKind.EXTERNAL_ANDROID,
+        description = "Narrow signature-protected interface to the separately installed Memo fixture. Adapter availability requires runtime package and permission checks.",
+        status = "OPTIONAL_PERMISSION",
+        capabilities = listOf(
+            RuntimeCapability("android.fixture.read_record", "Read fixture record", "Read a record from the controlled fixture by invocation key."),
+            RuntimeCapability("android.fixture.create_record", "Create fixture record", "Create one record in the controlled fixture after exact one-use approval.", true, true)
+        )
+    )
+
     private val browserRuntime = RuntimeDescriptor(
         id = "runtime.browser",
         name = "Browser runtime",
@@ -103,7 +115,7 @@ class RuntimeRegistry {
         )
     )
 
-    fun listRuntimes(): List<RuntimeDescriptor> = appRuntime + browserRuntime + externalAndroidRuntime
+    fun listRuntimes(): List<RuntimeDescriptor> = appRuntime + browserRuntime + externalAndroidRuntime + fixtureRuntime
     fun listNativeApps(): List<RuntimeDescriptor> = appRuntime
     fun browser(): RuntimeDescriptor = browserRuntime
     fun resolve(runtimeId: String): RuntimeDescriptor? = listRuntimes().firstOrNull { it.id == runtimeId }
