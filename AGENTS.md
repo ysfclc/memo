@@ -11,6 +11,11 @@ These instructions apply to every human or AI contributor working in this reposi
 5. `docs/DECISION_LOG.md` and the latest session checkpoint — decisions and current state.
 
 ## Hard stops
+- **Classify before acting.** Every user observation/request must first be classified as a defect/regression, an already accepted but unimplemented requirement, a proposed enhancement, an idea/question, or an architecture conflict. Feedback is not automatic feature authorization.
+- **Bug fixes do not expand scope.** Restore the existing accepted behaviour with the smallest safe change; preserve unrelated behaviour and add a regression test. Do not add screens, workflows, capabilities or redesigns under a bug-fix label. If a wider change is genuinely necessary, stop and propose it separately.
+- **No automatic feature intake.** A new capability remains a candidate until its mission/phase fit, trade-offs, requirement ID, acceptance evidence and explicit user approval are recorded. Do not silently add it to the active phase or displace locked work.
+- **Do not reinterpret user feedback as a build instruction.** Understand the intended outcome first. If ambiguous, ask one focused question. Never turn an observation, complaint, question or possible solution into code by assumption.
+- **Locked phase discipline.** Work only on the currently authorized phase and its accepted requirements. Do not skip gates, broaden scope, reorder milestones or change non-negotiables without a recorded user-approved decision.
 
 - **One intent path.** Every tool-using request from Talk must enter the same provider-agnostic execution loop and shared capability dispatcher. Do not build another route for a new example or modality.
 - **Outcome, not category.** The user states what they want. Memo discovers the needed capabilities. Never turn examples into keyword domains, fixed workflows, templates, mandatory mode selectors or dedicated primary screens.
@@ -19,7 +24,7 @@ These instructions apply to every human or AI contributor working in this reposi
 - **Plans are not execution.** TaskSpec, graphs and manifests must connect to the real dispatcher, run journal and result-observation loop before being described as operational.
 - **One lifecycle.** Use shared authorization, approvals, event journal, cancellation, idempotency, recovery and verification. Do not introduce competing engines, stores or approval ledgers.
 - **Prove outcomes.** Verify real files, artifacts, state changes, receipts or postconditions. Model claims, screens, mocks and green compilation do not prove user outcomes.
-- **No scope drift.** Do not prioritize isolated entity CRUD, entity-page polish, specialist browser screens or other attractive secondary work while the central intent-to-outcome path is missing, unless the user explicitly requests that work.
+- **Preserve before replacing.** Treat existing Memo code as a recoverable toolbox. Inspect and classify it before rebuilding; reuse proven components, adapt or extract valuable logic where justified, and replace/retire only with evidence and an explicit rationale. Never mass-delete, overwrite or rewrite existing functionality merely to fit a new architecture. Preserve history, app identity, signing, encrypted data, keys and storage paths.\n- **No scope drift.** Do not prioritize isolated entity CRUD, entity-page polish, specialist browser screens or other attractive secondary work while the central intent-to-outcome path is missing, unless the user explicitly requests that work.
 - **Preserve boundaries.** Work only in `ysfclc/memo`; do not modify `memo-2`. Preserve app identity, encrypted data, keys, storage paths and signing assumptions. Never merge to `main` without explicit user approval.
 - **No silent compromises.** Record blockers and partial implementation honestly. Do not drop prior requirements, fake progress, substitute manual steps without disclosure, or claim device acceptance without device evidence.
 
