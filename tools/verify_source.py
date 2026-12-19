@@ -787,9 +787,6 @@ for marker in ("persistedRecordIsIdempotentAndIndependentlyReadable", "rejectsNo
 for marker in ("clientRequiresMatchingSignerAndCanCreateThenReadExactRecord", "sourceEvidenceId", "sourceDigest"):
     if marker not in fixture_client_test:
         fail(f"fixture Memo-client instrumentation coverage is missing: {marker}")
-for marker in ("check(currentSourceEvidence() == source)", "completeExternalActionDurably(", "NEEDS_REVIEW"):
-    if marker not in agent_tools:
-        fail(f"fixture source freshness or action-ledger completion boundary is missing: {marker}")
 print("PASS: isolated fixture package, signature permissions, source provenance, idempotency, exact approval and independent verification")
 for marker in ("data class TaskSpec(", "externalSideEffect: Boolean = false", "requiredToolCapabilities: List<WorkflowCapabilityRef> = emptyList()", "put(\"requiredToolCapabilities\"", "Required tool capabilities must be unique", "object WorkflowRequiredToolPolicy", "node.requiredToolCapabilities.all { it in node.toolCapabilities }", "it.type == AgentExecutionEventType.TOOL_FINISHED", 'it.status == "SUCCEEDED"', "it.evidenceReference.isNotBlank()", "typealias WorkflowNodeSpec = TaskSpec", "fun compile(\n        goal: String", "Workflow model-call budget exceeded", "Workflow total timeout exceeds", "approval-gated capability", "dedicated approval checkpoint", "cannot be automatically retried", "User checkpoints must target"):
     if marker not in task_spec_source:
@@ -823,6 +820,9 @@ browser_url_tests = (ROOT / "core/src/test/kotlin/app/memo/android/runtime/Brows
 browser_session = (ROOT / "app/src/main/java/app/memo/android/browser/BrowserSession.kt").read_text()
 agent_tools = (ROOT / "app/src/main/java/app/memo/android/ai/MemoWorkspaceAgentTools.kt").read_text()
 agent_engine_tests = (ROOT / "core/src/test/kotlin/app/memo/android/orchestration/AgentExecutionEngineTest.kt").read_text()
+for marker in ("check(currentSourceEvidence() == source)", "completeExternalActionDurably(", "NEEDS_REVIEW"):
+    if marker not in agent_tools:
+        fail(f"fixture source freshness or action-ledger completion boundary is missing: {marker}")
 for marker in ('RuntimeDescriptor("app.workspace"', 'RuntimeCapability("workspace.search"', 'id = "runtime.browser"', 'RuntimeCapability("browser.navigate_https"', 'RuntimeCapability("browser.capture_evidence"', 'RuntimeCapability("browser.open_observed_link"'):
     if marker not in runtime_registry:
         fail(f"Talk runtime capability contract is missing: {marker}")
