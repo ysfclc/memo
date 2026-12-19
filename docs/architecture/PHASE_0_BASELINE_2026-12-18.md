@@ -288,6 +288,7 @@ The controlled fixture must be the first native-app acceptance target. Adding a 
 - Repository/module/test-file counts recorded.
 - Major execution, browser, Android automation, persistence, approval, Work and Studio components mapped.
 - Existing code reuse decisions and major integration gaps documented.
+- Detailed Phase 1 technical contract prepared in [PHASE_1_EXECUTION_KERNEL_SPEC.md](PHASE_1_EXECUTION_KERNEL_SPEC.md), including the fixture-app API, exact approval/idempotency/read-back contract, local-only model and browser boundaries, regression matrix, rollback and out-of-scope list. No Phase 1 app code was changed.
 - Relevant merged, superseded and open branch/PR lineage identified without deleting or merging anything.
 - Current app source from main passed GitHub Actions run #1573: source invariants, checksum validation, remote-runner tests, core/app unit tests, debug/release lint, debug/release APK assembly, APK identity/signature checks, and both encrypted-store emulator seed/verify phases (8 tests each).
 - The malformed workflow tail was isolated to `build-apk.yml`, traced to commit `f3edd733...`, removed in the isolated PR branch and validated by a successful real PR workflow run.
