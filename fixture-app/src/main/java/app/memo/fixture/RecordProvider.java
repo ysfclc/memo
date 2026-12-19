@@ -7,6 +7,7 @@ import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
 import android.net.Uri;
 import android.os.Bundle;
+import java.net.URI;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Set;
@@ -45,7 +46,7 @@ public final class RecordProvider extends ContentProvider {
     }
 
     private static Bundle record(SQLiteDatabase db, String column, String argument) {
-        try (Cursor c = db.query("records", new String[]{"id","invocation","value","source"},
+        try (Cursor c = db.query("records", new String[]{"id","invocation","value","source","source_evidence_id","source_digest"},
                 column + "=?", new String[]{argument}, null, null, null)) {
             if (!c.moveToFirst()) return null;
             Bundle out = new Bundle();
@@ -54,6 +55,8 @@ public final class RecordProvider extends ContentProvider {
             out.putString("invocation", c.getString(1));
             out.putString("value", c.getString(2));
             out.putString("source", c.getString(3));
+            out.putString("sourceEvidenceId", c.getString(4));
+            out.putString("sourceDigest", c.getString(5));
             return out;
         }
     }
@@ -62,10 +65,20 @@ public final class RecordProvider extends ContentProvider {
         if (arg != null) throw new IllegalArgumentException("Unexpected argument");
         if ("create_record".equals(method)) {
             requirePermission(WRITE);
-            keys(extras, "version", "invocation", "value", "source");
+            keys(extras, "version", "invocation", "value", "source", "sourceEvidenceId", "sourceDigest");
             String invocation = string(extras, "invocation", 200);
             String value = string(extras, "value", 4096);
             String source = string(extras, "source", 2048);
+            String sourceEvidenceId = string(extras, "sourceEvidenceId", 200);
+            String sourceDigest = string(extras, "sourceDigest", 64);
+            try {
+                URI sourceUri = new URI(source);
+                if (!"https".equalsIgnoreCase(sourceUri.getScheme()) || sourceUri.getHost() == null || sourceUri.getUserInfo() != null)
+                    throw new IllegalArgumentException("Invalid source URL");
+            } catch (java.net.URISyntaxException invalid) {
+                throw new IllegalArgumentException("Invalid source URL", invalid);
+            }
+            if (!sourceDigest.matches("[0-9a-f]{64}")) throw new IllegalArgumentException("Invalid source digest");
             SQLiteDatabase db = helper.getWritableDatabase();
             db.beginTransaction();
             try {
@@ -75,9 +88,11 @@ public final class RecordProvider extends ContentProvider {
                     values.put("invocation", invocation);
                     values.put("value", value);
                     values.put("source", source);
+                    values.put("source_evidence_id", sourceEvidenceId);
+                    values.put("source_digest", sourceDigest);
                     db.insertOrThrow("records", null, values);
                     result = record(db, "invocation", invocation);
-                } else if (!value.equals(result.getString("value")) || !source.equals(result.getString("source"))) {
+                } else if (!value.equals(result.getString("value")) || !source.equals(result.getString("source")) || !sourceEvidenceId.equals(result.getString("sourceEvidenceId")) || !sourceDigest.equals(result.getString("sourceDigest"))) {
                     throw new IllegalArgumentException("Invocation payload conflict");
                 }
                 if (result == null) throw new IllegalStateException("Record not persisted");
