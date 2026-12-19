@@ -35,6 +35,7 @@ internal class FixtureRecordClient(context: Context) {
         val provider = pm.resolveContentProvider(AUTHORITY, 0) ?: return false
         provider.packageName == PACKAGE &&
             provider.authority.split(';').any { it == AUTHORITY } &&
+            provider.exported && provider.enabled && provider.applicationInfo?.enabled == true &&
             provider.readPermission == READ &&
             isFixtureSignaturePermission(READ) &&
             pm.checkSignatures(context.packageName, PACKAGE) == PackageManager.SIGNATURE_MATCH &&
