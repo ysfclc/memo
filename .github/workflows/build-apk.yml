@@ -35,7 +35,10 @@ permissions:
   contents: read
 
 concurrency:
-  group: memo-source-import-${{ github.ref }}
+  # Pull-request builds are read-only and isolated by exact head SHA. A stale
+  # validation run for an earlier PR commit must not block the newest revision.
+  # Push/workflow-dispatch paths remain serialized by branch ref.
+  group: memo-source-import-${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.ref }}
   cancel-in-progress: false
 
 jobs:
