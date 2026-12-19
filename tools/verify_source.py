@@ -824,8 +824,8 @@ browser_session = (ROOT / "app/src/main/java/app/memo/android/browser/BrowserSes
 agent_tools = (ROOT / "app/src/main/java/app/memo/android/ai/MemoWorkspaceAgentTools.kt").read_text()
 agent_engine_tests = (ROOT / "core/src/test/kotlin/app/memo/android/orchestration/AgentExecutionEngineTest.kt").read_text()
 source_message_bound_dedup = (
-    'metadata.optString("observedLinksDigest") == linksDigest &&\\n'
-    '                        metadata.optString("sourceConversationId") == sourceConversationId &&\\n'
+    'metadata.optString("observedLinksDigest") == linksDigest &\n'
+    '                        metadata.optString("sourceConversationId") == sourceConversationId &\n'
     '                        metadata.optString("sourceMessageId") == sourceMessageId'
 )
 if source_message_bound_dedup not in agent_tools:
