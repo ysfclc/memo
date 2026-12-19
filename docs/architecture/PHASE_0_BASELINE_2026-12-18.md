@@ -300,3 +300,39 @@ The controlled fixture must be the first native-app acceptance target. Adding a 
 **Phase 0 is not accepted yet.** The source baseline and reuse assessment are useful and documented, but the unresolved gates above remain real. No application source code was modified, no branch was deleted, no PR was merged and no Phase 1 implementation was started by this assessment.
 
 The next safe action is to close the archive protection and obtain inspectable CI evidence. After that, review and explicitly authorize the bounded Phase 1 work package.
+
+
+## 11. CI workflow defect found during Phase 0 closeout — 19 December 2026
+
+### Finding
+
+A direct source comparison identified a malformed tail in the current-main `.github/workflows/build-apk.yml`:
+
+- The valid workflow ended after the original `preflight`, `build`, `sign` and `commit` jobs.
+- A trailing fragment of the encrypted-store instrumentation shell script was appended after the final workflow comments.
+- Duplicate `sign` and `commit` job definitions followed the original jobs.
+- Main's copy contained 1,651 lines; removing only the appended malformed duplicate tail produced a 1,200-line file with exactly one declaration for each existing job.
+- The corrected non-zero AndroidJUnitRunner test-count assertion was retained.
+
+### Defect lineage
+
+- Introducing commit: `f3edd733e476892950cb80860a74656830b752e0`, message **Accept multi-case encrypted-store instrumentation results**. The commit changed only the Actions workflow, and the malformed appended tail was already present at that revision.
+- Follow-up commit: `5a7d630b8d71b94817c119f39486dbb43dbb6933`, message **Repair encrypted-store instrumentation shell assertion**. This changed the assertion to accept a non-zero test count but retained the malformed tail.
+- The latest main commit `4a3b3dcb...` therefore continued to carry the malformed workflow, which is consistent with the series of failed GitHub Actions check suites that exposed zero jobs.
+
+The malformed workflow structure is directly confirmed by the committed file comparison. The exact parser error from the old Actions run remains unverified because GitHub returned no jobs, logs or retained artifacts for those failed runs. Do not claim to have read a parser error log that was not available.
+
+### Isolated repair and verification in progress
+
+- Diagnostic PR: [#55 — CI: verify unchanged Phase 0 Android baseline](https://github.com/ysfclc/memo/pull/55).
+- Repair commit: `cab0ff00f26385cb02d358f83255fcfd25382005`.
+- Only two files differ from assessed main: `.github/workflows/build-apk.yml` and the diagnostic note `docs/checkpoints/2026-12-19-phase0-ci-verification.md`.
+- The workflow diff removes 451 appended lines and makes no Kotlin, Java, Gradle, manifest, resource, encrypted-store, package, signing or runtime changes.
+- Static inspection of the corrected file confirms one each of `preflight`, `build`, `sign` and `commit`, with the updated multi-test instrumentation assertion retained.
+- Pull-request Actions run #1573, ID `50427540831`, is now executing real jobs on the corrected workflow. Preflight, checked-out-source verification, checksum-manifest refresh, source invariants and remote-runner tests have passed. Android unit tests, lint, debug/release assembly and APK identity/signature checks have also passed.
+- The emulator install-over-existing encrypted-store preservation phase is still running at the time of this addendum. Its outcome is not yet verified. No APK has been released or installed on the user's physical phone.
+- PR #55 is a CI diagnostic and fix proposal only. It has not been merged. Do not merge it without explicit authorization.
+
+### P0 impact
+
+The malformed CI workflow is a defect in the repository's verification infrastructure, not an Android application feature. It is being corrected as a minimal defect fix, with the original workflow jobs and all application behavior retained. Phase 0 remains open until the emulator preservation result is captured and the archive protection limitation is resolved or explicitly accepted.
