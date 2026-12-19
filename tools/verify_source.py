@@ -1255,3 +1255,8 @@ for marker in ("createsImmutableUnclassifiedEvidenceWithSourceProvenance", "capt
     if marker not in accessibility_tests:
         fail(f"accessibility capture regression coverage is missing: {marker}")
 print("PASS: explicit accessibility capture excludes editable/password values and persists immutable, source-linked evidence with encrypted read-back")
+
+# Literal fixture extraction must preserve case, not just match a folded string.
+if "source.content.contains(value)" not in work_tool_adapters or "source.content.contains(value, ignoreCase = true)" in work_tool_adapters:
+    fail("fixture extraction must match the captured source case-exactly")
+print("PASS: fixture extraction uses case-exact literal matching")
