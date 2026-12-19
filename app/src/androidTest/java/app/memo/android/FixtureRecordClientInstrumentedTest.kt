@@ -20,12 +20,16 @@ class FixtureRecordClientInstrumentedTest {
         val key = "client-ci-" + java.util.UUID.randomUUID()
         val value = "synthetic fixture client value"
         val source = "https://example.com/fixture-client"
-        val created = client.create(key, value, source)
+        val sourceEvidenceId = "evidence-client-ci"
+        val sourceDigest = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        val created = client.create(key, value, source, sourceEvidenceId, sourceDigest)
         val readBack = client.read(key)
 
         assertEquals(created, readBack)
         assertEquals(value, readBack?.value)
         assertEquals(source, readBack?.source)
         assertEquals(key, readBack?.invocation)
+        assertEquals(sourceEvidenceId, readBack?.sourceEvidenceId)
+        assertEquals(sourceDigest, readBack?.sourceDigest)
     }
 }
