@@ -69,7 +69,8 @@ class MemoExecutionHost(
                     sourceMessageId = request.sourceMessageId,
                     sourceExcerpt = request.sourceExcerpt,
                     browser = browser,
-                    includeBrowserPageContent = profile.includeBrowserPageContent
+                    includeBrowserPageContent = profile.includeBrowserPageContent,
+                    includeFixtureAppApi = !request.allowRemote && request.selectedModelId != REMOTE_MODEL_ID
                 ),
                 AgentExecutionConfig(),
                 request.allowRemote
