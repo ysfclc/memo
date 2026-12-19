@@ -2,6 +2,7 @@ package app.memo.android.ai
 
 import android.content.Context
 import android.content.pm.PackageManager
+import android.content.pm.PermissionInfo
 import android.net.Uri
 import android.os.Bundle
 
@@ -22,19 +23,29 @@ internal class FixtureRecordClient(context: Context) {
         val sourceDigest: String
     )
 
+    private fun isFixtureSignaturePermission(name: String): Boolean = runCatching {
+        val permission = context.packageManager.getPermissionInfo(name, 0)
+        permission.packageName == PACKAGE &&
+            (permission.protectionLevel and PermissionInfo.PROTECTION_MASK_BASE) ==
+                PermissionInfo.PROTECTION_SIGNATURE
+    }.getOrDefault(false)
+
     fun canRead(): Boolean = runCatching {
         val pm = context.packageManager
         val provider = pm.resolveContentProvider(AUTHORITY, 0) ?: return false
         provider.packageName == PACKAGE &&
+            provider.authority.split(';').any { it == AUTHORITY } &&
+            provider.readPermission == READ &&
+            isFixtureSignaturePermission(READ) &&
             pm.checkSignatures(context.packageName, PACKAGE) == PackageManager.SIGNATURE_MATCH &&
-            context.checkSelfPermission(READ) == PackageManager.PERMISSION_GRANTED &&
-            provider.readPermission == READ
+            context.checkSelfPermission(READ) == PackageManager.PERMISSION_GRANTED
     }.getOrDefault(false)
 
     fun canWrite(): Boolean = canRead() && runCatching {
         val provider = context.packageManager.resolveContentProvider(AUTHORITY, 0) ?: return false
-        context.checkSelfPermission(WRITE) == PackageManager.PERMISSION_GRANTED &&
-            provider.writePermission == WRITE
+        provider.writePermission == WRITE &&
+            isFixtureSignaturePermission(WRITE) &&
+            context.checkSelfPermission(WRITE) == PackageManager.PERMISSION_GRANTED
     }.getOrDefault(false)
 
     fun available(): Boolean = canWrite()
