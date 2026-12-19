@@ -79,6 +79,8 @@ object MemoWorkspaceAgentTools {
                     FixtureRecordCreateAdapter(
                         viewModel = viewModel,
                         sourceConversationId = sourceConversationId,
+                        sourceMessageId = sourceMessageId,
+                        allowedSourceUrls = userSuppliedUrls,
                         browser = browser,
                         scope = browserScope,
                         fixture = FixtureRecordClient(viewModel.getApplication())
@@ -426,6 +428,8 @@ object MemoWorkspaceAgentTools {
     private class FixtureRecordCreateAdapter(
         private val viewModel: MemoWorkspaceViewModel,
         private val sourceConversationId: String,
+        private val sourceMessageId: String,
+        private val allowedSourceUrls: Set<String>,
         private val browser: BrowserSession,
         private val scope: BrowserAgentScope,
         private val fixture: FixtureRecordClient
@@ -458,7 +462,9 @@ object MemoWorkspaceAgentTools {
             val page = scope.lastOpenedPage ?: return null
             val currentUrl = BrowserUrlPolicy.normalizeHttpsUrl(browser.currentUrl) ?: return null
             val expectedUrl = BrowserUrlPolicy.normalizeHttpsUrl(page.url) ?: return null
-            if (currentUrl != expectedUrl || scope.capturedPageUrl != expectedUrl) return null
+            if (currentUrl != expectedUrl || scope.capturedPageUrl != expectedUrl ||
+                expectedUrl !in allowedSourceUrls
+            ) return null
             val id = scope.lastCapturedEvidenceId
             if (id.isBlank()) return null
             val evidence = viewModel.snapshot.value.evidence.firstOrNull { it.id == id } ?: return null
@@ -468,6 +474,7 @@ object MemoWorkspaceAgentTools {
                 evidence.sourceUrl == expectedUrl &&
                 evidence.content.isNotBlank() &&
                 metadata.optString("sourceConversationId") == sourceConversationId &&
+                metadata.optString("sourceMessageId") == sourceMessageId &&
                 metadata.optString("contentDigest") == scope.lastCapturedContentDigest &&
                 digest == scope.lastCapturedContentDigest
             return evidence.takeIf { valid }
