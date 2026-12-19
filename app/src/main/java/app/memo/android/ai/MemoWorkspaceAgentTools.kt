@@ -595,6 +595,12 @@ object MemoWorkspaceAgentTools {
 
             try {
                 check(fixture.canWrite()) { "The fixture app or signature write permission became unavailable." }
+                // beginExternalActionDurably suspends while the encrypted ledger is written/read
+                // back. Revalidate the live page/evidence after that suspension and immediately
+                // before the provider call to close the approval-to-dispatch TOCTOU window.
+                check(currentSourceEvidence() == source) {
+                    "The exact source page or its evidence changed after the approved action was durably started."
+                }
                 val approvalPayload = JSONObject(envelope.payload)
                 check(approvalPayload.optString("invocationKey") == invocation.idempotencyKey)
                 val written = fixture.create(
