@@ -13,7 +13,14 @@ internal class FixtureRecordClient(context: Context) {
     private val context = context.applicationContext
     private val resolver get() = context.contentResolver
 
-    data class Record(val id: Long, val invocation: String, val value: String, val source: String)
+    data class Record(
+        val id: Long,
+        val invocation: String,
+        val value: String,
+        val source: String,
+        val sourceEvidenceId: String,
+        val sourceDigest: String
+    )
 
     fun canRead(): Boolean = runCatching {
         val pm = context.packageManager
@@ -40,18 +47,30 @@ internal class FixtureRecordClient(context: Context) {
     }
 
     /** Must only be called after exact one-use approval and durable action start. */
-    fun create(invocation: String, value: String, source: String): Record {
+    fun create(
+        invocation: String,
+        value: String,
+        source: String,
+        sourceEvidenceId: String,
+        sourceDigest: String
+    ): Record {
         require(available()) { "Controlled fixture is unavailable or not trusted" }
         require(value.isNotBlank() && value.length <= 4096 && '\u0000' !in value)
         require(source.isNotBlank() && source.length <= 2048 && '\u0000' !in source)
+        require(sourceEvidenceId.isNotBlank() && sourceEvidenceId.length <= 200 && '\u0000' !in sourceEvidenceId)
+        require(sourceDigest.matches(Regex("[0-9a-f]{64}")))
         val args = base(invocation).apply {
             putString("value", value)
             putString("source", source)
+            putString("sourceEvidenceId", sourceEvidenceId)
+            putString("sourceDigest", sourceDigest)
         }
         val result = resolver.call(URI, "create_record", null, args)
             ?: error("Fixture returned no write result; outcome requires review")
         return decode(result, invocation).also {
-            check(it.value == value && it.source == source) { "Fixture write result differs; outcome requires review" }
+            check(it.value == value && it.source == source &&
+                it.sourceEvidenceId == sourceEvidenceId && it.sourceDigest == sourceDigest
+            ) { "Fixture write result differs; outcome requires review" }
         }
     }
 
@@ -69,8 +88,11 @@ internal class FixtureRecordClient(context: Context) {
         val key = result.getString("invocation") ?: error("Missing fixture invocation")
         val value = result.getString("value") ?: error("Missing fixture value")
         val source = result.getString("source") ?: error("Missing fixture source")
-        check(id > 0 && key == invocation && value.length <= 4096 && source.length <= 2048)
-        return Record(id, key, value, source)
+        val sourceEvidenceId = result.getString("sourceEvidenceId") ?: error("Missing fixture source evidence ID")
+        val sourceDigest = result.getString("sourceDigest") ?: error("Missing fixture source digest")
+        check(id > 0 && key == invocation && value.length <= 4096 && source.length <= 2048 &&
+            sourceEvidenceId.isNotBlank() && sourceEvidenceId.length <= 200 && sourceDigest.matches(Regex("[0-9a-f]{64}")))
+        return Record(id, key, value, source, sourceEvidenceId, sourceDigest)
     }
 
     companion object {
