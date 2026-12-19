@@ -496,7 +496,7 @@ object MemoWorkspaceAgentTools {
                 return "The fixture app, signature permissions, current browser page or exact saved page evidence is unavailable. Re-open and capture the source page before proposing a write."
             }
             val source = currentSourceEvidence() ?: return "The source page evidence is no longer available."
-            if (!source.content.contains(value, ignoreCase = true)) {
+            if (!source.content.contains(value)) {
                 return "The proposed value does not appear literally in the saved page capture. Memo will not store an unsupported extraction."
             }
             return null
