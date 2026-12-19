@@ -777,6 +777,46 @@ jobs:
 
           echo 'PASS: normal release-package in-place upgrade preserved both encrypted Memo stores; legacy recovery and corruption tests passed.' | tee -a "$MEMO_BUILD_LOG"
 
+      - name: Verify isolated device-test APK identities and shared signing
+        if: success() && github.event_name == 'pull_request'
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$MEMO_PROJECT_DIR"
+          MEMO_TEST_APK="$MEMO_PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk"
+          FIXTURE_TEST_APK="$MEMO_PROJECT_DIR/fixture-app/build/outputs/apk/debug/fixture-app-debug.apk"
+          AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
+          APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          test -s "$MEMO_TEST_APK" || { echo '::error::Memo debug test APK is missing.'; exit 1; }
+          test -s "$FIXTURE_TEST_APK" || { echo '::error::Fixture debug test APK is missing.'; exit 1; }
+          "$AAPT" dump badging "$MEMO_TEST_APK" | grep -Fq "package: name='app.memo.android.debug'"
+          "$AAPT" dump badging "$FIXTURE_TEST_APK" | grep -Fq "package: name='app.memo.fixture'"
+          "$APKSIGNER" verify "$MEMO_TEST_APK"
+          "$APKSIGNER" verify "$FIXTURE_TEST_APK"
+          MEMO_CERT_SHA256="$("$APKSIGNER" verify --print-certs "$MEMO_TEST_APK" | awk -F': ' '/Signer #1 certificate SHA-256 digest:/ {print $2; exit}')"
+          FIXTURE_CERT_SHA256="$("$APKSIGNER" verify --print-certs "$FIXTURE_TEST_APK" | awk -F': ' '/Signer #1 certificate SHA-256 digest:/ {print $2; exit}')"
+          [[ -n "$MEMO_CERT_SHA256" && "$MEMO_CERT_SHA256" == "$FIXTURE_CERT_SHA256" ]] || {
+            echo '::error::Memo debug and fixture debug APKs do not share the same signing certificate.'
+            exit 1
+          }
+          {
+            echo "Memo debug package: app.memo.android.debug"
+            echo "Fixture debug package: app.memo.fixture"
+            echo "Shared test signing certificate SHA-256: $MEMO_CERT_SHA256"
+            echo 'These APKs are non-production, side-by-side test builds. They do not replace app.memo.android.'
+          } | tee -a "$MEMO_BUILD_LOG"
+
+      - name: Upload isolated APK pair for target-device acceptance
+        if: success() && github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Memo-Phase1-Device-Test-APKs
+          path: |
+            app/build/outputs/apk/debug/app-debug.apk
+            fixture-app/build/outputs/apk/debug/fixture-app-debug.apk
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Update build status and create a permanent import note
         if: success() && github.event_name != 'pull_request'
         shell: bash
