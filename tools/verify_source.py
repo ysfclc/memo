@@ -1260,3 +1260,22 @@ print("PASS: explicit accessibility capture excludes editable/password values an
 if "source.content.contains(value)" not in work_tool_adapters or "source.content.contains(value, ignoreCase = true)" in work_tool_adapters:
     fail("fixture extraction must match the captured source case-exactly")
 print("PASS: fixture extraction uses case-exact literal matching")
+
+# The fixture launcher must identify itself as a companion, not masquerade as Memo's home screen.
+fixture_activity = (ROOT / "fixture-app/src/main/java/app/memo/fixture/FixtureActivity.java").read_text()
+device_acceptance = (ROOT / "docs/acceptance/PHASE_1_FIXTURE_DEVICE_TEST.md").read_text()
+for marker in (
+    "This is the test companion, not the Memo app.",
+    "Open the separate “Memo” app",
+    "No records yet. That is expected before the test runs.",
+):
+    if marker not in fixture_activity:
+        fail(f"fixture empty-state guidance is missing: {marker}")
+for marker in (
+    "**Memo** (`app.memo.android.debug`) — this is the actual Memo application.",
+    "**Memo Fixture** (`app.memo.fixture`) — this is only a test companion",
+    "If you can see only **Memo Fixture**, the Memo Debug APK was not installed.",
+):
+    if marker not in device_acceptance:
+        fail(f"device acceptance app-identification instructions are missing: {marker}")
+print("PASS: fixture companion empty state clearly points users to the separate Memo application")
