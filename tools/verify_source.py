@@ -799,8 +799,28 @@ for marker in (
 ):
     if marker not in agent_engine:
         fail(f"shared Talk engine does not enforce verified capability outcomes: {marker}")
-if agent_tools.count("override suspend fun verifyPostcondition(") != 10:
-    fail("each of the ten current Talk adapters must implement an explicit postcondition verifier")
+# The two Phase 1 fixture capabilities are additional Talk adapters. Keep this
+# count explicit so every newly registered capability must add its own verifier.
+if agent_tools.count("override suspend fun verifyPostcondition(") != 12:
+    fail("each of the twelve current Talk adapters must implement an explicit postcondition verifier")
+for adapter_name in ("FixtureRecordReadAdapter", "FixtureRecordCreateAdapter"):
+    adapter_start = agent_tools.find(f"private class {adapter_name}(")
+    if adapter_start < 0:
+        fail(f"Phase 1 fixture adapter is missing: {adapter_name}")
+    next_adapter = agent_tools.find("\\n    private class ", adapter_start + 1)
+    adapter_source = agent_tools[adapter_start:next_adapter if next_adapter >= 0 else None]
+    if "override suspend fun verifyPostcondition(" not in adapter_source:
+        fail(f"Phase 1 fixture adapter has no explicit postcondition verifier: {adapter_name}")
+for marker in (
+    'id = "android.fixture.read_record"',
+    'id = "android.fixture.create_record"',
+    "includeFixtureAppApi = !request.allowRemote",
+    "FixtureRecordClient.PACKAGE",
+    "sourceEvidenceDigest",
+    "completeExternalActionDurably(",
+):
+    if marker not in agent_tools and marker not in execution_host:
+        fail(f"Phase 1 fixture runtime, local-only gate or verified evidence lifecycle is incomplete: {marker}")
 for marker in (
     "deterministic recomputation from the permitted candidate set",
     "exact note title, content and digest",
