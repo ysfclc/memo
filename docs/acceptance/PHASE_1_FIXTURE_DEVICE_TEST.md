@@ -17,13 +17,13 @@ Using ADB:
 ```bash
 adb uninstall app.memo.android.debug || true
 adb uninstall app.memo.fixture || true
-adb install fixture-app-debug.apk
-adb install app-debug.apk
+adb install fixture-app/build/outputs/apk/debug/fixture-app-debug.apk
+adb install app/build/outputs/apk/debug/app-debug.apk
 ```
 
 The uninstall commands target only the test packages. **Do not uninstall `app.memo.android`**; that is the existing production package and is intentionally not replaced by this test.
 
-With a file manager, enable installation for the file manager if Android prompts, then install `fixture-app-debug.apk` followed by `app-debug.apk`.
+The downloaded artifact ZIP preserves the build-output folders. With a file manager, enable installation for the file manager if Android prompts, then open `fixture-app/build/outputs/apk/debug/fixture-app-debug.apk` first and `app/build/outputs/apk/debug/app-debug.apk` second.
 
 Open Memo Fixture Debug once and confirm that its record list loads. Open Memo Debug and unlock its separate test workspace.
 
