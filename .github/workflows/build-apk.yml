@@ -10,6 +10,7 @@ name: Memo — Import source ZIP and build Android APK
       - '.github/workflows/build-apk.yml'
       - 'app/**'
       - 'core/**'
+      - 'fixture-app/**'
       - 'gradle/**'
       - 'tools/**'
       - 'MEMO2_ALIGNMENT_MATRIX.md'
@@ -566,6 +567,8 @@ jobs:
             :app:lintRelease \
             :app:assembleDebug \
             :app:assembleRelease \
+            :fixture-app:lintDebug \
+            :fixture-app:lintRelease \
             :fixture-app:assembleDebug \
             :fixture-app:assembleRelease \
             :app:assembleReleaseAndroidTest 2>&1 | tee -a "$MEMO_BUILD_LOG"
