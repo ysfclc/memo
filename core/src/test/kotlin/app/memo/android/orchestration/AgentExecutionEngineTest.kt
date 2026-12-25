@@ -626,4 +626,129 @@ class AgentExecutionEngineTest {
     }
 
 
+
+    @Test
+    fun unknownCapabilityIsBlockedBeforeAnyActionStarts() = runBlocking {
+        var invocations = 0
+        val adapter = object : AgentCapabilityAdapter {
+            override val definition = AgentToolDefinition("workspace.save_note", "Save a private note.", schema, executionClass = AgentToolExecutionClass.LOCAL_WRITE)
+            override fun isAvailable() = true
+            override suspend fun invoke(arguments: JSONObject, invocation: AgentToolInvocation): AgentToolResult {
+                invocations++
+                return AgentToolResult(AgentToolStatus.SUCCEEDED, "Saved.")
+            }
+        }
+        val events = mutableListOf<AgentExecutionEvent>()
+        val model = AgentModelProvider { _, _ -> """{"type":"tool_call","tool":"android.open_app","arguments":{"query":"Settings"}}""" }
+
+        val result = AgentExecutionEngine(model, listOf(adapter)).execute("Open Android Settings") { events += it }
+
+        assertEquals(AgentRunStatus.BLOCKED, result.status)
+        assertEquals(0, invocations)
+        assertEquals(0, result.toolCalls)
+        assertTrue(result.finalMessage.contains("android.open_app"))
+        assertTrue(result.finalMessage.contains("Not executed:"))
+        assertTrue(result.finalMessage.contains("Next action:"))
+        assertTrue(events.any { it.type == AgentExecutionEventType.RUN_BLOCKED && it.status == "UNKNOWN_CAPABILITY" })
+        assertFalse(events.any { it.type == AgentExecutionEventType.RUN_FINISHED })
+    }
+
+    @Test
+    fun registeredButUnavailableCapabilityIsDistinctFromUnknown() = runBlocking {
+        var invocations = 0
+        val adapter = object : AgentCapabilityAdapter {
+            override val definition = AgentToolDefinition("workspace.save_note", "Save a private note.", schema, executionClass = AgentToolExecutionClass.LOCAL_WRITE)
+            override fun isAvailable() = false
+            override suspend fun invoke(arguments: JSONObject, invocation: AgentToolInvocation): AgentToolResult {
+                invocations++
+                return AgentToolResult(AgentToolStatus.SUCCEEDED, "Saved.")
+            }
+        }
+        val events = mutableListOf<AgentExecutionEvent>()
+        val model = AgentModelProvider { _, _ -> """{"type":"tool_call","tool":"workspace.save_note","arguments":{"query":"save"}}""" }
+
+        val result = AgentExecutionEngine(model, listOf(adapter)).execute("Save a note") { events += it }
+
+        assertEquals(AgentRunStatus.BLOCKED, result.status)
+        assertEquals(0, invocations)
+        assertEquals(0, result.toolCalls)
+        assertTrue(events.any { it.type == AgentExecutionEventType.RUN_BLOCKED && it.status == "CAPABILITY_UNAVAILABLE" })
+        assertTrue(result.finalMessage.contains("Next action:"))
+    }
+
+    @Test
+    fun emptyCapabilitySetUsesFirstClassBlockedProtocol() = runBlocking {
+        val model = AgentModelProvider { systemPrompt, _ ->
+            assertTrue(systemPrompt.contains("None are currently available"))
+            """{"type":"blocked","capability":"android.open_app","reason":"Memo cannot operate Android apps in this release.","next_action":"Open the app manually or choose a supported Talk action."}"""
+        }
+        val events = mutableListOf<AgentExecutionEvent>()
+
+        val result = AgentExecutionEngine(model, emptyList()).execute("Open Android Settings") { events += it }
+
+        assertEquals(AgentRunStatus.BLOCKED, result.status)
+        assertEquals(0, result.toolCalls)
+        assertTrue(result.finalMessage.contains("Open the app manually"))
+        assertTrue(events.any { it.type == AgentExecutionEventType.RUN_BLOCKED && it.status == "MODEL_BLOCKED" })
+        assertFalse(events.any { it.type == AgentExecutionEventType.RUN_FINISHED })
+    }
+
+    @Test
+    fun plainCapabilityRefusalCannotBeRecordedAsSuccessfulFinish() = runBlocking {
+        val model = AgentModelProvider { _, _ -> "I cannot open Android apps or change their settings in this release." }
+        val events = mutableListOf<AgentExecutionEvent>()
+
+        val result = AgentExecutionEngine(model, emptyList()).execute("Open Android Settings") { events += it }
+
+        assertEquals(AgentRunStatus.BLOCKED, result.status)
+        assertTrue(result.finalMessage.contains("Not executed:"))
+        assertTrue(events.any { it.type == AgentExecutionEventType.RUN_BLOCKED })
+        assertFalse(events.any { it.type == AgentExecutionEventType.RUN_FINISHED })
+    }
+
+    @Test
+    fun researchThenSavePrivateNoteFinishesOnlyAfterVerifiedWrites() = runBlocking {
+        var searches = 0
+        var saves = 0
+        val responses = ArrayDeque(listOf(
+            """{"type":"tool_call","tool":"workspace.search","arguments":{"query":"supplier research"}}""",
+            """{"type":"tool_call","tool":"workspace.save_note","arguments":{"title":"Supplier research","content":"Verified findings and source references."}}""",
+            """{"type":"final","content":"I researched the saved workspace sources and saved a private note with the findings."}"""
+        ))
+        val searchAdapter = object : AgentCapabilityAdapter {
+            override val definition = AgentToolDefinition("workspace.search", "Search permitted local research and saved evidence.", schema)
+            override fun isAvailable() = true
+            override suspend fun invoke(arguments: JSONObject, invocation: AgentToolInvocation): AgentToolResult {
+                searches++
+                return AgentToolResult(AgentToolStatus.SUCCEEDED, "Supplier A is listed in the saved source set.", evidenceReference = "evidence:source-1")
+            }
+            override suspend fun verifyPostcondition(arguments: JSONObject, invocation: AgentToolInvocation, result: AgentToolResult) =
+                verifiedTestResult(result, "The permitted research result and evidence reference were recomputed.")
+        }
+        val noteSchema = """{"type":"object","properties":{"title":{"type":"string","minLength":1,"maxLength":120},"content":{"type":"string","minLength":1,"maxLength":12000}},"required":["title","content"],"additionalProperties":false}"""
+        val noteAdapter = object : AgentCapabilityAdapter {
+            override val definition = AgentToolDefinition("workspace.save_note", "Save a private editable note in the encrypted workspace.", noteSchema, executionClass = AgentToolExecutionClass.LOCAL_WRITE)
+            override fun isAvailable() = true
+            override suspend fun invoke(arguments: JSONObject, invocation: AgentToolInvocation): AgentToolResult {
+                saves++
+                assertEquals("Supplier research", arguments.getString("title"))
+                return AgentToolResult(AgentToolStatus.SUCCEEDED, "Private note saved.", evidenceReference = "evidence:note-1")
+            }
+            override suspend fun verifyPostcondition(arguments: JSONObject, invocation: AgentToolInvocation, result: AgentToolResult) =
+                verifiedTestResult(result, "The note content and evidence reference were read back.")
+        }
+        val events = mutableListOf<AgentExecutionEvent>()
+
+        val result = AgentExecutionEngine(
+            AgentModelProvider { _, _ -> responses.removeFirst() },
+            listOf(searchAdapter, noteAdapter)
+        ).execute("Research supplier records and save a private note") { events += it }
+
+        assertEquals(AgentRunStatus.FINISHED, result.status)
+        assertEquals(1, searches)
+        assertEquals(1, saves)
+        assertEquals(2, result.successfulToolCalls)
+        assertEquals(2, events.count { it.type == AgentExecutionEventType.TOOL_FINISHED })
+        assertTrue(events.any { it.type == AgentExecutionEventType.RUN_FINISHED })
+    }
 }

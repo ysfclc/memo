@@ -437,6 +437,7 @@ class MemoWorkspaceViewModel(application: Application) : AndroidViewModel(applic
         if (conversation.messages.size >= 250) return "This conversation reached its message limit; the final run result could not be appended."
         val finalStatus = when (result.status) {
             AgentRunStatus.FINISHED -> "COMPLETED"
+            AgentRunStatus.BLOCKED -> "BLOCKED"
             AgentRunStatus.ITERATION_LIMIT -> "LIMIT_REACHED"
             AgentRunStatus.NEEDS_REVIEW -> "NEEDS_REVIEW"
             AgentRunStatus.FAILED -> "FAILED"
@@ -449,7 +450,7 @@ class MemoWorkspaceViewModel(application: Application) : AndroidViewModel(applic
             pendingApprovalCallId = "", modelCalls = result.modelCalls.coerceIn(0, 20),
             toolCalls = result.toolCalls.coerceIn(0, 1_000),
             successfulToolCalls = result.successfulToolCalls.coerceIn(0, result.toolCalls.coerceIn(0, 1_000)),
-            recoveryReason = if (finalStatus == "NEEDS_REVIEW") cleanMessage.take(800) else "",
+            recoveryReason = if (finalStatus in setOf("NEEDS_REVIEW", "BLOCKED")) cleanMessage.take(800) else "",
             updatedAt = now, finishedAt = now
         )
         val updatedConversation = conversation.copy(messages = conversation.messages + message, updatedAt = now)
@@ -475,11 +476,13 @@ class MemoWorkspaceViewModel(application: Application) : AndroidViewModel(applic
         val uncertain = run.toolCalls > 0 || run.pendingApprovalCallId.isNotBlank()
         val now = nowMillis()
         val status = when {
+            run.lastEventType == AgentExecutionEventType.RUN_BLOCKED.name -> "BLOCKED"
             run.lastEventType == AgentExecutionEventType.RUN_CANCELLED.name -> "CANCELLED"
             run.lastEventType == AgentExecutionEventType.RUN_NEEDS_REVIEW.name || uncertain -> "NEEDS_REVIEW"
             else -> "FAILED"
         }
         val reason = when (status) {
+            "BLOCKED" -> run.stage.takeIf { it.isNotBlank() } ?: "Memo blocked this request before starting the unsupported action."
             "CANCELLED" -> "The user stopped this Memo run. Completed work was retained; nothing was replayed."
             "NEEDS_REVIEW" -> run.stage.takeIf { run.lastEventType == AgentExecutionEventType.RUN_NEEDS_REVIEW.name && it.isNotBlank() }
                 ?: "Memo stopped before it could record a terminal event after a capability may have started. Inspect the destination before retrying."

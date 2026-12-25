@@ -1643,6 +1643,7 @@ fun agentEventTranscriptMessage(
         app.memo.android.orchestration.AgentExecutionEventType.TOOL_FINISHED -> "Capability finished: ${event.toolId}"
         app.memo.android.orchestration.AgentExecutionEventType.TOOL_FAILED -> "Capability did not succeed: ${event.toolId}"
         app.memo.android.orchestration.AgentExecutionEventType.RUN_FINISHED -> "Memo returned a final response."
+        app.memo.android.orchestration.AgentExecutionEventType.RUN_BLOCKED -> "Memo blocked the request before the unsupported action started."
         app.memo.android.orchestration.AgentExecutionEventType.RUN_LIMIT_REACHED -> "Execution limit reached."
         app.memo.android.orchestration.AgentExecutionEventType.RUN_NEEDS_REVIEW -> "Execution paused for review."
         app.memo.android.orchestration.AgentExecutionEventType.RUN_FAILED -> "Execution failed."
