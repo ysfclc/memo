@@ -1341,6 +1341,7 @@ fun WorkWorkspaceScreen(
     var section by remember { mutableStateOf(initialSection) }
     val planScope = rememberCoroutineScope()
     var composingPlan by remember { mutableStateOf(false) }
+    val agentExecutionState by viewModel.agentExecutionState.collectAsState()
     var search by remember { mutableStateOf("") }
     var showCreateEntity by remember { mutableStateOf(false) }
     var showCreateSalesAccount by remember { mutableStateOf(false) }
@@ -1471,7 +1472,7 @@ fun WorkWorkspaceScreen(
                             onOpenApprovals = onOpenApprovals,
                             onOpenModels = onOpenModels,
                             localModel = runtimeState.installedModels.firstOrNull(),
-                            modelRunning = runtimeState.running,
+                            modelRunning = runtimeState.running || agentExecutionState.running,
                             onRunWithModel = { stepId, modelId ->
                                 val currentJob = viewModel.snapshot.value.jobs.firstOrNull { it.id == job.id }
                                 val currentStep = currentJob?.steps?.firstOrNull { it.id == stepId }
