@@ -234,8 +234,15 @@ class AgentExecutionEngine(
                 }
                 // Readiness can change after an earlier step (for example, capture after navigation).
                 // Recalculate the model-visible capability set before every decision turn.
-                val availableAdapters = capabilityRegistry.availableAdapters()
-                val systemPrompt = buildSystemPrompt(availableAdapters.map { it.definition })
+                val readinessSnapshot = capabilityRegistry.registeredAdapters().map { adapter ->
+                    adapter to capabilityRegistry.availability(adapter.definition.id)
+                }
+                val availableAdapters = readinessSnapshot.filter { it.second == AgentCapabilityAvailability.AVAILABLE }.map { it.first }
+                val unavailableCapabilities = readinessSnapshot.filter { it.second != AgentCapabilityAvailability.AVAILABLE }
+                val systemPrompt = buildSystemPrompt(
+                    definitions = availableAdapters.map { it.definition },
+                    unavailable = unavailableCapabilities
+                )
                 val prompt = buildPrompt(cleanGoal, conversationContext, observations)
                 val generated = withTimeoutOrNull(config.modelTimeoutMs) { model.generate(systemPrompt, prompt) }
                 modelCalls++
@@ -608,7 +615,10 @@ class AgentExecutionEngine(
         }
     }
 
-    private fun buildSystemPrompt(definitions: List<AgentToolDefinition>): String = buildString {
+    private fun buildSystemPrompt(
+        definitions: List<AgentToolDefinition>,
+        unavailable: List<Pair<AgentCapabilityAdapter, AgentCapabilityAvailability>>
+    ): String = buildString {
         append(
             "You are Memo's general-purpose action agent. The user gives you an outcome, not a workflow. " +
                 "For a multi-step goal that benefits from a durable user-editable plan, call workspace.create_work_plan when it is available; that capability saves a DRAFT only and never executes its nodes. " +
@@ -625,6 +635,16 @@ class AgentExecutionEngine(
         append("""{"type":"blocked","capability":"capability.id","reason":"what Memo cannot do","next_action":"the exact next action"}""").append("\n")
         append("""{"type":"tool_call","tool":"capability.id","arguments":{}}""").append("\n")
         append("Use only the exact capability IDs listed below. Make one tool call at a time. Never put a tool call inside a final response.")
+        if (unavailable.isNotEmpty()) {
+            append("\n\nREGISTERED BUT CURRENTLY UNAVAILABLE CAPABILITIES\n")
+            unavailable.forEach { (adapter, availability) ->
+                append("- ").append(adapter.definition.id)
+                    .append(" (runtime ").append(adapter.definition.runtimeId).append(") is registered but ")
+                    .append(if (availability == AgentCapabilityAvailability.READINESS_ERROR) "its readiness check failed" else "not ready")
+                    .append(". Do not call it. If the user needs it, return a blocked response naming this exact capability and give the next action to make its runtime ready.")
+                    .append("\n")
+            }
+        }
         append("\n\nACTUALLY CALLABLE CAPABILITIES\n")
         if (definitions.isEmpty()) {
             append("None are currently available. You may still answer ordinary questions directly. If the user asks you to perform an action, return a blocked response using this exact JSON shape: ")
