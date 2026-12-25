@@ -21,7 +21,7 @@ This is an inventory-only slice following the merge of PR #59. It records branch
 
 ### Count reconciliation
 
-The live GitHub branch search returned **77 branches**, not 47. The 77 includes `main`, the still-existing branch from merged PR #59, nine branches that appear to correspond to open PRs, and 66 branches without a current open-PR association in the search results.
+The pre-creation GitHub branch search returned **77 existing branches**, not 47. This is the 77-name baseline listed below. Creating this inventory PR added `r001/branch-docs-secret-inventory-2026-12-25`, so the live count is now **78 branches**. The baseline includes `main`, the still-existing branch from merged PR #59, nine branches that appeared to correspond to pre-existing open PRs, and 66 branches without a current open-PR association in those search results. The current open-PR count is now 10 because this inventory PR is also open.
 
 | Classification | Count | Interpretation |
 |---|---:|---|
@@ -29,7 +29,7 @@ The live GitHub branch search returned **77 branches**, not 47. The 77 includes 
 | Candidate branches for open PRs | 9 | Keep while their PRs remain open; mapping is by matching branch name/topic and is provisional |
 | Merged PR #59 branch | 1 | `r001/repo-governance`; merged branch still exists |
 | Unlinked / lineage review needed | 66 | No open PR association surfaced; not automatically stale or safe to delete |
-| **Total** | **77** | Live branch search result |
+| **Total** | **77** | Pre-creation baseline; the new inventory PR branch is the 78th current branch |
 
 **Evidence limitation:** the branch-search endpoint returned names but not head SHAs, last-commit dates, ahead/behind counts, protection status, or merge-base relationships. Therefore the unlinked classification is a review queue, not a deletion recommendation. Exact branch lineage and reachability still need a separate read-only comparison pass before Yusuf can decide what to archive or delete.
 
