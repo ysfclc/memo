@@ -100,7 +100,7 @@ private class MemoWorkGraphExecutionStore(
         val step = freshJob.steps.firstOrNull { it.workflowNodeId == nodeId } ?: return
         when (outcome) {
             app.memo.android.data.WorkNodeInvocationRecord.STATUS_SUCCEEDED ->
-                viewModel.updateJobStep(jobId, step.id, "COMPLETED", step.detail, verifiedOutput?.reference.orEmpty())
+                viewModel.updateJobStep(jobId, step.id, "COMPLETED", step.detail, verifiedOutput?.reference?.removePrefix("evidence:").orEmpty())
             app.memo.android.data.WorkNodeInvocationRecord.STATUS_NEEDS_REVIEW ->
                 viewModel.updateJobStep(jobId, step.id, "NEEDS_REVIEW", step.detail, step.evidence)
             app.memo.android.data.WorkNodeInvocationRecord.STATUS_FAILED ->
