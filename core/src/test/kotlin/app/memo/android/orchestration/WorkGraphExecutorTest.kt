@@ -22,7 +22,7 @@ class WorkGraphExecutorTest {
                 TaskSpec("first", "First operation", WorkflowNodeKind.DOMAIN_WORK, participant, runtime,
                     emptyList(), emptyList(), "Input", "Output", "Persisted output is readable.", idempotencyKey = "a".repeat(64)),
                 TaskSpec("second", "Second operation", WorkflowNodeKind.VERIFICATION, participant, runtime,
-                    emptyList(), listOf("first"), "Input from first", "Verified output", "Output TEST_DIGEST matches.", idempotencyKey = "b".repeat(64))
+                    emptyList(), listOf("first"), "Input from first", "Verified output", "Output digest matches.", idempotencyKey = "b".repeat(64))
             )
         )
         val job = WorkJobRecord(
@@ -54,7 +54,7 @@ class WorkGraphExecutorTest {
             journal = journal.finish(nodeId, outcome, verifiedOutput, error); transitions += outcome + ":" + nodeId
         }
         private fun sha256(value: String) = java.security.MessageDigest.getInstance("SHA-256")
-            .TEST_DIGEST(value.toByteArray()).joinToString("") { "%02x".format(it.toInt() and 0xff) }
+            .digest(value.toByteArray()).joinToString("") { "%02x".format(it.toInt() and 0xff) }
     }
 
     private class SuccessExecutor(
