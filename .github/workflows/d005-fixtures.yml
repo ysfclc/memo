@@ -11,9 +11,9 @@ permissions:
 
 jobs:
   fixtures:
-    # Deliberately mirror the proven build-apk.yml hosted-runner and manual
-    # KVM-backed emulator path. Do not use android-emulator-runner@v2 here:
-    # its auto mode disabled hardware acceleration on the previous run.
+    # Same ubuntu-latest runner, /dev/kvm repair, AVD-home normalization,
+    # and emulator flags as the proven build-apk.yml job. Boot and all
+    # instrumentation run in one shell step, matching its process lifetime.
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
@@ -49,8 +49,8 @@ jobs:
           set -euo pipefail
           gradle --no-daemon :app:assembleRelease :app:assembleReleaseAndroidTest :benchmark:assembleBenchmark
 
-      - name: Create and boot the proven KVM-backed emulator
-        id: emulator
+      - name: Boot proven KVM emulator and run D-005 instrumentation
+        id: emulator-and-tests
         shell: bash
         run: |
           set -euo pipefail
@@ -119,26 +119,15 @@ jobs:
           adb shell settings put global animator_duration_scale 0
           adb devices -l
 
-      - name: Run fixture integrity instrumentation on the booted emulator
-        shell: bash
-        run: |
-          set -euo pipefail
+          echo 'Running deterministic fixture integrity instrumentation.'
           gradle --no-daemon :app:connectedReleaseAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=app.memo.android.performance.PerformanceFixtureTest
 
-      - name: Run seeded benchmark instrumentation on the same booted emulator
-        shell: bash
-        run: |
-          set -euo pipefail
+          echo 'Seeding disposable benchmark workspace and running Macrobenchmark.'
           adb shell locksettings set-pin 1234
           adb logcat -c
           gradle --no-daemon :app:connectedReleaseAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=app.memo.android.performance.SeedBenchmarkWorkspaceTest -Pandroid.testInstrumentationRunnerArguments.d005Disposable=true -Pandroid.testInstrumentationRunnerArguments.d005Size=NORMAL
           gradle --no-daemon :benchmark:connectedBenchmarkAndroidTest -Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.suppressErrors=EMULATOR
 
-      - name: Capture emulator diagnostics
-        if: always()
-        shell: bash
-        run: |
-          adb devices -l || true
           adb logcat -d -b all > d005-logcat.txt 2>&1 || true
           {
             for package in app.memo.android app.memo.android.benchmark app.memo.android.test app.memo.android.benchmark.test; do
@@ -154,13 +143,14 @@ jobs:
               "$AAPT" dump permissions "$apk" 2>&1 || true
             done
           } > d005-apk-manifests.txt
+
+      - name: Capture emulator diagnostics
+        if: always()
+        shell: bash
+        run: |
           if [[ -f "$RUNNER_TEMP/d005-emulator.log" ]]; then
             cp "$RUNNER_TEMP/d005-emulator.log" d005-emulator.log
             tail -n 160 "$RUNNER_TEMP/d005-emulator.log" || true
-          fi
-          adb emu kill >/dev/null 2>&1 || true
-          if [[ -n "${D005_EMULATOR_PID:-}" ]]; then
-            kill "$D005_EMULATOR_PID" >/dev/null 2>&1 || true
           fi
 
       - name: Upload fixture, benchmark and emulator reports (not phone performance proof)
