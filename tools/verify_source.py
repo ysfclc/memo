@@ -679,7 +679,7 @@ if 'git log -2 --format=%ct HEAD' not in circleci_build or 'CURRENT_VERSION_CODE
     fail("CircleCI must reject non-monotonic source timestamps before building APKs")
 if "GITHUB_RUN_NUMBER" in workflow or 'CURRENT_CODE="$(( $(git show -s --format=%ct HEAD) / 4 ))"' not in workflow:
     fail("GitHub APK identity/upgrade checks must use the source-derived APK version")
-if "commit_times = subprocess.check_output(['git', 'log', '-2', '--format=%ct', 'HEAD']" not in workflow or 'current_code = int(commit_times[0]) // 4' not in workflow:
+if "commit_times = subprocess.check_output(['git', 'log', '-2', '--format=%ct', 'HEAD']" not in workflow or 'current_code = max(int(commit_times[0]) // 4, parent_code + 1)' not in workflow:
     fail("GitHub APK version validation must match the source commit timestamp")
 
 workspace_vault = (ROOT / "app/src/main/java/app/memo/android/data/EncryptedVault.kt").read_text()
