@@ -948,7 +948,6 @@ fun ChatsWorkspaceScreen(
                     }
                 }
             }
-            }
         }
     }
 
@@ -1517,6 +1516,7 @@ fun WorkWorkspaceScreen(
                         )
                     }
                 }
+            }
             }
         }
     }
