@@ -1,3 +1,5 @@
+@file:OptIn(androidx.benchmark.macro.ExperimentalMetricApi::class)
+
 package app.memo.android.benchmark
 
 import androidx.benchmark.macro.*
