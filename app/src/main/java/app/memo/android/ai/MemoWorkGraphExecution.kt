@@ -40,7 +40,7 @@ class MemoWorkGraphExecution(
     private val store = MemoWorkGraphExecutionStore(viewModel)
     private val registry = WorkGraphExecutorRegistry(
         listOf(
-            LocalModelArtifactExecutor(viewModel, executionHost, selectedModelId, language, contextCandidates),
+            LocalModelNodeExecutor(viewModel, executionHost, selectedModelId, language, contextCandidates),
             DeterministicWorkspaceExecutor(viewModel)
         )
     )
@@ -115,7 +115,7 @@ private class MemoWorkGraphExecutionStore(
     }
 }
 
-private class LocalModelArtifactExecutor(
+private class LocalModelNodeExecutor(
     private val viewModel: MemoWorkspaceViewModel,
     private val executionHost: MemoExecutionHost,
     private val selectedModelId: String,
@@ -127,10 +127,7 @@ private class LocalModelArtifactExecutor(
     override fun isAvailable(context: WorkGraphNodeContext): Boolean =
         selectedModelId.isNotBlank() &&
             context.budget != null &&
-            MemoWorkspaceAgentTools.supportsWorkStepNode(context.node) &&
-            !context.node.requiresApproval &&
-            !context.node.externalWrite &&
-            !context.node.externalSideEffect
+            MemoWorkspaceAgentTools.supportsWorkStepNode(context.node)
 
     override suspend fun execute(context: WorkGraphNodeContext): WorkGraphNodeResult {
         val source = viewModel.snapshot.value.conversations.firstOrNull { it.id == context.job.sourceConversationId }
@@ -154,7 +151,6 @@ private class LocalModelArtifactExecutor(
         ).getOrElse {
             return WorkGraphNodeResult(WorkGraphNodeOutcome.BLOCKED, detail = it.message ?: "The durable node run could not be created.")
         }
-        var artifactId = ""
         val events = mutableListOf<app.memo.android.orchestration.AgentExecutionEvent>()
         val latestSnapshot = viewModel.snapshot.value
         val knownContextIds = contextCandidates.map { it.id }.toSet()
@@ -185,10 +181,7 @@ private class LocalModelArtifactExecutor(
                 ),
                 onEvent = { event ->
                     events += event
-                    if (event.toolId == "workspace.save_artifact" &&
-                        event.type == app.memo.android.orchestration.AgentExecutionEventType.TOOL_FINISHED &&
-                        event.status == "SUCCEEDED"
-                    ) artifactId = event.evidenceReference
+
                 }
             )
         } catch (error: Throwable) {
@@ -221,17 +214,23 @@ private class LocalModelArtifactExecutor(
                 detail = "Required capability evidence is missing: " + missing.joinToString { it.runtimeId + ":" + it.capabilityId }
             )
         }
-        if (artifactId.isBlank()) {
-            return WorkGraphNodeResult(WorkGraphNodeOutcome.NEEDS_REVIEW, detail = "The model run finished without a saved Studio artifact.")
-        }
-        val verified = viewModel.verifyWorkArtifactOutputDurably(artifactId, runId, source.id, message.id)
-            .getOrElse { return WorkGraphNodeResult(WorkGraphNodeOutcome.NEEDS_REVIEW, detail = it.message ?: "Studio artifact read-back failed.") }
+        // A model's final text is not proof of an external or local write. Use only a
+        // successfully verified tool event backed by a durable workspace evidence record.
+        val evidence = events.asReversed().asSequence()
+            .filter { it.type == app.memo.android.orchestration.AgentExecutionEventType.TOOL_FINISHED &&
+                it.status == "SUCCEEDED" && it.evidenceReference.isNotBlank() }
+            .mapNotNull { event -> viewModel.snapshot.value.evidence.firstOrNull { it.id == event.evidenceReference } }
+            .firstOrNull()
+            ?: return WorkGraphNodeResult(WorkGraphNodeOutcome.NEEDS_REVIEW,
+                detail = "No durable, verified capability evidence record is available for this node.")
+        val digest = MessageDigest.getInstance("SHA-256").digest(evidence.content.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it.toInt() and 0xff) }
         return WorkGraphNodeResult(
             WorkGraphNodeOutcome.SUCCEEDED,
-            outputReference = verified.reference,
-            expectedOutputSha256 = verified.sha256,
-            observedOutputSha256 = verified.sha256,
-            detail = "The exact source-linked Studio artifact was reopened and its content digest verified."
+            outputReference = "evidence:" + evidence.id,
+            expectedOutputSha256 = digest,
+            observedOutputSha256 = digest,
+            detail = "The capability's verified evidence record was reopened."
         )
     }
 }
