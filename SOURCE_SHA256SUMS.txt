@@ -92,7 +92,7 @@ f9a0a9f8e8c6ca249b255ce1f9f9f658ad297ce4b59f920976687a995035c9d3  ./app/src/main
 e4926a3e06cfe3df0f92d657d0b193d12c75856dcc1192d731bb0ee344d36ff7  ./app/src/main/res/values/styles.xml
 7dd1174c75e4afdbc5cd772d95a43f5638d3ebb7c6d870cd8871fbe874000f8f  ./app/src/main/res/xml/accessibility_service_config.xml
 5ad57e493e75dc52057329d72cfb3c00c0e03e9a2c380c8ba3671d4fdd25cd99  ./app/src/main/res/xml/data_extraction_rules.xml
-8a0a4aa05392e3a19659bb3578a8c3b3214e556f953f7c180ae1e821b92019dc  ./app/src/test/java/app/memo/android/ai/MemoWorkspaceAgentToolsTest.kt
+adddd48e8ca2f57537048ddf442513b8f1bfa17363b1ce4b6d488f328beafdb0  ./app/src/test/java/app/memo/android/ai/MemoWorkspaceAgentToolsTest.kt
 906f413fbbd6bb47a36c7c71565c1f43f3e90662d32c37a67854871dc0d0c495  ./app/src/test/java/app/memo/android/ai/ModelCatalogTest.kt
 e284410e3432e3897bd3185abf06cc9f12e2dfc2ec8627782f0c7723aedd7309  ./app/src/test/java/app/memo/android/browser/BrowserPromptSubmissionSafetyTest.kt
 b8356e5805b218704a74d664343346ac8867637840cc698cfdb20dc4a1d12805  ./app/src/test/java/app/memo/android/browser/BrowserWorkflowPromptsTest.kt
@@ -133,7 +133,7 @@ e791b6312038f009a7b239f12b4b6f9642e0d29cf76eefe2057cef8d8a7506c9  ./core/src/mai
 45bcc867b2805aecf4cee54087171c6494ca270e76e86633610f99e098c95dce  ./core/src/main/kotlin/app/memo/android/orchestration/WorkflowGraph.kt
 6223042069f6a34653d878bdd25952248f740f2cf9126d54bc5de3af1cd59873  ./core/src/main/kotlin/app/memo/android/orchestration/WorkflowTaskProposalParser.kt
 a75a38aa02a69fd926bf346f4ccf89b7bf5219983c1eec9b7ea36284ffc902a9  ./core/src/main/kotlin/app/memo/android/runtime/BrowserUrlPolicy.kt
-ecf471f70ae8e4846ad25cb5099700e115be9ad968527e4759752641b73050a1  ./core/src/main/kotlin/app/memo/android/runtime/RuntimeContracts.kt
+6760b33af3373fc14636d81e722ff7aa6850973ab23f7f9babcf4cabbec9bdbf  ./core/src/main/kotlin/app/memo/android/runtime/RuntimeContracts.kt
 3f4508c62a971ff19642f8d402b6085b242f5f2717a56f5c4082049011645489  ./core/src/test/kotlin/app/memo/android/automation/TaskRulesTest.kt
 bba2c2a4e5760e31fcf4fc1f675be0d1ac8f20c42fb8f0bb2f03b9fafa938eca  ./core/src/test/kotlin/app/memo/android/context/WorkspaceContextRetrieverTest.kt
 d397bd82c30b1836d64f7cc1ad3597ed9c1cf0f2845ca4d1f14d01b09ce01c48  ./core/src/test/kotlin/app/memo/android/data/AccessibilityCapturePolicyTest.kt
