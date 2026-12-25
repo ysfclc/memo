@@ -1090,7 +1090,13 @@ object MemoWorkspaceAgentTools {
             val digest = sha256("$title\n$content")
             val existing = viewModel.snapshot.value.evidence.firstOrNull { record ->
                 if (record.kind != "AGENT_NOTE") return@firstOrNull false
-                runCatching { JSONObject(record.metadata).optString("contentDigest") == digest }.getOrDefault(false)
+                runCatching {
+                    val metadata = JSONObject(record.metadata)
+                    metadata.optString("contentDigest") == digest &&
+                        (sourceConversationId.isBlank() ||
+                            (metadata.optString("sourceConversationId") == sourceConversationId &&
+                                metadata.optString("sourceMessageId") == sourceMessageId))
+                }.getOrDefault(false)
             }
             if (existing != null) {
                 return AgentToolResult(
