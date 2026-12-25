@@ -5,11 +5,11 @@ d7e13280de3d7b2d47cd2a719bea6205dfc7cf2b7c2b902c576529f6a75cae3f  ./.circleci/co
 2dcbafea7f496e324441c0e7198936d8ca39efccd5b4366a39365f83e8045b28  ./.github/workflows/build-apk.yml
 b884a53d9eeb08e4747118d0847dedcf41e8118c9d55e2ef71da13e5aef43891  ./.github/workflows/d005-fixtures.yml
 4dd5857cc01f2aa06cc97d3c74949378fc4ebbc6c3cc567ebf9bf0910b02b435  ./.github/workflows/security-dependency-validation.yml
-c22178b403fe34f31c1342c84ca5c140a8a300c2276375581545e46d374c2ff2  ./.github/workflows/wrapper-bootstrap.yml
+e174d8879b87bbd959385f12f13bcfab21b09ede50b0633647a18ff980ae32aa  ./.github/workflows/wrapper-bootstrap.yml
 35d51b623486a63a825aeffa712fe00e73c069ff4db4cb783affe14783203641  ./.gitignore
 9e90374820273fbe8dae31941a1f964ca83fd5584fd9e7a1196fdef06d95a782  ./AGENTS.md
 ff7fc74495584a0cef527932aa39870c5ac40c186cc9a3a91d5dd915d465fe47  ./BUILD.md
-b9bb3db25f8663dfc33b2ec2479b8d8ec96be0ec71a4fade8771759b7b3d9e3f  ./BUILD_STATUS.md
+a8a9975c738997a0027960102230a9167ea4eeb60e5528a9a5e4c8fc3610693e  ./BUILD_STATUS.md
 1ae90a5ae93a4e3097362950e52e944386eaf89c1be4803a51f506afc8c38555  ./CHANGELOG.md
 21badff8547f655e9d6e121bdb39666b3e65527177a0b9db7d6e1a5b4c66fc38  ./CONTRIBUTING.md
 2aee5ab8aa8c837fab1d8597ae6d13bc61d2dffb0ac2ad8a969c397a8aace1f3  ./DEVELOPMENT_GOVERNANCE.md
@@ -63,7 +63,7 @@ c102ca57cb754144cff529727d134a1925b49aa66dd59fdb7bfeb3f30bceb2dd  ./app/src/main
 fa5bd8f42d1349b9794601db776a3e137f933e5eac8caa0d7d9b50ace9979ac0  ./app/src/main/java/app/memo/android/ui/MemoTheme.kt
 275d4e23f04572085a61a7ff6ab8c8bfc11ddc1a2008a89594ad8a957256137e  ./app/src/main/java/app/memo/android/ui/MemoWorkspaceApp.kt
 392d38acf0b6c0b810bef559505777b4d9903928dedd59ef49628bda6822565c  ./app/src/main/java/app/memo/android/ui/TalkRetryPolicy.kt
-8c6a5add63f033d7127be408124f3a6a0335c06c4695a6453ec367f846afcf20  ./app/src/main/java/app/memo/android/ui/WorkspaceScreens.kt
+a57faca6013432c0f2f1ffdb0878fb5de102f5e07ac27d6c9d758d91514f1834  ./app/src/main/java/app/memo/android/ui/WorkspaceScreens.kt
 f78be77d6fa771c78d14e15a0e2e1e1bad49d384637546ee596e47941b251472  ./app/src/main/java/app/memo/android/ui/components/Primitives.kt
 128544949e1092389370b43128707cf0c985f5531bd7d6c2dff832ede64e3184  ./app/src/main/java/com/synthos/runtime/ai/JobCompiler.java
 8951a538775e3afaaac1c00396cbaeb2b80593fd235d5be1ef1fcc4686d07851  ./app/src/main/java/com/synthos/runtime/ai/LocalModelRuntime.kt
@@ -101,7 +101,7 @@ ce013844918c3d9aacd71bde181b4b8327bd4c6ede93914077256c697dd8984c  ./app/src/test
 6d9f0c9cb7fe89695f426e567e5ed782d05246a47de8fedddcd4ad86d8303f88  ./app/src/test/java/app/memo/android/ui/TalkRetryPolicyTest.kt
 37e2bc9ac428a67193eea44dd9223fa77bca9bc220d49e638cd31591282b63fe  ./app/src/test/java/com/synthos/runtime/engine/WorkflowPolicyTest.java
 b0b473b85ab64f1571161a6fbd7acfb480e8290d700175b9346b5b8f387a112f  ./benchmark/build.gradle
-1b4267e2b19c45d6391d03c01a5aa04af02841b8c1b9199bb5737a9a77b1ebff  ./benchmark/src/main/java/app/memo/android/benchmark/WorkspaceBenchmark.kt
+e510f9deb09f7196b9e5640ac06f33dfa74d21df136ecf131dc9813715d80e7b  ./benchmark/src/main/java/app/memo/android/benchmark/WorkspaceBenchmark.kt
 7b9c1669f77132ac2e4a939adf4d63eb94aab6ff290efd11a05765c652bb586b  ./build.gradle
 db24feacda06c873323e43a98f4c1172fda196ecb947d79dbc545863b914f551  ./core/build.gradle
 71bead65b0eb040e63e6cc17e4e0001b03cd0d570222127d294f35cda8d00b2a  ./core/src/main/kotlin/app/memo/android/automation/TaskRules.kt
