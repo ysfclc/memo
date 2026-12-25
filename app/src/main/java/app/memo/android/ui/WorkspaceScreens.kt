@@ -1,5 +1,8 @@
 package app.memo.android.ui
 
+import app.memo.android.R
+import androidx.compose.ui.res.stringResource
+
 import android.Manifest
 import android.app.Activity
 import android.content.Intent
