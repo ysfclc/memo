@@ -356,6 +356,7 @@ for marker in (
     if marker not in work_tool_adapters:
         fail(f"Work adapter catalogue is missing exact capability filtering: {marker}")
 work_executor = (ROOT / "app/src/main/java/app/memo/android/ai/MemoWorkGraphExecution.kt").read_text()
+work_executor_core = (ROOT / "core/src/main/kotlin/app/memo/android/orchestration/WorkGraphExecutor.kt").read_text()
 for marker in (
     'MemoWorkGraphExecution(',
     'LocalModelArtifactExecutor(',
