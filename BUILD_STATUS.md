@@ -5,7 +5,7 @@ This is the current release gate. The signed candidate is built and CI-verified;
 ## Current signed candidate — 25 December 2026
 
 - **Merged source commit:** `ee54a9babd7a3d739a8a0383a5efdc63198380f5` (PR #64, Talk truthful capability failure/recovery and first-use dispatch).
-- **Current main HEAD:** `1ff7a656f1d40bc0c2d6b562a497116a68b90051`. The post-build commit contains only generated source fingerprint/import metadata (`SOURCE_SHA256SUMS.txt`, `docs/imports/ee54a9babd7a3d739a8a0383a5efdc63198380f5.md`, `notes/README.md`); no app/core source paths changed. Main build CI ran on the merged source commit before this metadata-only commit.
+- **Mainline continuity:** the merge commit `ee54a9babd7a3d739a8a0383a5efdc63198380f5` was followed by CI-generated metadata commit `1ff7a656f1d40bc0c2d6b562a497116a68b90051` (`SOURCE_SHA256SUMS.txt`, `docs/imports/ee54a9babd7a3d739a8a0383a5efdc63198380f5.md`, `notes/README.md`) and this evidence-only `BUILD_STATUS.md` update. No app/core source paths changed after the tested merge commit. Main build CI ran on that exact merged source commit.
 - **PR:** [#64](https://github.com/ysfclc/memo/pull/64), merged.
 - **Main build/signing workflow:** [run 51840511346](https://github.com/ysfclc/memo/actions/runs/51840511346), success. Main Gradle bootstrap: [run 51840511333](https://github.com/ysfclc/memo/actions/runs/51840511333), success.
 - **PR Android build and install-over-existing:** [run 51838748328](https://github.com/ysfclc/memo/actions/runs/51838748328), success. **D-005 emulator instrumentation:** [run 51838748329](https://github.com/ysfclc/memo/actions/runs/51838748329), success.
