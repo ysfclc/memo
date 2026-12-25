@@ -6,6 +6,7 @@ android {
     namespace 'app.memo.android.benchmark'
     compileSdk 35
     targetProjectPath = ':app'
+    experimentalProperties["android.experimental.self-instrumenting"] = true
     defaultConfig {
         minSdk 29
         targetSdk 35
