@@ -801,4 +801,23 @@ class AgentExecutionEngineTest {
         assertTrue(result.finalMessage.contains("registered, but its runtime is not ready"))
         assertTrue(result.finalMessage.contains("Unlock the encrypted workspace"))
     }
+
+    @Test
+    fun blockedReadCannotBecomeFinished() = runBlocking {
+        val adapter = object : AgentCapabilityAdapter {
+            override val definition = AgentToolDefinition("workspace.search", "Search saved records.", schema)
+            override fun isAvailable() = true
+            override suspend fun invoke(arguments: JSONObject, invocation: AgentToolInvocation) =
+                AgentToolResult(AgentToolStatus.BLOCKED, "Workspace is locked.", "Workspace is locked.")
+        }
+        val events = mutableListOf<AgentExecutionEvent>()
+        val model = AgentModelProvider { _, _ ->
+            """{"type":"tool_call","tool":"workspace.search","arguments":{"query":"notes"}}"""
+        }
+        val result = AgentExecutionEngine(model, listOf(adapter)).execute("Search notes") { events += it }
+        assertEquals(AgentRunStatus.BLOCKED, result.status)
+        assertTrue(result.finalMessage.contains("Workspace is locked"))
+        assertTrue(result.finalMessage.contains("Next action:"))
+        assertFalse(events.any { it.type == AgentExecutionEventType.RUN_FINISHED })
+    }
 }
