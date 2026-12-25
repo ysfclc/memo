@@ -166,6 +166,25 @@ class MemoWorkspaceViewModel(application: Application) : AndroidViewModel(applic
         return true
     }
 
+    /**
+     * Create a durable per-node run when the graph coordinator dispatches a later model node.
+     * The first node may already have been created by launchAgentExecution; existing identities
+     * are reused rather than duplicated.
+     */
+    suspend fun ensureWorkGraphAgentRunDurably(
+        runId: String,
+        conversationId: String,
+        goal: String,
+        modelId: String
+    ): Result<Boolean> {
+        if (_snapshot.value.agentRuns.any { it.id == runId }) return Result.success(false)
+        return if (createAgentRunDurably(runId, conversationId, goal, modelId)) {
+            Result.success(true)
+        } else {
+            Result.failure(IllegalStateException(_vaultError.value ?: "The per-node Memo run could not be durably created."))
+        }
+    }
+
     private suspend fun createAgentRunDurably(
         runId: String,
         conversationId: String,
