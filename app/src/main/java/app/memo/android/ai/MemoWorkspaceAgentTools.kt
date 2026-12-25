@@ -188,11 +188,13 @@ object MemoWorkspaceAgentTools {
     fun buildDeterministicWorkAdapter(
         viewModel: MemoWorkspaceViewModel,
         runtimeId: String,
-        capabilityId: String
+        capabilityId: String,
+        sourceConversationId: String,
+        sourceMessageId: String
     ): AgentCapabilityAdapter? {
-        if (runtimeId != "app.workspace") return null
+        if (runtimeId != "app.workspace" || sourceConversationId.isBlank() || sourceMessageId.isBlank()) return null
         return when (capabilityId) {
-            "workspace.save_note" -> SaveNoteAdapter(viewModel)
+            "workspace.save_note" -> SaveNoteAdapter(viewModel, sourceConversationId, sourceMessageId)
             else -> null
         }
     }
@@ -1061,7 +1063,9 @@ object MemoWorkspaceAgentTools {
     }
 
     private class SaveNoteAdapter(
-        private val viewModel: MemoWorkspaceViewModel
+        private val viewModel: MemoWorkspaceViewModel,
+        private val sourceConversationId: String = "",
+        private val sourceMessageId: String = ""
     ) : AgentCapabilityAdapter {
         override val definition = AgentToolDefinition(
             id = "workspace.save_note",
@@ -1100,6 +1104,8 @@ object MemoWorkspaceAgentTools {
                 .put("idempotencyKey", invocation.idempotencyKey)
                 .put("runId", invocation.runId)
                 .put("callId", invocation.callId)
+                .put("sourceConversationId", sourceConversationId)
+                .put("sourceMessageId", sourceMessageId)
                 .put("reviewStatus", "DRAFT")
                 .toString()
             val note = EvidenceRecord(
@@ -1136,6 +1142,13 @@ object MemoWorkspaceAgentTools {
             )
         }
 
+        private fun metadataMatches(note: EvidenceRecord, conversationId: String, messageId: String): Boolean =
+            runCatching {
+                val metadata = JSONObject(note.metadata)
+                metadata.optString("sourceConversationId") == conversationId &&
+                    metadata.optString("sourceMessageId") == messageId
+            }.getOrDefault(false)
+
         override suspend fun verifyPostcondition(
             arguments: JSONObject,
             invocation: AgentToolInvocation,
@@ -1150,7 +1163,8 @@ object MemoWorkspaceAgentTools {
                 runCatching { JSONObject(it.metadata).optString("contentDigest") == expectedDigest }.getOrDefault(false)
             } == true
             val verified = isAvailable() && id.isNotBlank() && note != null && note.title == title &&
-                note.content == content && digestMatches
+                note.content == content && digestMatches &&
+                (sourceConversationId.isBlank() || metadataMatches(note, sourceConversationId, sourceMessageId))
             return AgentToolPostconditionVerification(
                 verified = verified,
                 description = if (verified) "The exact note title, content and digest were read back from the encrypted workspace." else "The saved note could not be read back with matching title/content/digest.",
