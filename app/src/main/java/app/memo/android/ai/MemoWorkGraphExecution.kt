@@ -130,33 +130,54 @@ private class LocalModelArtifactExecutor(
             append("Produce the private deliverable and invoke every required tool. Never claim completion without verified evidence.")
         }.take(6_000)
         val runId = context.invocation.invocationId
+        val localModelId = if (selectedModelId.startsWith("local:")) selectedModelId else "local:" + selectedModelId
+        val createdRun = viewModel.ensureWorkGraphAgentRunDurably(
+            runId, source.id, goal, localModelId
+        ).getOrElse {
+            return WorkGraphNodeResult(WorkGraphNodeOutcome.BLOCKED, detail = it.message ?: "The durable node run could not be created.")
+        }
         var artifactId = ""
         val events = mutableListOf<app.memo.android.orchestration.AgentExecutionEvent>()
-        val result = executionHost.execute(
-            MemoExecutionRequest(
-                runId = runId,
-                conversationId = source.id,
-                sourceMessageId = message.id,
-                goal = goal,
-                conversationContext = context.exactInput,
-                sourceExcerpt = message.content.take(2_000),
-                selectedModelId = if (selectedModelId.startsWith("local:")) selectedModelId else "local:" + selectedModelId,
-                allowRemote = false,
-                language = language,
-                contextCandidates = contextCandidates,
-                profile = MemoExecutionProfile.WorkStep(
-                    toolCapabilities = context.node.toolCapabilities,
-                    budget = requireNotNull(context.budget)
-                )
-            ),
-            onEvent = { event ->
-                events += event
-                if (event.toolId == "workspace.save_artifact" &&
-                    event.type == app.memo.android.orchestration.AgentExecutionEventType.TOOL_FINISHED &&
-                    event.status == "SUCCEEDED"
-                ) artifactId = event.evidenceReference
-            }
+        val result = try {
+            executionHost.execute(
+                MemoExecutionRequest(
+                    runId = runId,
+                    conversationId = source.id,
+                    sourceMessageId = message.id,
+                    goal = goal,
+                    conversationContext = context.exactInput,
+                    sourceExcerpt = message.content.take(2_000),
+                    selectedModelId = localModelId,
+                    allowRemote = false,
+                    language = language,
+                    contextCandidates = contextCandidates,
+                    profile = MemoExecutionProfile.WorkStep(
+                        toolCapabilities = context.node.toolCapabilities,
+                        budget = requireNotNull(context.budget)
+                    )
+                ),
+                onEvent = { event ->
+                    events += event
+                    if (event.toolId == "workspace.save_artifact" &&
+                        event.type == app.memo.android.orchestration.AgentExecutionEventType.TOOL_FINISHED &&
+                        event.status == "SUCCEEDED"
+                    ) artifactId = event.evidenceReference
+                }
+            )
+        } catch (error: Throwable) {
+            if (createdRun) viewModel.closeUnfinishedAgentRunDurably(runId)
+            throw error
+        }
+        val finishError = viewModel.finishAgentRunDurably(
+            runId = runId,
+            result = result,
+            messageRole = if (result.status == AgentRunStatus.FINISHED) "ASSISTANT" else "SYSTEM",
+            modelId = localModelId,
+            sourceType = if (result.status == AgentRunStatus.FINISHED) "LOCAL" else "AGENT_" + result.status.name
         )
+        if (finishError != null) {
+            return WorkGraphNodeResult(WorkGraphNodeOutcome.NEEDS_REVIEW, detail = "The model run completed but its durable transcript could not be finalized: " + finishError)
+        }
         if (result.status != AgentRunStatus.FINISHED) {
             val outcome = if (result.status == AgentRunStatus.NEEDS_REVIEW) WorkGraphNodeOutcome.NEEDS_REVIEW
                 else if (result.status == AgentRunStatus.CANCELLED) WorkGraphNodeOutcome.CANCELLED
