@@ -170,8 +170,8 @@ class WorkGraphExecutorTest {
         val result = WorkGraphCoordinator(store, WorkGraphExecutorRegistry(listOf(executor))) { _, node -> node.inputContract }.run(job.id)
         assertTrue(result is WorkGraphCoordinatorResult.AwaitingApproval)
         assertEquals(0, executor.calls)
-        assertEquals(listOf("READY:note"), store.transitions)
-        assertEquals(WorkNodeInvocationRecord.STATUS_READY, store.journal.invocations.single { it.nodeId == "note" }.status)
+        assertTrue(store.transitions.isEmpty())
+        assertEquals(WorkNodeInvocationRecord.STATUS_BLOCKED, store.journal.invocations.single { it.nodeId == "note" }.status)
     }
 
     @Test fun exhaustedGraphDurationBlocksBeforeAnyNodeIsPrepared() = runBlocking {
