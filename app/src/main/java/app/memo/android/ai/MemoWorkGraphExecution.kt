@@ -152,6 +152,14 @@ private class LocalModelArtifactExecutor(
         }
         var artifactId = ""
         val events = mutableListOf<app.memo.android.orchestration.AgentExecutionEvent>()
+        val latestSnapshot = viewModel.snapshot.value
+        val liveContextCandidates = contextCandidates + latestSnapshot.evidence.map { evidence ->
+            ContextCandidate(
+                evidence.id, evidence.kind, evidence.title,
+                evidence.summary + "\n" + evidence.content.take(2_000),
+                evidence.capturedAt, evidence.sourceUrl.ifBlank { "Memo saved evidence" }
+            )
+        }
         val result = try {
             executionHost.execute(
                 MemoExecutionRequest(
@@ -164,7 +172,7 @@ private class LocalModelArtifactExecutor(
                     selectedModelId = localModelId,
                     allowRemote = false,
                     language = language,
-                    contextCandidates = contextCandidates,
+                    contextCandidates = liveContextCandidates,
                     profile = MemoExecutionProfile.WorkStep(
                         toolCapabilities = context.node.toolCapabilities,
                         budget = requireNotNull(context.budget)
