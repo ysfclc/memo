@@ -1,14 +1,40 @@
 # D-010 — Release and device acceptance (pending)
 
-This is the current release gate; older entries below are historical, not current release certification.
+This is the current release gate. The signed candidate is built and CI-verified; physical-device acceptance is still open.
 
-- Source baseline: main 38469304d34ecce366aa47564f44579c0a01506e at start of D-010.
-- Canonical release package: `app.memo.android`; debug package `app.memo.android.debug` is a separate installation.
-- Pinned certificate SHA-256: `a15b8b21e4d9ef43cbba01e8230491796c75c6ee41b3f5c674558aced5fb134a`.
-- PR builds do not use the persistent signing key. Main builds use the isolated signing job; CI-signed APKs are not update candidates.
-- Exact signed artifact, source commit, versionCode and APK checksum must be recorded from the successful main run before device review. No production release or tag is authorized by this record.
-- Physical phone identity, installed version and in-place update/data preservation: **unverified**. Do not uninstall or clear data to bypass a signature mismatch.
-- Release procedure: [D-010 release discipline](docs/checkpoints/D-010-release-discipline.md).
+## Current signed candidate — 25 December 2026
+
+- **Merged source commit:** `ee54a9babd7a3d739a8a0383a5efdc63198380f5` (PR #64, Talk truthful capability failure/recovery and first-use dispatch).
+- **Current main HEAD:** `1ff7a656f1d40bc0c2d6b562a497116a68b90051`. The post-build commit contains only generated source fingerprint/import metadata (`SOURCE_SHA256SUMS.txt`, `docs/imports/ee54a9babd7a3d739a8a0383a5efdc63198380f5.md`, `notes/README.md`); no app/core source paths changed. Main build CI ran on the merged source commit before this metadata-only commit.
+- **PR:** [#64](https://github.com/ysfclc/memo/pull/64), merged.
+- **Main build/signing workflow:** [run 51840511346](https://github.com/ysfclc/memo/actions/runs/51840511346), success. Main Gradle bootstrap: [run 51840511333](https://github.com/ysfclc/memo/actions/runs/51840511333), success.
+- **PR Android build and install-over-existing:** [run 51838748328](https://github.com/ysfclc/memo/actions/runs/51838748328), success. **D-005 emulator instrumentation:** [run 51838748329](https://github.com/ysfclc/memo/actions/runs/51838748329), success.
+- **Signed artifact:** `Memo-Android-APKs`, artifact ID `17870341261`, from main run `51840511346`. [Open workflow/artifact](https://github.com/ysfclc/memo/actions/runs/51840511346).
+- **Artifact ZIP SHA-256:** `bf25cae484435dc4104f1267dbd0c423c3981ed80d82aeef1c6bb120a8ef3d12`.
+- **Pinned signing certificate SHA-256:** `a15b8b21e4d9ef43cbba01e8230491796c75c6ee41b3f5c674558aced5fb134a`. Isolated signing job verified APK signature scheme v3 for both variants.
+
+### Release package
+
+- APK: `Memo-Android-release.apk`
+- Package: `app.memo.android`
+- Version: `4.0.0-memo`
+- versionCode: `449557237`
+- APK SHA-256: `7abb23bf723550a6c4fbf0bd11f7e186c48d41eac85aac194f4edf9a5a8e27ce`
+
+### Debug package (separate Android installation)
+
+- APK: `Memo-Android-debug.apk`
+- Package: `app.memo.android.debug`
+- Version: `4.0.0-memo-debug`
+- versionCode: `449557237`
+- APK SHA-256: `ba33dfcb24efaac628770b5e3bcbb31e76d4c78cb670fd2ff7a6b2c302213f44`
+
+- **Source fingerprint:** `a4c6ca2d244638bf064800f1b203f667a463d63087bbcb761aac0ef2d980213c` (`SOURCE_SHA256SUMS.txt`).
+- **Vercel preview:** PR preview status was rate-limited by the Vercel build quota; Android source/build/signing checks passed independently.
+- **Physical phone:** Yusuf's installed package ID, installed signer and actual in-place update/data verification remain **unverified**. Install only the APK whose package ID matches the currently installed app. `app.memo.android` and `app.memo.android.debug` cannot update each other. Do not uninstall, clear app data or change signing keys to force an install.
+- **Device acceptance:** emulator install-over-existing/data-preservation passed; this is not physical-device acceptance. Do not label this build production/device accepted until the phone's existing package, signer, upgrade, encrypted workspace unlock, existing records, Talk/Work and restart persistence are checked using [DEVICE_ACCEPTANCE_CHECKLIST.md](DEVICE_ACCEPTANCE_CHECKLIST.md).
+- **Release procedure:** [D-010 release discipline](docs/checkpoints/D-010-release-discipline.md). No tag or GitHub Release is authorized by this record.
+
 
 ---
 
