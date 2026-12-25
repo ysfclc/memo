@@ -28,6 +28,8 @@ object MemoLocalization {
     )
 
     private val translations: Map<String, Pair<String, String>> = mapOf(
+        "The model proposes a reviewable plan. External actions remain manual; saving does not execute them." to ("Model proponuje plan do sprawdzenia. Działania zewnętrzne pozostają ręczne; zapis nie uruchamia ich." to "Model incelenebilir bir plan önerir. Harici işlemler manuel kalır; kaydetmek bunları çalıştırmaz."),
+
 
 
         "Android does not allow silent access to other apps' private model folders. Use Import only for a file outside Memo's scanned folders that Android lets you access." to ("Android nie pozwala na cichy dostęp do prywatnych folderów modeli innych aplikacji. Użyj Importuj tylko dla pliku spoza skanowanych folderów Memo, do którego Android pozwala uzyskać dostęp." to "Android, diğer uygulamaların özel model klasörlerine sessiz erişime izin vermez. Memo'nun taradığı klasörler dışındaki, Android'in erişim izni verdiği bir dosya için İçe Aktar seçeneğini kullan."),

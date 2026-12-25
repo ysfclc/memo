@@ -906,6 +906,28 @@ jobs:
           compression-level: 0
           retention-days: 30
 
+      - name: Stage PR debug APK and checksum
+        if: success() && github.event_name == 'pull_request'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/memo-pr-debug"
+          cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/memo-pr-debug/Memo-Android-debug.apk"
+          cd "$RUNNER_TEMP/memo-pr-debug"
+          sha256sum Memo-Android-debug.apk > SHA256SUMS.txt
+          printf '%s\\n' "${{ github.event.pull_request.head.sha }}" > COMMIT.txt
+          cat SHA256SUMS.txt COMMIT.txt
+
+      - name: Upload PR debug APK
+        if: success() && github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Memo-PR-debug-APK
+          path: ${{ runner.temp }}/memo-pr-debug/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+
       - name: Upload source and build diagnostics
         if: always()
         uses: actions/upload-artifact@v4

@@ -527,7 +527,7 @@ for marker in (
 if 'Triple(AppTab.BROWSER' in home:
     fail("Browser must remain a runtime route, not a primary navigation destination")
 view_model = (ROOT / "app/src/main/java/app/memo/android/data/MemoWorkspaceViewModel.kt").read_text()
-for marker in ('sourceConversationId: String = ""', 'sourceConversationId = sourceId'):
+for marker in ('suspend fun saveComposedWorkPlan(', 'sourceConversationId = sourceConversationId', 'sourceMessageId = sourceMessageId'):
     if marker not in view_model:
         fail(f"Work-plan source conversation linkage is missing: {marker}")
 for marker in ("Start with Memo", "executionHost.execute(", "onOpenCouncil", "onStartConversation"):
@@ -893,7 +893,7 @@ for marker in (
     "vault.read()",
     "saved.executionJournalJson == serialized",
     'metadata.optString("sourceExcerptDigest") == observedSourceDigest',
-    "The saved output was produced from a different version of the source USER message.",
+    "The saved output was produced from a different version of the source Talk message.",
     "VerifiedWorkOutput? = null",
 ):
     if marker not in workspace_view_model:
@@ -1144,3 +1144,19 @@ for marker in ("createsImmutableUnclassifiedEvidenceWithSourceProvenance", "capt
     if marker not in accessibility_tests:
         fail(f"accessibility capture regression coverage is missing: {marker}")
 print("PASS: explicit accessibility capture excludes editable/password values and persists immutable, source-linked evidence with encrypted read-back")
+
+# D-001: both user-facing plan paths must use model composition, never the keyword planner.
+from pathlib import Path
+d001_vm = (ROOT / "app/src/main/java/app/memo/android/data/MemoWorkspaceViewModel.kt").read_text()
+d001_ui = (ROOT / "app/src/main/java/app/memo/android/ui/WorkspaceScreens.kt").read_text()
+d001_composer = (ROOT / "app/src/main/java/app/memo/android/ai/ModelWorkPlanComposer.kt").read_text()
+for marker in ("IntentPlanner.plan(", "CapabilityCompiler.compile("):
+    if marker in d001_vm or marker in d001_ui or marker in d001_composer:
+        fail("D-001 legacy routing remains reachable: " + marker)
+for marker in ("ModelWorkPlanComposer.compose(", "saveComposedWorkPlan("):
+    if d001_ui.count(marker) != 2:
+        fail("D-001 promotion and revision must both use " + marker)
+for marker in ("generateAgentTurn(", "WorkflowTaskProposalParser.parse(", "workPlanGraphRejectionReason("):
+    if marker not in d001_composer:
+        fail("D-001 model composition boundary missing: " + marker)
+print("PASS: D-001 promotion and revision use model composition and validated graph persistence")

@@ -1162,7 +1162,7 @@ object MemoWorkspaceAgentTools {
             sourceConversationId.isNotBlank() &&
                 sourceMessageId.isNotBlank() &&
                 viewModel.snapshot.value.conversations.firstOrNull { it.id == sourceConversationId }
-                    ?.messages?.any { it.id == sourceMessageId && it.role == "USER" } == true &&
+                    ?.messages?.any { it.id == sourceMessageId && it.role in setOf("USER", "ASSISTANT") } == true &&
                 viewModel.vaultReady.value &&
                 viewModel.vaultError.value == null
 
