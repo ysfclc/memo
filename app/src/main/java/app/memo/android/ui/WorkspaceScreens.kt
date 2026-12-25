@@ -1478,11 +1478,15 @@ fun WorkWorkspaceScreen(
                                 when {
                                     currentJob == null || currentStep == null ->
                                         onShowMessage("This plan step no longer exists.")
-                                    currentStep.checkpointKind != "LOCAL_MODEL" || currentStep.requiresApproval ->
-                                        onShowMessage("This checkpoint is not eligible for local-model execution.")
+                                    (currentStep.checkpointKind != "LOCAL_MODEL" && currentStep.checkpointKind != "DETERMINISTIC") || currentStep.requiresApproval ->
+                                        onShowMessage("This checkpoint has no registered, approval-safe Work executor.")
                                     currentStep.status !in setOf("PENDING", "RUNNING") ->
                                         onShowMessage("This checkpoint is not ready to run from ${currentStep.status}.")
-                                    else -> launchSharedWorkStepExecution(viewModel, executionHost, currentJob, currentStep, modelId, onShowMessage)
+                                    else -> launchSharedWorkStepExecution(
+                                        viewModel, executionHost, currentJob, currentStep,
+                                        if (currentStep.checkpointKind == "DETERMINISTIC") "" else modelId,
+                                        onShowMessage
+                                    )
                                 }
                             },
                             onOpenEvidence = onOpenEvidence
@@ -2716,6 +2720,15 @@ private fun JobCard(
                             OutlinedButton(onClick = { recordStepId = step.id; outcomeDraft = "" }, modifier = Modifier.fillMaxWidth().padding(start = 32.dp)) {
                                 Icon(Icons.Rounded.CheckCircle, null); Spacer(Modifier.width(6.dp)); Text("Record checkpoint outcome")
                             }
+                        }
+                        isNext && step.checkpointKind == "DETERMINISTIC" -> {
+                            Button(enabled = !modelRunning, onClick = {
+                                onRunWithModel(step.id, "")
+                            }, modifier = Modifier.fillMaxWidth().padding(start = 32.dp)) {
+                                Icon(Icons.Rounded.PlayArrow, null); Spacer(Modifier.width(6.dp))
+                                Text(if (modelRunning) "Work executor busy" else "Run deterministic workspace operation", maxLines = 2)
+                            }
+                            Text("Uses the exact registered Memo workspace capability and typed input. The private note is saved with source provenance and read-back verification; no model or external action is used.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 32.dp))
                         }
                         isNext && step.checkpointKind == "LOCAL_MODEL" -> {
                             if (localModel == null) {
