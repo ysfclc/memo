@@ -758,7 +758,7 @@ agent_engine_tests = (ROOT / "core/src/test/kotlin/app/memo/android/orchestratio
 for marker in ('RuntimeDescriptor("app.workspace"', 'RuntimeCapability("workspace.search"', 'id = "runtime.browser"', 'RuntimeCapability("browser.navigate_https"', 'RuntimeCapability("browser.capture_evidence"', 'RuntimeCapability("browser.open_observed_link"'):
     if marker not in runtime_registry:
         fail(f"Talk runtime capability contract is missing: {marker}")
-for marker in ("AgentCapabilityRegistry(RuntimeRegistry().listRuntimes(), adapters)", "capabilityRegistry.availableAdapters()", "capabilityRegistry.resolve(decision.toolId)", "val runtimeId: String =", "workspace.create_work_plan when it is available", "saves a DRAFT only"):
+for marker in ("AgentCapabilityRegistry(RuntimeRegistry().listRuntimes(), adapters)", "val readinessSnapshot = capabilityRegistry.registeredAdapters()", "capabilityRegistry.availability(adapter.definition.id)", "capabilityRegistry.resolve(decision.toolId)", "REGISTERED BUT CURRENTLY UNAVAILABLE CAPABILITIES", "val runtimeId: String =", "workspace.create_work_plan when it is available", "saves a DRAFT only"):
     if marker not in agent_engine:
         fail(f"Talk dynamic capability discovery is missing: {marker}")
 for marker in ("definition.runtimeId", "no matching policy entry", "policy.requiresUserApproval == definition.requiresUserApproval", "policy.externalSideEffect == hasExternalSideEffect", "fun availableAdapters()"):
@@ -796,6 +796,9 @@ talk_ui = (ROOT / "app/src/main/java/app/memo/android/ui/WorkspaceScreens.kt").r
 for marker in ("shareBrowserPageRemotely", "includeBrowserPageContent", "AndroidView(", "browser.webView", "agentBrowserConversationId"):
     if marker not in talk_ui:
         fail(f"Talk browser visibility or separate remote-page privacy control is missing: {marker}")
+for marker in ("autoSendInitialPrompt", "val sendDraft: () -> Unit", "onClick = sendDraft", "sendDraft()", "modelOptions.forEach"):
+    if marker not in talk_ui:
+        fail(f"Talk first-use must expose model selection and execute the Start with Memo prompt: {marker}")
 if "markAgentBrowserActivity(" not in execution_host:
     fail("browser activity from a background execution must update ViewModel-owned visibility, not composable-local state")
 for marker in (

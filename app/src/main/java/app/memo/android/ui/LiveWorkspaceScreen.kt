@@ -252,7 +252,7 @@ private fun AgentRunSummary(
     val continuation = AgentRunContinuationPolicy.assess(run)
     val tone = when (run.status) {
         "NEEDS_REVIEW", "WAITING_FOR_APPROVAL" -> MemoStatusTone.WARNING
-        "FAILED" -> MemoStatusTone.ERROR
+        "FAILED", "BLOCKED" -> MemoStatusTone.ERROR
         "COMPLETED" -> MemoStatusTone.SUCCESS
         else -> MemoStatusTone.INFO
     }
@@ -366,6 +366,7 @@ private fun agentRunStatusLabel(status: String): String = when (status) {
     "TOOL_RUNNING" -> "Using a capability"
     "FINALIZING" -> "Saving result"
     "COMPLETED" -> "Completed"
+    "BLOCKED" -> "Blocked — action not executed"
     "LIMIT_REACHED" -> "Limit reached"
     "NEEDS_REVIEW" -> "Needs review"
     "FAILED" -> "Failed"

@@ -6,6 +6,8 @@ import app.memo.android.runtime.RuntimeDescriptor
  * Validates executable adapters against runtime ownership and safety policy.
  * Readiness is intentionally recalculated before every model decision.
  */
+enum class AgentCapabilityAvailability { UNKNOWN, AVAILABLE, UNAVAILABLE, READINESS_ERROR }
+
 class AgentCapabilityRegistry(
     runtimes: List<RuntimeDescriptor>,
     adapters: List<AgentCapabilityAdapter>
@@ -39,8 +41,20 @@ class AgentCapabilityRegistry(
 
     fun resolve(capabilityId: String): AgentCapabilityAdapter? = adaptersById[capabilityId]
 
+    fun registeredAdapters(): List<AgentCapabilityAdapter> = adaptersById.values.toList()
+
+    fun availability(capabilityId: String): AgentCapabilityAvailability {
+        val adapter = adaptersById[capabilityId] ?: return AgentCapabilityAvailability.UNKNOWN
+        return try {
+            if (adapter.isAvailable()) AgentCapabilityAvailability.AVAILABLE
+            else AgentCapabilityAvailability.UNAVAILABLE
+        } catch (_: Throwable) {
+            AgentCapabilityAvailability.READINESS_ERROR
+        }
+    }
+
     fun availableAdapters(): List<AgentCapabilityAdapter> =
         adaptersById.values.filter { adapter ->
-            runCatching { adapter.isAvailable() }.getOrDefault(false)
+            availability(adapter.definition.id) == AgentCapabilityAvailability.AVAILABLE
         }
 }

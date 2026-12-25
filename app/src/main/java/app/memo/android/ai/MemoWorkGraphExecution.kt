@@ -206,9 +206,12 @@ private class LocalModelArtifactExecutor(
             return WorkGraphNodeResult(WorkGraphNodeOutcome.NEEDS_REVIEW, detail = "The model run completed but its durable transcript could not be finalized: " + finishError)
         }
         if (result.status != AgentRunStatus.FINISHED) {
-            val outcome = if (result.status == AgentRunStatus.NEEDS_REVIEW) WorkGraphNodeOutcome.NEEDS_REVIEW
-                else if (result.status == AgentRunStatus.CANCELLED) WorkGraphNodeOutcome.CANCELLED
-                else WorkGraphNodeOutcome.FAILED
+            val outcome = when (result.status) {
+                AgentRunStatus.BLOCKED -> WorkGraphNodeOutcome.BLOCKED
+                AgentRunStatus.NEEDS_REVIEW -> WorkGraphNodeOutcome.NEEDS_REVIEW
+                AgentRunStatus.CANCELLED -> WorkGraphNodeOutcome.CANCELLED
+                else -> WorkGraphNodeOutcome.FAILED
+            }
             return WorkGraphNodeResult(outcome, detail = result.finalMessage)
         }
         val missing = WorkflowRequiredToolPolicy.missingRequiredTools(context.node, events)

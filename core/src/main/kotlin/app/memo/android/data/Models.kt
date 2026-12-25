@@ -235,7 +235,7 @@ data class AgentRunRecord(
 }
 
 private val ACTIVE_AGENT_RUN_STATUSES = setOf("RUNNING", "WAITING_FOR_APPROVAL", "TOOL_RUNNING", "FINALIZING")
-private val TERMINAL_AGENT_RUN_STATUSES = setOf("COMPLETED", "LIMIT_REACHED", "NEEDS_REVIEW", "FAILED", "CANCELLED")
+private val TERMINAL_AGENT_RUN_STATUSES = setOf("COMPLETED", "BLOCKED", "LIMIT_REACHED", "NEEDS_REVIEW", "FAILED", "CANCELLED")
 private val VALID_AGENT_RUN_STATUSES = ACTIVE_AGENT_RUN_STATUSES + TERMINAL_AGENT_RUN_STATUSES
 
 /** Pure reducer shared by the durable vault writer and JVM lifecycle tests. */
@@ -250,6 +250,7 @@ fun AgentRunRecord.applyEvent(event: AgentExecutionEvent): AgentRunRecord {
         AgentExecutionEventType.TOOL_APPROVAL_REJECTED,
         AgentExecutionEventType.TOOL_FAILED -> "RUNNING"
         AgentExecutionEventType.RUN_NEEDS_REVIEW,
+        AgentExecutionEventType.RUN_BLOCKED,
         AgentExecutionEventType.RUN_FINISHED,
         AgentExecutionEventType.RUN_LIMIT_REACHED,
         AgentExecutionEventType.RUN_FAILED,
@@ -261,6 +262,7 @@ fun AgentRunRecord.applyEvent(event: AgentExecutionEvent): AgentRunRecord {
         AgentExecutionEventType.TOOL_APPROVAL_GRANTED,
         AgentExecutionEventType.TOOL_APPROVAL_REJECTED,
         AgentExecutionEventType.RUN_FINISHED,
+        AgentExecutionEventType.RUN_BLOCKED,
         AgentExecutionEventType.RUN_LIMIT_REACHED,
         AgentExecutionEventType.RUN_NEEDS_REVIEW,
         AgentExecutionEventType.RUN_FAILED,
