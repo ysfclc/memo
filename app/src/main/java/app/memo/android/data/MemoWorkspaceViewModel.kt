@@ -217,6 +217,10 @@ class MemoWorkspaceViewModel(application: Application) : AndroidViewModel(applic
         }
     }
 
+    suspend fun closeWorkGraphAgentRunDurably(runId: String) {
+        closeUnfinishedAgentRunDurably(runId)
+    }
+
     private suspend fun createAgentRunDurably(
         runId: String,
         conversationId: String,
