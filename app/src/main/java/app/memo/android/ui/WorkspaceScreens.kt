@@ -83,6 +83,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import app.memo.android.ai.ModelWorkPlanComposer
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -164,6 +166,8 @@ fun ChatsWorkspaceScreen(
     onStartConversation: (String) -> Boolean,
     onShowMessage: (String) -> Unit
 ) {
+    val planScope = rememberCoroutineScope()
+    var composingPlan by remember { mutableStateOf(false) }
     val conversations = snapshot.conversations.sortedByDescending { it.updatedAt }
     val selectedConversation = conversations.firstOrNull { it.id == selectedConversationId }
     val agentExecutionState by viewModel.agentExecutionState.collectAsState()
@@ -971,19 +975,32 @@ fun ChatsWorkspaceScreen(
             },
             confirmButton = {
                 Button(onClick = {
-                    viewModel.createIntentPlan(
-                        rawIntent = promoteIntent,
-                        sourceConversationId = selectedConversation.id,
-                        sourceMessageId = sourceMessage.id
-                    ).fold(
-                        onSuccess = {
-                            promoteMessageTarget = null
-                            onShowMessage("Draft plan created and linked to this exact message. Review it in Work before starting.")
-                            onOpenWork()
-                        },
-                        onFailure = { error -> onShowMessage(error.message ?: "Could not create the Work plan.") }
-                    )
-                }, enabled = promoteIntent.isNotBlank() && !runtimeState.running) { Text("Create draft plan") }
+                    if (!composingPlan) {
+                        val model = selectedModelId
+                        val remoteAllowed = allowRemote
+                        val intent = promoteIntent
+                        val conversationId = selectedConversation.id
+                        composingPlan = true
+                        planScope.launch {
+                            try {
+                                val (title, graph) = ModelWorkPlanComposer.compose(
+                                    runtime, model, remoteAllowed, intent, sourceMessage.content
+                                )
+                                viewModel.saveComposedWorkPlan(title, graph, conversationId, sourceMessage.id).fold(
+                                    onSuccess = {
+                                        promoteMessageTarget = null
+                                        onShowMessage("Draft saved. Review it in Work before starting.")
+                                        onOpenWork()
+                                    },
+                                    onFailure = { onShowMessage(it.message ?: "Could not save the draft. Your input is preserved.") }
+                                )
+                            } catch (cancelled: CancellationException) { throw cancelled }
+                            catch (error: Throwable) {
+                                onShowMessage(error.message ?: "Composition failed. Your input is preserved; retry with a model.")
+                            } finally { composingPlan = false }
+                        }
+                    }
+                }, enabled = promoteIntent.isNotBlank() && !runtimeState.running && !composingPlan && !agentRunning) { Text(if (composingPlan) "Composing…" else "Create draft plan") }
             },
             dismissButton = { TextButton(onClick = { promoteMessageTarget = null }) { Text("Cancel") } }
         )
@@ -1322,6 +1339,8 @@ fun WorkWorkspaceScreen(
     onShowMessage: (String) -> Unit
 ) {
     var section by remember { mutableStateOf(initialSection) }
+    val planScope = rememberCoroutineScope()
+    var composingPlan by remember { mutableStateOf(false) }
     var search by remember { mutableStateOf("") }
     var showCreateEntity by remember { mutableStateOf(false) }
     var showCreateSalesAccount by remember { mutableStateOf(false) }
@@ -1421,7 +1440,34 @@ fun WorkWorkspaceScreen(
                             onOpenSource = { if (job.sourceConversationId.isNotBlank()) onOpenConversation(job.sourceConversationId) },
                             onStartStep = { stepId -> viewModel.startJobStep(job.id, stepId).fold(onSuccess = { onShowMessage("Checkpoint started. Work on the real deliverable, then record the observed outcome.") }, onFailure = { onShowMessage(it.message ?: "Could not start checkpoint.") }) },
                             onRecordOutcome = { stepId, outcome -> viewModel.recordJobCheckpoint(job.id, stepId, outcome).fold(onSuccess = { onShowMessage("Checkpoint outcome saved.") }, onFailure = { onShowMessage(it.message ?: "Could not record checkpoint.") }) },
-                            onRevisePlan = { title, intent -> viewModel.reviseIntentPlan(job.id, title, intent).fold(onSuccess = { onShowMessage("Draft plan revised. Review the regenerated checkpoints before starting.") }, onFailure = { onShowMessage(it.message ?: "Could not revise plan.") }) },
+                            onRevisePlan = { title, intent ->
+                                if (composingPlan || runtimeState.running) onShowMessage("Another model operation is running.")
+                                else {
+                                    val model = runtimeState.installedModels.firstOrNull()
+                                    val source = snapshot.conversations.firstOrNull { it.id == job.sourceConversationId }
+                                        ?.messages?.firstOrNull { it.id == job.sourceMessageId }
+                                    if (model == null || source == null) onShowMessage("Choose a local model and ensure the source message exists. Draft unchanged.")
+                                    else {
+                                        composingPlan = true
+                                        planScope.launch {
+                                            try {
+                                                val (_, graph) = ModelWorkPlanComposer.compose(
+                                                    runtime, "local:${model.id}", false, intent, source.content
+                                                )
+                                                viewModel.saveComposedWorkPlan(
+                                                    title.trim().ifBlank { job.title }, graph, job.sourceConversationId,
+                                                    job.sourceMessageId, job.id, job.updatedAt
+                                                ).fold(
+                                                    onSuccess = { onShowMessage("Draft revised. Review it before starting.") },
+                                                    onFailure = { onShowMessage(it.message ?: "Draft unchanged.") }
+                                                )
+                                            } catch (cancelled: CancellationException) { throw cancelled }
+                                            catch (error: Throwable) { onShowMessage(error.message ?: "Composition failed. Draft unchanged.") }
+                                            finally { composingPlan = false }
+                                        }
+                                    }
+                                }
+                            },
                             onOpenApprovals = onOpenApprovals,
                             onOpenModels = onOpenModels,
                             localModel = runtimeState.installedModels.firstOrNull(),
@@ -1552,7 +1598,7 @@ private fun launchSharedWorkStepExecution(
     onShowMessage: (String) -> Unit
 ) {
     val sourceConversation = viewModel.snapshot.value.conversations.firstOrNull { it.id == job.sourceConversationId }
-    val sourceMessage = sourceConversation?.messages?.firstOrNull { it.id == job.sourceMessageId && it.role == "USER" }
+    val sourceMessage = sourceConversation?.messages?.firstOrNull { it.id == job.sourceMessageId && it.role in setOf("USER", "ASSISTANT") }
     if (sourceConversation == null || sourceMessage == null) {
         onShowMessage("The exact source Talk message is unavailable. Memo will not run an unlinked Work step.")
         return
@@ -2816,7 +2862,7 @@ private fun IntentPlanEditDialog(
     onSave: (String, String) -> Unit
 ) {
     var title by remember(job.id) { mutableStateOf(job.title) }
-    var intent by remember(job.id) { mutableStateOf(job.goal.substringBefore("\n\nMemo route:").take(8_000)) }
+    var intent by remember(job.id) { mutableStateOf(job.goal.substringBefore("\n\nMemo route:").take(6_000)) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Edit work plan") },
@@ -2824,8 +2870,8 @@ private fun IntentPlanEditDialog(
             Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.verticalScroll(rememberScrollState())) {
                 Text("Changing the intent regenerates the ordered checkpoints. Editing is available only before work starts; no external action is executed by saving this plan.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 OutlinedTextField(value = title, onValueChange = { title = it.take(240) }, label = { Text("Plan title") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = intent, onValueChange = { intent = it.take(8_000) }, label = { Text("Desired outcome / intent") }, minLines = 5, maxLines = 12, modifier = Modifier.fillMaxWidth())
-                Text("The planner will add an exact-action approval checkpoint when it detects an external write such as sending, publishing, applying or deleting.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
+                OutlinedTextField(value = intent, onValueChange = { intent = it.take(6_000) }, label = { Text("Desired outcome / intent") }, minLines = 5, maxLines = 12, modifier = Modifier.fillMaxWidth())
+                Text("The model proposes a reviewable plan. External actions remain manual; saving does not execute them.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
             }
         },
         confirmButton = { Button(onClick = { onSave(title, intent) }, enabled = intent.trim().length >= 4) { Text("Regenerate checkpoints") } },
@@ -2980,11 +3026,12 @@ private fun JobCard(
             TextButton(onClick = onOpenSource) { Icon(Icons.Rounded.OpenInNew, null); Spacer(Modifier.width(5.dp)); Text("Open source conversation · $sourceTitle") }
         }
     }
+    LaunchedEffect(job.id, job.updatedAt) { showPlanEditor = false }
     if (showPlanEditor) {
         IntentPlanEditDialog(
             job = job,
             onDismiss = { showPlanEditor = false },
-            onSave = { title, intent -> onRevisePlan(title, intent); showPlanEditor = false }
+            onSave = { title, intent -> onRevisePlan(title, intent) }
         )
     }
     if (recordStepId != null) {

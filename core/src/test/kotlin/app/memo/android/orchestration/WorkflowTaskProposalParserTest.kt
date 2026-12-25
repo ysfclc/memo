@@ -43,6 +43,35 @@ class WorkflowTaskProposalParserTest {
         put("tasks", JSONArray(tasks))
     }.toString()
 
+    @Test fun modelProposalsPreserveMultilingualGoalsWithoutKeywordRouting() {
+        val goals = listOf(
+            "Prepare a customer research brief",
+            "Przygotuj analizę potrzeb klienta",
+            "Müşteri araştırması hazırla",
+            "Prepara un informe de clientes",
+            "顧客調査の資料を作成する",
+            "أعدّ تقريرًا عن العملاء"
+        )
+        for (goal in goals) {
+            val raw = JSONObject(proposal(listOf(
+                task("review", "USER", "app.jobs", kind = "DOMAIN_WORK")
+            ))).put("goal", goal).toString()
+            val graph = WorkflowTaskProposalParser.parse(raw, goal, runtimes)
+            assertEquals(goal, graph.goal)
+            assertEquals("review", graph.nodes.single().id)
+            assertEquals(WorkflowParticipant.USER, graph.nodes.single().participant)
+        }
+    }
+
+    @Test fun malformedModelProposalDoesNotBecomeAKeywordPlan() {
+        assertTrue(runCatching {
+            WorkflowTaskProposalParser.parse("send an email", "send an email", runtimes)
+        }.isFailure)
+        assertTrue(runCatching {
+            WorkflowTaskProposalParser.parse("""{"schemaVersion":1,"goal":"x","tasks":[]}""", "x", runtimes)
+        }.isFailure)
+    }
+
     @Test fun parsesDynamicTaskSpecsAndCreatesFreshAppOwnedIdempotencyKeys() {
         val raw = proposal(listOf(
             task("scope", "DETERMINISTIC", "app.jobs", listOf("job.create"), kind = "SCOPE"),

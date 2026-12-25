@@ -7,9 +7,6 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.memo.android.automation.TaskRules
 import app.memo.android.runtime.RuntimeRegistry
-import app.memo.android.orchestration.IntentPlanner
-import app.memo.android.orchestration.CapabilityCompiler
-import app.memo.android.orchestration.WorkflowGraphCompiler
 import app.memo.android.orchestration.AgentApprovalGrant
 import app.memo.android.orchestration.AgentApprovalRequest
 import app.memo.android.orchestration.AgentExecutionEvent
@@ -1146,113 +1143,52 @@ class MemoWorkspaceViewModel(application: Application) : AndroidViewModel(applic
         return if (committed) Result.success(outcome.jobId) else Result.failure(IllegalStateException("The workspace changed before this task could be committed. Review Work and retry."))
     }
 
-    /** Turn an unstructured request into a persistent, editable, checkpoint-driven Memo job. This creates a plan only; it never executes external effects. */
-    fun createIntentPlan(
-        rawIntent: String,
-        language: String = _uiLanguage.value,
-        sourceConversationId: String = "",
-        sourceMessageId: String = ""
+    /** Save a validated model proposal; no checkpoint is executed. */
+    suspend fun saveComposedWorkPlan(
+        title: String, graph: WorkflowGraph, sourceConversationId: String,
+        sourceMessageId: String, revisionId: String? = null, expectedUpdatedAt: Long? = null
     ): Result<String> {
-        if (!_vaultReady.value) return Result.failure(IllegalStateException("Unlock the workspace before creating work."))
-        if (_vaultError.value != null) return Result.failure(IllegalStateException("Workspace persistence is unavailable. Resolve the workspace issue before creating work."))
-        val plan = runCatching { IntentPlanner.plan(rawIntent, language) }
-            .getOrElse { return Result.failure(it) }
+        if (!_vaultReady.value || _vaultError.value != null)
+            return Result.failure(IllegalStateException("Workspace persistence is unavailable."))
         val current = _snapshot.value
-        val sourceId = sourceConversationId.trim().take(128)
-        val messageId = sourceMessageId.trim().take(128)
-        val sourceConversation = current.conversations.firstOrNull { it.id == sourceId }
-        if (sourceId.isNotBlank() && sourceConversation == null) {
-            return Result.failure(IllegalArgumentException("The source conversation no longer exists."))
-        }
-        if (messageId.isNotBlank() && (sourceConversation == null || sourceConversation.messages.none { it.id == messageId })) {
-            return Result.failure(IllegalArgumentException("The source message no longer exists in that conversation."))
-        }
-        if (current.jobs.size >= 240) return Result.failure(IllegalStateException("The 240-job limit has been reached. Export a backup before removing older jobs."))
-        val compiledCapabilities = CapabilityCompiler.compile(plan, runtimeRegistry.listRuntimes(), plan.goal)
-        val capabilitySummary = compiledCapabilities.capabilities.joinToString(", ") { capability ->
-            "${capability.runtimeName}: ${capability.label}" + if (capability.requiresUserApproval) " [approval]" else ""
-        }
-        val capabilityRecord = "\nCapability manifest v${compiledCapabilities.schemaVersion}: ${compiledCapabilities.manifestSha256}. " +
-            "Selected: ${capabilitySummary.ifBlank { "none" }}. " +
-            "Unresolved: ${compiledCapabilities.unresolvedRequirements.ifEmpty { listOf("none") }.joinToString(", ")}. " +
-            "This manifest describes available components; it does not grant permissions or execute any step."
-        val now = nowMillis()
-        val job = WorkJobRecord(
-            title = plan.title,
-            goal = plan.goal + "\n\nMemo route: ${plan.domain.label}. ${plan.rationale}\nExternal approval required: ${plan.requiresExternalApproval}." + capabilityRecord,
-            status = "DRAFT",
-            runtimeId = "app.jobs",
-            sourceConversationId = sourceId,
-            sourceMessageId = messageId,
-            steps = plan.steps.map { step ->
-                JobStepRecord(
-                    title = step.title,
-                    detail = step.instruction,
-                    status = "PENDING",
-                    updatedAt = now,
-                    checkpointKind = step.checkpointKind,
-                    requiresApproval = step.requiresApproval
-                )
-            },
-            resultSummary = "Plan created locally. No apps were controlled and no external action was executed.",
-            createdAt = now,
-            updatedAt = now,
-            workflowGraphJson = WorkflowGraphCompiler.compile(plan, compiledCapabilities).toJson()
+        val source = current.conversations.firstOrNull { it.id == sourceConversationId }
+        if (source?.messages?.none { it.id == sourceMessageId } != false)
+            return Result.failure(IllegalStateException("The exact source message is unavailable."))
+        val old = revisionId?.let { id -> current.jobs.firstOrNull { it.id == id } }
+        if (revisionId != null && (old == null || old.status != "DRAFT" ||
+                old.steps.any { it.status != "PENDING" } || old.updatedAt != expectedUpdatedAt))
+            return Result.failure(IllegalStateException("The draft changed. Reopen it before revising."))
+        if (old == null && current.jobs.size >= 240)
+            return Result.failure(IllegalStateException("The 240-job limit has been reached."))
+        val prepared = runCatching {
+            AgentWorkPlanPolicy.prepare(title, graph, sourceConversationId, sourceMessageId)
+        }.getOrElse { return Result.failure(it) }
+        val replacement = if (old == null) prepared else prepared.copy(
+            id = old.id, createdAt = old.createdAt
         )
-        updateSnapshot { snapshot ->
-            snapshot.copy(jobs = (listOf(job) + snapshot.jobs).take(240))
-                .withActivity("Intent converted into a ${plan.domain.id} work plan: ${plan.title}")
+        updateSnapshot { latest ->
+            val sourceStillExists = latest.conversations.any { c ->
+                c.id == sourceConversationId && c.messages.any { it.id == sourceMessageId }
+            }
+            val unchanged = if (revisionId == null) latest.jobs.size < 240
+                else latest.jobs.any { it.id == revisionId && it.updatedAt == expectedUpdatedAt &&
+                    it.status == "DRAFT" && it.steps.all { step -> step.status == "PENDING" } }
+            if (!sourceStillExists || !unchanged) latest
+            else latest.copy(jobs = if (revisionId == null) listOf(replacement) + latest.jobs
+                else latest.jobs.map { if (it.id == revisionId) replacement else it })
+                .withActivity("Model-composed draft saved: ${replacement.title}", replacement.id)
         }
-        val saved = _snapshot.value.jobs.any { it.id == job.id }
-        return if (saved) Result.success(job.id) else Result.failure(IllegalStateException("The plan could not be persisted. Check workspace status."))
-    }
-
-    /** Revise an untouched draft plan and regenerate its deterministic checkpoints. This never performs side effects. */
-    fun reviseIntentPlan(jobId: String, title: String, rawIntent: String): Result<Unit> {
-        if (!_vaultReady.value || _vaultError.value != null) return Result.failure(IllegalStateException("Workspace persistence is unavailable."))
-        val current = _snapshot.value
-        val existing = current.jobs.firstOrNull { it.id == jobId }
-            ?: return Result.failure(IllegalArgumentException("This plan no longer exists."))
-        if (existing.status != "DRAFT" || existing.steps.any { it.status != "PENDING" }) {
-            return Result.failure(IllegalStateException("A plan can only be revised before any checkpoint has started. Create a follow-up plan to change work already in progress."))
+        if (_snapshot.value.jobs.none { it.id == replacement.id && it.workflowGraphJson == replacement.workflowGraphJson })
+            return Result.failure(IllegalStateException("The source or draft changed. Nothing was saved."))
+        return try {
+            val saved = withContext(Dispatchers.IO) { persistLatestSnapshotAndReadSafely() }
+                ?.jobs?.firstOrNull { it.id == replacement.id }
+            if (saved == replacement) Result.success(replacement.id)
+            else Result.failure(IllegalStateException("Draft read-back failed. Inspect Work before retrying."))
+        } catch (cancelled: CancellationException) { throw cancelled }
+        catch (error: Throwable) {
+            Result.failure(IllegalStateException("Draft persistence failed. Inspect Work before retrying.", error))
         }
-        val revised = runCatching { IntentPlanner.plan(rawIntent, _uiLanguage.value) }
-            .getOrElse { return Result.failure(it) }
-        val cleanTitle = title.trim().take(240).ifBlank { revised.title }
-        val compiledCapabilities = CapabilityCompiler.compile(revised, runtimeRegistry.listRuntimes(), revised.goal)
-        val capabilitySummary = compiledCapabilities.capabilities.joinToString(", ") { capability ->
-            "${capability.runtimeName}: ${capability.label}" + if (capability.requiresUserApproval) " [approval]" else ""
-        }
-        val capabilityRecord = "\nCapability manifest v${compiledCapabilities.schemaVersion}: ${compiledCapabilities.manifestSha256}. " +
-            "Selected: ${capabilitySummary.ifBlank { "none" }}. " +
-            "Unresolved: ${compiledCapabilities.unresolvedRequirements.ifEmpty { listOf("none") }.joinToString(", ")}. " +
-            "This manifest describes available components; it does not grant permissions or execute any step."
-        val now = nowMillis()
-        val updated = existing.copy(
-            title = cleanTitle,
-            goal = revised.goal + "\n\nMemo route: ${revised.domain.label}. ${revised.rationale}\nExternal approval required: ${revised.requiresExternalApproval}." + capabilityRecord,
-            steps = revised.steps.map { planned ->
-                JobStepRecord(
-                    title = planned.title,
-                    detail = planned.instruction,
-                    status = "PENDING",
-                    updatedAt = now,
-                    checkpointKind = planned.checkpointKind,
-                    requiresApproval = planned.requiresApproval
-                )
-            },
-            resultSummary = "Draft plan revised locally at $now. No app was controlled and no external action was executed.",
-            updatedAt = now,
-            workflowGraphJson = WorkflowGraphCompiler.compile(revised, compiledCapabilities).toJson()
-        )
-        updateSnapshot { snapshot ->
-            if (snapshot.jobs.none { it.id == jobId && it.status == "DRAFT" && it.steps.all { step -> step.status == "PENDING" } }) snapshot
-            else snapshot.copy(jobs = snapshot.jobs.map { if (it.id == jobId) updated else it })
-                .withActivity("Draft work plan revised: $cleanTitle", jobId)
-        }
-        val committed = _snapshot.value.jobs.firstOrNull { it.id == jobId }
-        return if (committed?.updatedAt == updated.updatedAt && committed.title == cleanTitle && committed.steps.size == revised.steps.size) Result.success(Unit)
-        else Result.failure(IllegalStateException("The plan changed while you were editing it. Reopen the plan and try again."))
     }
 
     /** Start only the next sequential checkpoint. An external-write checkpoint cannot be started through this generic workbench. */
@@ -1551,13 +1487,13 @@ class MemoWorkspaceViewModel(application: Application) : AndroidViewModel(applic
                 }
                 val sourceMessage = persisted.conversations
                     .firstOrNull { it.id == sourceConversationId }
-                    ?.messages?.firstOrNull { it.id == sourceMessageId && it.role == "USER" }
-                    ?: throw IllegalStateException("The exact source USER message is missing from encrypted storage.")
+                    ?.messages?.firstOrNull { it.id == sourceMessageId && it.role in setOf("USER", "ASSISTANT") }
+                    ?: throw IllegalStateException("The exact source Talk message is missing from encrypted storage.")
                 val observedSourceDigest = java.security.MessageDigest.getInstance("SHA-256")
                     .digest(sourceMessage.content.take(2_000).toByteArray(Charsets.UTF_8))
                     .joinToString("") { "%02x".format(it.toInt() and 0xff) }
                 require(metadata.optString("sourceExcerptDigest") == observedSourceDigest) {
-                    "The saved output was produced from a different version of the source USER message."
+                    "The saved output was produced from a different version of the source Talk message."
                 }
                 val observed = StudioArtifactPolicy.prepare(
                     artifact.title,
