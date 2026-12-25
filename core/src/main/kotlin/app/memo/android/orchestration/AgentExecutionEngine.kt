@@ -592,6 +592,7 @@ class AgentExecutionEngine(
         )
         append("\n\nRESPONSE PROTOCOL\n")
         append("""{"type":"final","content":"your user-facing response"}""").append("\n")
+        append("""{"type":"blocked","capability":"capability.id","reason":"what Memo cannot do","next_action":"the exact next action"}""").append("\n")
         append("""{"type":"tool_call","tool":"capability.id","arguments":{}}""").append("\n")
         append("Use only the exact capability IDs listed below. Make one tool call at a time. Never put a tool call inside a final response.")
         append("\n\nACTUALLY CALLABLE CAPABILITIES\n")
@@ -661,7 +662,11 @@ private fun isCapabilityRefusal(content: String): Boolean {
         "i cannot do that", "i can't do that", "i cannot do this", "i can't do this",
         "i do not have the tools to", "i don't have the tools to", "i do not have the capability",
         "i don't have the capability", "i am not able to", "i'm not able to",
-        "not available in this release", "not currently supported"
+        "not available in this release", "not currently supported",
+        "that capability is not available", "this capability is not available",
+        "the requested capability is not available", "no capabilities are currently available",
+        "none of my capabilities are available", "i cannot assist with", "i can't assist with",
+        "i am sorry, but i cannot", "i'm sorry, but i can't", "not something i can do"
     ).any(normalized::contains)
 }
 
