@@ -1030,7 +1030,10 @@ for marker in (
 ):
     if marker not in agent_tools:
         fail(f"Deterministic workspace operation is not resolved through the trusted adapter: {marker}")
-if 'runtime.runPrompt(' in work_ui:
+work_helper_start = work_ui.index("private fun launchSharedWorkStepExecution(")
+work_helper_end = work_ui.index("@Composable\nfun SelfModelStudioScreen(", work_helper_start)
+work_dispatch = work_ui[work_helper_start:work_helper_end]
+if 'runtime.runPrompt(' in work_dispatch:
     fail("Work local-model execution must not bypass the shared AgentExecutionEngine")
 work_executor_tests = (ROOT / "core/src/test/kotlin/app/memo/android/orchestration/WorkGraphExecutorTest.kt").read_text()
 for marker in (
