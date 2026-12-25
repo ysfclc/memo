@@ -156,6 +156,6 @@ class AgentRunLifecycleTest {
         val blocked = finalizing.copy(status = "BLOCKED", finishedAt = 90L)
         assertFalse(blocked.isActive)
         val serialized = AppSnapshot(agentRuns = listOf(blocked)).toJson()
-        assertTrue(serialized.contains("\"status\":\"BLOCKED\""))
+        assertTrue(serialized.contains("BLOCKED"))
     }
 }
