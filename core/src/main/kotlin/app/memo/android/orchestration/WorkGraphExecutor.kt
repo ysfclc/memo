@@ -119,6 +119,18 @@ class WorkGraphCoordinator(
                 is WorkGraphScheduler.Decision.Stopped ->
                     return WorkGraphCoordinatorResult.Stopped(decision.reason)
                 is WorkGraphScheduler.Decision.Eligible -> {
+                    if (decision.node.participant == WorkflowParticipant.USER) {
+                        return WorkGraphCoordinatorResult.Blocked(
+                            decision.node.id,
+                            "This step requires the user. Memo has not executed it or marked it complete."
+                        )
+                    }
+                    if (registry.resolve(decision.node.participant, decision.node.runtimeId) == null) {
+                        return WorkGraphCoordinatorResult.Blocked(
+                            decision.node.id,
+                            "No executor is registered for " + decision.node.participant.name + "/" + decision.node.runtimeId + ". No action was started."
+                        )
+                    }
                     try {
                         store.markReady(job.id, journal.id, decision.node.id)
                     } catch (error: Throwable) {
@@ -228,8 +240,12 @@ class WorkGraphCoordinator(
                         }
                         WorkGraphNodeOutcome.WAITING_FOR_APPROVAL ->
                             return WorkGraphCoordinatorResult.AwaitingApproval(node.id)
-                        WorkGraphNodeOutcome.BLOCKED ->
-                            return WorkGraphCoordinatorResult.Blocked(node.id, result.detail)
+                        WorkGraphNodeOutcome.BLOCKED -> {
+                            runCatching {
+                                store.finish(job.id, journal.id, node.id, WorkNodeInvocationRecord.STATUS_FAILED, error = result.detail)
+                            }
+                            return WorkGraphCoordinatorResult.Failed(node.id, result.detail)
+                        }
                         WorkGraphNodeOutcome.FAILED -> {
                             runCatching {
                                 store.finish(job.id, journal.id, node.id, WorkNodeInvocationRecord.STATUS_FAILED, error = result.detail)
