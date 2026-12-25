@@ -110,6 +110,7 @@ jobs:
         run: |
           set -euo pipefail
           adb shell locksettings set-pin 1234
+          adb logcat -c
           gradle --no-daemon :app:connectedReleaseAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=app.memo.android.performance.SeedBenchmarkWorkspaceTest -Pandroid.testInstrumentationRunnerArguments.d005Disposable=true -Pandroid.testInstrumentationRunnerArguments.d005Size=NORMAL
           gradle --no-daemon :benchmark:connectedBenchmarkAndroidTest -Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.suppressErrors=EMULATOR
 
@@ -118,6 +119,21 @@ jobs:
         shell: bash
         run: |
           adb devices -l || true
+          adb logcat -d -b all > d005-logcat.txt 2>&1 || true
+          {
+            for package in app.memo.android app.memo.android.benchmark app.memo.android.test app.memo.android.benchmark.test; do
+              echo "===== dumpsys package $package ====="
+              adb shell dumpsys package "$package" 2>&1 || true
+            done
+          } > d005-package-diagnostics.txt
+          {
+            AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
+            find app/build/outputs/apk benchmark/build/outputs/apk -type f -name '*.apk' -print 2>/dev/null | sort | while read -r apk; do
+              echo "===== $apk ====="
+              "$AAPT" dump badging "$apk" 2>&1 || true
+              "$AAPT" dump permissions "$apk" 2>&1 || true
+            done
+          } > d005-apk-manifests.txt
           if [[ -f "$RUNNER_TEMP/d005-emulator.log" ]]; then
             cp "$RUNNER_TEMP/d005-emulator.log" d005-emulator.log
             tail -n 160 "$RUNNER_TEMP/d005-emulator.log" || true
@@ -138,4 +154,7 @@ jobs:
             benchmark/build/outputs/**
             benchmark/build/reports/**
             d005-emulator.log
+            d005-logcat.txt
+            d005-package-diagnostics.txt
+            d005-apk-manifests.txt
           if-no-files-found: warn
