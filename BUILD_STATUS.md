@@ -1,3 +1,17 @@
+# D-010 — Release and device acceptance (pending)
+
+This is the current release gate; older entries below are historical, not current release certification.
+
+- Source baseline: main 38469304d34ecce366aa47564f44579c0a01506e at start of D-010.
+- Canonical release package: `app.memo.android`; debug package `app.memo.android.debug` is a separate installation.
+- Pinned certificate SHA-256: `a15b8b21e4d9ef43cbba01e8230491796c75c6ee41b3f5c674558aced5fb134a`.
+- PR builds do not use the persistent signing key. Main builds use the isolated signing job; CI-signed APKs are not update candidates.
+- Exact signed artifact, source commit, versionCode and APK checksum must be recorded from the successful main run before device review. No production release or tag is authorized by this record.
+- Physical phone identity, installed version and in-place update/data preservation: **unverified**. Do not uninstall or clear data to bypass a signature mismatch.
+- Release procedure: [D-010 release discipline](docs/checkpoints/D-010-release-discipline.md).
+
+---
+
 # Current PR candidate — 27 November 2026
 
 ## M3.A4-S11 — Unify Work local-model execution with the shared Talk engine
