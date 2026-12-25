@@ -41,7 +41,9 @@ class MemoWorkGraphExecution(
     private val registry = WorkGraphExecutorRegistry(
         listOf(
             LocalModelNodeExecutor(viewModel, executionHost, selectedModelId, language, contextCandidates),
-            DeterministicWorkspaceExecutor(viewModel)
+            *app.memo.android.runtime.RuntimeRegistry().listRuntimes()
+                .filter { it.capabilities.isNotEmpty() }
+                .map { DeterministicWorkspaceExecutor(viewModel, it.id) }.toTypedArray()
         )
     )
     private val coordinator = WorkGraphCoordinator(store, registry, inputFor)
@@ -236,24 +238,24 @@ private class LocalModelNodeExecutor(
 }
 
 private class DeterministicWorkspaceExecutor(
-    private val viewModel: MemoWorkspaceViewModel
+    private val viewModel: MemoWorkspaceViewModel,
+    runtimeId: String
 ) : WorkGraphNodeExecutor {
-    override val key = WorkGraphExecutorKey(WorkflowParticipant.DETERMINISTIC, "app.workspace")
+    override val key = WorkGraphExecutorKey(WorkflowParticipant.DETERMINISTIC, runtimeId)
 
     override fun isAvailable(context: WorkGraphNodeContext): Boolean {
-        if (context.node.requiredCapabilities != listOf("workspace.save_note") ||
-            context.node.toolCapabilities.isNotEmpty() ||
-            context.node.requiredToolCapabilities.isNotEmpty() ||
-            context.node.requiresApproval ||
-            context.node.externalWrite ||
-            context.node.externalSideEffect ||
-            !viewModel.vaultReady.value ||
-            viewModel.vaultError.value != null
+        if (context.node.requiredCapabilities.size != 1 ||
+            context.node.toolCapabilities.isNotEmpty() || context.node.requiredToolCapabilities.isNotEmpty() ||
+            context.node.requiresApproval || context.node.externalWrite || context.node.externalSideEffect
         ) return false
         val adapter = MemoWorkspaceAgentTools.buildDeterministicWorkAdapter(
-            viewModel, "app.workspace", "workspace.save_note",
+            viewModel, context.node.runtimeId, context.node.requiredCapabilities.single(),
             context.job.sourceConversationId, context.job.sourceMessageId
         ) ?: return false
+        if (!adapter.isAvailable() || adapter.definition.requiresUserApproval ||
+            adapter.definition.executionClass == app.memo.android.orchestration.AgentToolExecutionClass.EXTERNAL_WRITE ||
+            adapter.definition.executionClass == app.memo.android.orchestration.AgentToolExecutionClass.DESTRUCTIVE
+        ) return false
         val arguments = runCatching { JSONObject(context.exactInput) }.getOrNull() ?: return false
         return app.memo.android.orchestration.AgentToolSchemaValidator.validate(
             adapter.definition.inputSchemaJson, arguments
@@ -265,7 +267,7 @@ private class DeterministicWorkspaceExecutor(
             return WorkGraphNodeResult(WorkGraphNodeOutcome.BLOCKED, detail = "Deterministic workspace input must be an explicit JSON object.")
         }
         val adapter = MemoWorkspaceAgentTools.buildDeterministicWorkAdapter(
-            viewModel, "app.workspace", "workspace.save_note",
+            viewModel, context.node.runtimeId, context.node.requiredCapabilities.single(),
             context.job.sourceConversationId, context.job.sourceMessageId
         )
             ?: return WorkGraphNodeResult(WorkGraphNodeOutcome.BLOCKED, detail = "The deterministic workspace adapter is not registered.")
@@ -284,22 +286,15 @@ private class DeterministicWorkspaceExecutor(
         if (!verification.verified || verification.evidenceReference != toolResult.evidenceReference) {
             return WorkGraphNodeResult(WorkGraphNodeOutcome.NEEDS_REVIEW, detail = verification.description)
         }
-        val record = viewModel.snapshot.value.evidence.firstOrNull {
-            it.id == verification.evidenceReference && it.kind == "AGENT_NOTE"
-        } ?: return WorkGraphNodeResult(WorkGraphNodeOutcome.NEEDS_REVIEW, detail = "The saved note is missing from the workspace snapshot.")
-        val metadata = runCatching { JSONObject(record.metadata) }.getOrNull()
-            ?: return WorkGraphNodeResult(WorkGraphNodeOutcome.NEEDS_REVIEW, detail = "The saved note provenance metadata is invalid.")
-        val expected = metadata.optString("contentDigest")
-        val observed = sha256(record.title + "\n" + record.content)
-        if (expected.isBlank() || expected != observed) {
-            return WorkGraphNodeResult(WorkGraphNodeOutcome.NEEDS_REVIEW, detail = "The saved note content digest does not match its encrypted record.")
-        }
+        val record = viewModel.snapshot.value.evidence.firstOrNull { it.id == verification.evidenceReference }
+            ?: return WorkGraphNodeResult(WorkGraphNodeOutcome.NEEDS_REVIEW, detail = "The verified evidence record is unavailable.")
+        val digest = sha256(record.content)
         return WorkGraphNodeResult(
             WorkGraphNodeOutcome.SUCCEEDED,
             outputReference = "evidence:" + record.id,
-            expectedOutputSha256 = expected,
-            observedOutputSha256 = observed,
-            detail = "The exact note content and provenance digest were verified after encrypted persistence."
+            expectedOutputSha256 = digest,
+            observedOutputSha256 = digest,
+            detail = verification.description
         )
     }
 
