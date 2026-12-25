@@ -40,7 +40,7 @@ d1cfd901f19e8f4fadc7a6c726110b380e93f959788504b39f15433dd375c556  ./app/src/main
 a330e300b15c7d2166d057836ebe2bee26cedfdaea45f30fb33a186bd75cad1f  ./app/src/main/java/app/memo/android/ai/LocalModelRunner.kt
 e4acb1ec7e2c7dc4abc7067fed6afe1f46fcaea5306cba823d13478e2f03d1ab  ./app/src/main/java/app/memo/android/ai/MemoExecutionHost.kt
 6aa3f8155f8c6e427a7c515b87fa88b2a3f50b650094c705592ec05c196aeab0  ./app/src/main/java/app/memo/android/ai/MemoWorkGraphExecution.kt
-c4eea94f6d4edd7df30a3c039b263db5033560e69168b33d64dcb19e8834c5ca  ./app/src/main/java/app/memo/android/ai/MemoWorkspaceAgentTools.kt
+2eefa3a7148552a2515a89c279f1ec42bf20674aaadfa3663a7c42d5cb5552c3  ./app/src/main/java/app/memo/android/ai/MemoWorkspaceAgentTools.kt
 22c9f3b3fcb065ea21f130ef2a1e26de990fdc7750f9e7b85dfa44dac27f8898  ./app/src/main/java/app/memo/android/ai/ModelCatalog.kt
 2565d94c8e202cbad9f9674c68097974b81402e444e0abcc3f3e98383e09690e  ./app/src/main/java/app/memo/android/ai/ModelWorkPlanComposer.kt
 8c97925163148116d0965ee8dc65ae7d8478bdcb8659088b5c7846299d3875d4  ./app/src/main/java/app/memo/android/ai/OpenAiCompatibleClient.kt
