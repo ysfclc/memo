@@ -73,6 +73,11 @@ private class MemoWorkGraphExecutionStore(
 
     override suspend fun start(jobId: String, executionId: String, nodeId: String) {
         viewModel.startWorkGraphNodeDurably(jobId, executionId, nodeId).getOrThrow()
+        val job = viewModel.snapshot.value.jobs.firstOrNull { it.id == jobId } ?: return
+        val step = job.steps.firstOrNull { it.workflowNodeId == nodeId } ?: return
+        if (step.status == "PENDING") {
+            viewModel.updateJobStep(jobId, step.id, "RUNNING", "The generic Work coordinator dispatched this persisted graph invocation.")
+        }
     }
 
     override suspend fun allowance(
@@ -234,7 +239,10 @@ private class DeterministicWorkspaceExecutor(
         val arguments = runCatching { JSONObject(context.exactInput) }.getOrElse {
             return WorkGraphNodeResult(WorkGraphNodeOutcome.BLOCKED, detail = "Deterministic workspace input must be an explicit JSON object.")
         }
-        val adapter = MemoWorkspaceAgentTools.buildDeterministicWorkAdapter(viewModel, "app.workspace", "workspace.save_note")
+        val adapter = MemoWorkspaceAgentTools.buildDeterministicWorkAdapter(
+            viewModel, "app.workspace", "workspace.save_note",
+            context.job.sourceConversationId, context.job.sourceMessageId
+        )
             ?: return WorkGraphNodeResult(WorkGraphNodeOutcome.BLOCKED, detail = "The deterministic workspace adapter is not registered.")
         val schemaError = app.memo.android.orchestration.AgentToolSchemaValidator.validate(adapter.definition.inputSchemaJson, arguments)
         if (schemaError != null) return WorkGraphNodeResult(WorkGraphNodeOutcome.BLOCKED, detail = schemaError)
