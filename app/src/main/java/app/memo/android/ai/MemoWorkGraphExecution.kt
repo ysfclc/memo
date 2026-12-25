@@ -60,6 +60,10 @@ private class MemoWorkGraphExecutionStore(
         require(job.executionJournalJson.isNotBlank()) { "Initialize the source-linked execution journal before running the coordinator." }
         val journal = WorkGraphExecutionRecord.fromJson(job.executionJournalJson)
         journal.validateFor(job)
+        val decision = viewModel.nextWorkGraphDecision(jobId).getOrThrow()
+        if (decision is app.memo.android.orchestration.WorkGraphScheduler.Decision.Stopped) {
+            throw IllegalStateException(decision.reason)
+        }
         return job to journal
     }
 
