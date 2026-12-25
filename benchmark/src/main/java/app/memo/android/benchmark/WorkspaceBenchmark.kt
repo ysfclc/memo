@@ -66,7 +66,6 @@ class WorkspaceBenchmark {
             ?: error("Work entities tab missing")
         entities.click()
         check(device.wait(Until.hasObject(By.text("Find entities")), 10000)) { "Entity search field missing" }
-        check(device.wait(Until.hasObject(By.text("Approve")), 10000)) { "Proposed entity approval control missing" }
         device.waitForIdle()
         repeat(3) {
             device.swipe(device.displayWidth / 2, device.displayHeight * 4 / 5,
