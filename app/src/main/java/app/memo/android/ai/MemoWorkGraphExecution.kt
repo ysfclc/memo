@@ -225,15 +225,25 @@ private class DeterministicWorkspaceExecutor(
 ) : WorkGraphNodeExecutor {
     override val key = WorkGraphExecutorKey(WorkflowParticipant.DETERMINISTIC, "app.workspace")
 
-    override fun isAvailable(context: WorkGraphNodeContext): Boolean =
-        context.node.requiredCapabilities == listOf("workspace.save_note") &&
-            context.node.toolCapabilities.isEmpty() &&
-            context.node.requiredToolCapabilities.isEmpty() &&
-            !context.node.requiresApproval &&
-            !context.node.externalWrite &&
-            !context.node.externalSideEffect &&
-            viewModel.vaultReady.value &&
-            viewModel.vaultError.value == null
+    override fun isAvailable(context: WorkGraphNodeContext): Boolean {
+        if (context.node.requiredCapabilities != listOf("workspace.save_note") ||
+            context.node.toolCapabilities.isNotEmpty() ||
+            context.node.requiredToolCapabilities.isNotEmpty() ||
+            context.node.requiresApproval ||
+            context.node.externalWrite ||
+            context.node.externalSideEffect ||
+            !viewModel.vaultReady.value ||
+            viewModel.vaultError.value != null
+        ) return false
+        val adapter = MemoWorkspaceAgentTools.buildDeterministicWorkAdapter(
+            viewModel, "app.workspace", "workspace.save_note",
+            context.job.sourceConversationId, context.job.sourceMessageId
+        ) ?: return false
+        val arguments = runCatching { JSONObject(context.exactInput) }.getOrNull() ?: return false
+        return app.memo.android.orchestration.AgentToolSchemaValidator.validate(
+            adapter.definition.inputSchemaJson, arguments
+        ) == null
+    }
 
     override suspend fun execute(context: WorkGraphNodeContext): WorkGraphNodeResult {
         val arguments = runCatching { JSONObject(context.exactInput) }.getOrElse {
