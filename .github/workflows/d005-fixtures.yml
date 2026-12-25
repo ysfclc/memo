@@ -35,7 +35,7 @@ jobs:
         run: |
           set -euo pipefail
           yes | sdkmanager --licenses >/dev/null 2>&1 || true
-          sdkmanager --install 'platform-tools' 'platforms;android-35' 'build-tools;35.0.0' 'emulator' 'system-images;android-34;google_apis;x86_64'
+          sdkmanager --install 'platform-tools' 'platforms;android-35' 'build-tools;35.0.0' 'emulator' 'system-images;android-35;google_apis;x86_64'
 
       - uses: gradle/actions/setup-gradle@v4
         with:
@@ -59,9 +59,9 @@ jobs:
           export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
           export ANDROID_SDK_HOME="$HOME"
           mkdir -p "$ANDROID_AVD_HOME"
-          printf 'no\n' | "$AVDMANAGER" create avd --force --name memo-d005-api34 \
-            --package 'system-images;android-34;google_apis;x86_64' --device pixel_2
-          test -s "$ANDROID_AVD_HOME/memo-d005-api34.ini"
+          printf 'no\n' | "$AVDMANAGER" create avd --force --name memo-api35 \
+            --package 'system-images;android-35;google_apis;x86_64' --device pixel_2
+          test -s "$ANDROID_AVD_HOME/memo-api35.ini"
           "$EMULATOR" -list-avds
 
           if [[ ! -e /dev/kvm ]]; then
@@ -76,7 +76,7 @@ jobs:
           fi
           ls -l /dev/kvm
 
-          "$EMULATOR" -avd memo-d005-api34 -accel on -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -no-metrics > "$RUNNER_TEMP/d005-emulator.log" 2>&1 &
+          "$EMULATOR" -avd memo-api35 -accel on -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -no-metrics > "$RUNNER_TEMP/d005-emulator.log" 2>&1 &
           echo "$!" > "$RUNNER_TEMP/d005-emulator.pid"
           echo "D005_EMULATOR_PID=$!" >> "$GITHUB_ENV"
 
