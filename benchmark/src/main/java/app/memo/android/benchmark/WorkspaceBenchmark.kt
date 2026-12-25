@@ -21,13 +21,16 @@ class WorkspaceBenchmark {
     // Dedicated disposable device only. Seed via SeedBenchmarkWorkspaceTest first.
     // Configure a test PIN of 1234; never use a personal device or real workspace.
     private fun unlock() {
-        val button = device.wait(Until.findObject(By.text("Unlock Memo")), 10000)
+        val button = device.wait(Until.findObject(By.text("Unlock workspace")), 10000)
             ?: error("Unlock button missing")
         button.click()
         val pin = device.wait(Until.findObject(By.res("com.android.systemui", "lockPassword")), 10000)
             ?: error("Test PIN entry unavailable; configure disposable emulator credential")
-        pin.text = "1234"
-        device.pressEnter()
+        pin.click()
+        for (digit in "1234") {
+            val key = device.wait(Until.findObject(By.res("com.android.systemui", "key$digit")), 2000)
+            if (key != null) key.click() else { pin.text = "1234"; device.pressEnter(); break }
+        }
         check(device.wait(Until.hasObject(By.text("Talk")), 15000)) { "Workspace did not unlock" }
     }
     private fun journey(name: String, action: MacrobenchmarkScope.() -> Unit) {
@@ -39,6 +42,7 @@ class WorkspaceBenchmark {
             compilationMode = CompilationMode.Partial(),
             iterations = 5,
             setupBlock = {
+                killProcess()
                 pressHome()
                 startActivityAndWait()
                 unlock()
