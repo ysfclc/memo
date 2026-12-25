@@ -348,10 +348,9 @@ for marker in (
     "val requested = toolCapabilities.toSet()",
     "val unresolved = requested - registered",
     "fun supportsWorkStepTools(",
-    "workspace.save_artifact",
     "requiredToolCapabilities",
-    "required.isNotEmpty()",
-    "required.all { it in grants }",
+    "node.requiredToolCapabilities.all { it in node.toolCapabilities }",
+    "RuntimeRegistry().listRuntimes()",
 ):
     if marker not in work_tool_adapters:
         fail(f"Work adapter catalogue is missing exact capability filtering: {marker}")
@@ -359,7 +358,7 @@ work_executor = (ROOT / "app/src/main/java/app/memo/android/ai/MemoWorkGraphExec
 work_executor_core = (ROOT / "core/src/main/kotlin/app/memo/android/orchestration/WorkGraphExecutor.kt").read_text()
 for marker in (
     'MemoWorkGraphExecution(',
-    'LocalModelArtifactExecutor(',
+    'LocalModelNodeExecutor(',
     'DeterministicWorkspaceExecutor(',
     'toolCapabilities = context.node.toolCapabilities',
     'MemoExecutionProfile.WorkStep(',
@@ -410,7 +409,7 @@ for marker in (
 if "toolCapabilityGrantsAreVisibleAndBoundIntoTheCheckpointProjection" not in work_plan_policy_test or "Required tool invocations:" not in work_plan_policy_test:
     fail("Work checkpoint projection lacks visible mandatory-tool and exact grant integrity regression coverage")
 work_tool_test = (ROOT / "app/src/test/java/app/memo/android/ai/MemoWorkspaceAgentToolsTest.kt").read_text()
-if "workToolPreflightAcceptsOnlyRegisteredWorkspaceAdapterGrants" not in work_tool_test:
+if "workGrantsFollowRegisteredPolicyNotAnArtifactAllowlist" not in work_tool_test:
     fail("Work tool preflight lacks unsupported-runtime regression coverage")
 if "requiredToolPolicyAcceptsOnlySuccessfulToolFinishedEventsWithEvidence" not in work_tool_test:
     fail("Work required-tool contract lacks verified-evidence regression coverage")
