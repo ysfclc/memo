@@ -11,6 +11,9 @@ permissions:
 
 jobs:
   bootstrap:
+    # Test-only version; no APK is published by this job.
+    env:
+      MEMO_VERSION_CODE: "1"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
