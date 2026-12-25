@@ -1006,7 +1006,7 @@ for marker in (
     if marker not in work_executor_core:
         fail(f"Generic Work coordinator safety contract is missing: {marker}")
 for marker in (
-    'LocalModelArtifactExecutor(',
+    'LocalModelNodeExecutor(',
     'DeterministicWorkspaceExecutor(',
     'MemoExecutionProfile.WorkStep(',
     'verifyWorkArtifactOutputDurably(',
