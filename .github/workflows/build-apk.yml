@@ -1029,6 +1029,14 @@ jobs:
               printf '%s\n' "$package_line"
               return 1
             }
+            local input_badging input_package_line
+            input_badging="$("$AAPT" dump badging "$input")"
+            input_package_line="$(printf '%s\n' "$input_badging" | grep -m1 '^package:')"
+            # Re-signing must not change the package or its version identity.
+            [[ "$package_line" == "$input_package_line" ]] || {
+              echo '::error::Signed APK package/version differs from the verified build.'
+              return 1
+            }
             "$ZIPALIGN" -c -p 4 "$signed"
             signature="$("$APKSIGNER" verify --verbose --print-certs "$signed" 2>&1)"
             cert="$(printf '%s\n' "$signature" | sed -nE 's/.*certificate SHA-256 digest: ([0-9a-fA-F]+).*/\1/p' | head -n1 | tr '[:upper:]' '[:lower:]')"
