@@ -1,3 +1,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <application><profileable android:shell="true" /></application>
+    <!-- Macrobenchmark's GrantPermissionRule grants this legacy permission to the
+         target app before each journey. Keep it benchmark-variant-only; release
+         and production manifests remain unchanged. -->
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
+    <application>
+        <profileable android:shell="true" />
+    </application>
 </manifest>
