@@ -25,7 +25,7 @@ jobs:
           gradle-version: '8.14.6'
           validate-wrappers: false
       - name: Compile instrumentation tests
-        run: gradle --no-daemon :app:assembleRelease :app:assembleReleaseAndroidTest
+        run: gradle --no-daemon :app:assembleRelease :app:assembleReleaseAndroidTest :benchmark:assembleBenchmark
       - name: Run fixture integrity on emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -33,6 +33,16 @@ jobs:
           arch: x86_64
           disable-animations: true
           script: gradle --no-daemon :app:connectedReleaseAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=app.memo.android.performance.PerformanceFixtureTest
+      - name: Run seeded benchmark on disposable emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          disable-animations: true
+          script: |
+            adb shell locksettings set-pin 1234
+            gradle --no-daemon :app:connectedReleaseAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=app.memo.android.performance.SeedBenchmarkWorkspaceTest -Pandroid.testInstrumentationRunnerArguments.d005Disposable=true -Pandroid.testInstrumentationRunnerArguments.d005Size=NORMAL
+            gradle --no-daemon :benchmark:connectedBenchmarkAndroidTest -Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.suppressErrors=EMULATOR
       - name: Upload test reports (not phone performance proof)
         if: always()
         uses: actions/upload-artifact@v4
@@ -41,4 +51,6 @@ jobs:
           path: |
             app/build/reports/androidTests/**
             app/build/outputs/androidTest-results/**
+            benchmark/build/outputs/**
+            benchmark/build/reports/**
           if-no-files-found: warn
