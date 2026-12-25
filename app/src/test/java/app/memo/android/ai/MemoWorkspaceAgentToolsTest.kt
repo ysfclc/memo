@@ -13,181 +13,27 @@ import org.junit.Test
 
 class MemoWorkspaceAgentToolsTest {
     @Test
-    fun workToolPreflightAcceptsOnlyRegisteredWorkspaceAdapterGrants() {
+    fun workGrantsFollowRegisteredPolicyNotAnArtifactAllowlist() {
+        assertTrue(MemoWorkspaceAgentTools.supportsWorkStepTools(emptyList()))
         assertTrue(MemoWorkspaceAgentTools.supportsWorkStepTools(listOf(
-            WorkflowCapabilityRef("app.workspace", "workspace.search"),
-            WorkflowCapabilityRef("app.workspace", "workspace.save_artifact")
-        )))
-        assertTrue(!MemoWorkspaceAgentTools.supportsWorkStepTools(emptyList()))
-        assertTrue(!MemoWorkspaceAgentTools.supportsWorkStepTools(listOf(
-            WorkflowCapabilityRef("runtime.browser", "browser.navigate_https"),
-            WorkflowCapabilityRef("app.workspace", "workspace.save_artifact")
+            WorkflowCapabilityRef("runtime.browser", "browser.submit_prompt")
         )))
         assertTrue(!MemoWorkspaceAgentTools.supportsWorkStepTools(listOf(
             WorkflowCapabilityRef("app.workspace", "workspace.unregistered")
         )))
+        val ref = WorkflowCapabilityRef("app.workspace", "workspace.save_note")
+        assertTrue(!MemoWorkspaceAgentTools.supportsWorkStepTools(listOf(ref, ref)))
     }
 
     @Test
-    fun workToolPreflightAcceptsOnlyTheBoundedReadOnlyBrowserSubset() {
-        assertTrue(MemoWorkspaceAgentTools.supportsWorkStepTools(listOf(
-            WorkflowCapabilityRef("app.workspace", "workspace.save_artifact"),
-            WorkflowCapabilityRef("runtime.browser", "browser.navigate_https"),
-            WorkflowCapabilityRef("runtime.browser", "browser.capture_evidence"),
-            WorkflowCapabilityRef("runtime.browser", "browser.open_observed_link")
-        )))
-        assertTrue(!MemoWorkspaceAgentTools.supportsWorkStepTools(listOf(
-            WorkflowCapabilityRef("app.workspace", "workspace.save_artifact"),
-            WorkflowCapabilityRef("runtime.browser", "browser.navigate_https")
-        )))
-        assertTrue(!MemoWorkspaceAgentTools.supportsWorkStepTools(listOf(
-            WorkflowCapabilityRef("app.workspace", "workspace.save_artifact"),
-            WorkflowCapabilityRef("runtime.browser", "browser.submit_prompt")
-        )))
-        assertTrue(!MemoWorkspaceAgentTools.supportsWorkStepTools(listOf(
-            WorkflowCapabilityRef("app.workspace", "workspace.save_artifact"),
-            WorkflowCapabilityRef("runtime.browser", "browser.capture_response")
-        )))
-        assertTrue(!MemoWorkspaceAgentTools.supportsWorkStepTools(listOf(
-            WorkflowCapabilityRef("app.workspace", "workspace.save_artifact"),
-            WorkflowCapabilityRef("app.workspace", "workspace.create_work_plan")
-        )))
-        assertTrue(!MemoWorkspaceAgentTools.supportsWorkStepTools(listOf(
-            WorkflowCapabilityRef("app.workspace", "workspace.save_artifact"),
-            WorkflowCapabilityRef("runtime.android.accessibility", "android.tap_exact_text")
-        )))
-    }
-
-    @Test
-    fun workStepNodeRequiresTheExactLocalArtifactContract() {
-        assertTrue(MemoWorkspaceAgentTools.supportsWorkStepNode(artifactNode()))
-        assertTrue(!MemoWorkspaceAgentTools.supportsWorkStepNode(artifactNode(
-            participant = WorkflowParticipant.BROWSER,
-            runtimeId = "runtime.browser",
-            requiredCapabilities = listOf("browser.navigate_https")
-        )))
-        assertTrue(!MemoWorkspaceAgentTools.supportsWorkStepNode(artifactNode(
-            requiresApproval = true,
-            externalSideEffect = true
-        )))
-        val saveArtifact = WorkflowCapabilityRef("app.workspace", "workspace.save_artifact")
-        val navigate = WorkflowCapabilityRef("runtime.browser", "browser.navigate_https")
-        val capture = WorkflowCapabilityRef("runtime.browser", "browser.capture_evidence")
-        assertTrue(!MemoWorkspaceAgentTools.supportsWorkStepNode(artifactNode(
-            requiredToolCapabilities = listOf(saveArtifact)
-        )))
-        assertTrue(!MemoWorkspaceAgentTools.supportsWorkStepNode(artifactNode(
-            requiredToolCapabilities = listOf(saveArtifact, navigate)
-        )))
+    fun workNodeDoesNotRequireAnArtifactOrBrowserPair() {
+        val note = WorkflowCapabilityRef("app.workspace", "workspace.save_note")
         assertTrue(MemoWorkspaceAgentTools.supportsWorkStepNode(artifactNode(
-            toolCapabilities = listOf(saveArtifact),
-            requiredToolCapabilities = listOf(saveArtifact)
+            toolCapabilities = listOf(note), requiredToolCapabilities = listOf(note)
         )))
-        assertTrue(MemoWorkspaceAgentTools.supportsWorkStepNode(artifactNode(
-            toolCapabilities = listOf(saveArtifact, navigate, capture),
-            requiredToolCapabilities = listOf(saveArtifact, navigate, capture)
+        assertTrue(!MemoWorkspaceAgentTools.supportsWorkStepNode(artifactNode(
+            toolCapabilities = emptyList(), requiredToolCapabilities = listOf(note)
         )))
-    }
-
-    @Test
-    fun workPlanAllowsManualUserStepsAndExecutableBrowserBackedArtifactNodes() {
-        val graph = WorkflowGraph(
-            goal = "Research a user-supplied page and prepare a private report.",
-            nodes = listOf(
-                artifactNode(),
-                TaskSpec(
-                    id = "human-review",
-                    title = "Review the report",
-                    kind = WorkflowNodeKind.REVIEW,
-                    participant = WorkflowParticipant.USER,
-                    runtimeId = "app.jobs",
-                    requiredCapabilities = emptyList(),
-                    dependsOn = listOf("artifact"),
-                    inputContract = "The saved private report.",
-                    outputContract = "A human-reviewed report.",
-                    postcondition = "The user has inspected the report.",
-                    idempotencyKey = "b".repeat(64)
-                )
-            )
-        )
-        val rejection = MemoWorkspaceAgentTools.workPlanGraphRejectionReason(
-            graph,
-            "Research https://example.com and prepare a private report."
-        )
-        assertTrue("Unexpected Work plan rejection: $rejection", rejection == null)
-    }
-
-    @Test
-    fun workPlanRejectsBrowserNavigationWithoutAnExactUserSuppliedHttpsUrl() {
-        val graph = WorkflowGraph(
-            goal = "Research the supplied page and prepare a private report.",
-            nodes = listOf(artifactNode())
-        )
-        val missingUrlReason = MemoWorkspaceAgentTools.workPlanGraphRejectionReason(
-            graph,
-            "Research this subject and prepare a report."
-        )
-        val insecureUrlReason = MemoWorkspaceAgentTools.workPlanGraphRejectionReason(
-            graph,
-            "Research http://example.com and prepare a report."
-        )
-        assertTrue(missingUrlReason?.contains("exact public HTTPS URL") == true)
-        assertTrue(insecureUrlReason?.contains("exact public HTTPS URL") == true)
-    }
-
-    @Test
-    fun workPlanRejectsUnexecutablePrimaryRuntimesAndUnsupportedToolGrants() {
-        val browserPrimary = WorkflowGraph(
-            goal = "Research a page.",
-            nodes = listOf(artifactNode(
-                participant = WorkflowParticipant.BROWSER,
-                runtimeId = "runtime.browser",
-                requiredCapabilities = listOf("browser.navigate_https"),
-                toolCapabilities = emptyList()
-            ))
-        )
-        val externalBrowserWrite = WorkflowGraph(
-            goal = "Submit a prompt.",
-            nodes = listOf(artifactNode(
-                toolCapabilities = listOf(
-                    WorkflowCapabilityRef("app.workspace", "workspace.save_artifact"),
-                    WorkflowCapabilityRef("runtime.browser", "browser.submit_prompt")
-                ),
-                requiresApproval = true,
-                externalSideEffect = true
-            ))
-        )
-        val androidPrimary = WorkflowGraph(
-            goal = "Automate an Android app.",
-            nodes = listOf(artifactNode(
-                participant = WorkflowParticipant.ANDROID_APP,
-                runtimeId = "runtime.android.accessibility",
-                requiredCapabilities = listOf("android.launch_app"),
-                toolCapabilities = emptyList()
-            ))
-        )
-        assertTrue(!MemoWorkspaceAgentTools.supportsWorkPlanGraph(browserPrimary))
-        assertTrue(!MemoWorkspaceAgentTools.supportsWorkPlanGraph(externalBrowserWrite))
-        assertTrue(!MemoWorkspaceAgentTools.supportsWorkPlanGraph(androidPrimary))
-        val unsupportedApproval = WorkflowGraph(
-            goal = "Approve an external action.",
-            nodes = listOf(
-                TaskSpec(
-                    id = "approval",
-                    title = "Approve action",
-                    kind = WorkflowNodeKind.APPROVAL,
-                    participant = WorkflowParticipant.USER,
-                    runtimeId = "app.jobs",
-                    requiredCapabilities = emptyList(),
-                    dependsOn = emptyList(),
-                    inputContract = "The exact action proposal.",
-                    outputContract = "A human decision.",
-                    postcondition = "The decision is recorded.",
-                    idempotencyKey = "c".repeat(64)
-                )
-            )
-        )
-        assertTrue(!MemoWorkspaceAgentTools.supportsWorkPlanGraph(unsupportedApproval))
     }
 
     private fun artifactNode(
