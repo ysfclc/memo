@@ -119,6 +119,36 @@ class MemoWorkspaceViewModel(application: Application) : AndroidViewModel(applic
      * Persist a run record before starting the engine. The same ID is passed through every
      * engine event and approval request, keeping the encrypted run index and transcript aligned.
      */
+    /**
+     * Run a graph coordinator without inventing a model-run record for deterministic nodes.
+     * Each model-backed node creates and closes its own durable AgentRunRecord through the
+     * registered executor; this method owns only the single-flight UI/cancellation lifecycle.
+     */
+    fun launchWorkGraphExecution(
+        conversationId: String,
+        block: suspend () -> Unit
+    ): Boolean {
+        if (conversationId.isBlank() || !_vaultReady.value || agentExecutionJob?.isActive == true) return false
+        _agentExecutionState.value = AgentExecutionUiState(
+            running = true,
+            conversationId = conversationId,
+            stage = "Starting Work graph"
+        )
+        agentExecutionJob = viewModelScope.launch {
+            try {
+                block()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Throwable) {
+                _vaultError.value = safeError(error, "The Work graph coordinator stopped unexpectedly.")
+            } finally {
+                _agentExecutionState.value = AgentExecutionUiState()
+                agentExecutionJob = null
+            }
+        }
+        return true
+    }
+
     fun launchAgentExecution(
         conversationId: String,
         goal: String,
