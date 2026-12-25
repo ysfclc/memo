@@ -973,7 +973,7 @@ if 'onStartStep(step.id)' in local_model_branch:
     fail("Work must not start a checkpoint separately from its shared execution run")
 for marker in (
     'fun buildWorkStep(',
-    'StudioArtifactAdapter(viewModel, sourceConversationId, sourceMessageId, sourceExcerpt, reuseExistingDrafts = false)',
+    'sourceExcerpt, browser, true, reuseExistingDrafts = false',
     'sourceMessageId.isNotBlank()',
     'it.id == sourceMessageId && it.role == "USER"',
 ):
