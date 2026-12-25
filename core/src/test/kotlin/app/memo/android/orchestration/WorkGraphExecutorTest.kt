@@ -10,8 +10,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+private const val TEST_DIGEST = "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+
 class WorkGraphExecutorTest {
-    private val digest = "c".repeat(64)
 
     private fun fixture(participant: WorkflowParticipant = WorkflowParticipant.DETERMINISTIC, runtime: String = "app.workspace"): Pair<WorkJobRecord, WorkGraphExecutionRecord> {
         val graph = WorkflowGraph(
@@ -21,7 +22,7 @@ class WorkGraphExecutorTest {
                 TaskSpec("first", "First operation", WorkflowNodeKind.DOMAIN_WORK, participant, runtime,
                     emptyList(), emptyList(), "Input", "Output", "Persisted output is readable.", idempotencyKey = "a".repeat(64)),
                 TaskSpec("second", "Second operation", WorkflowNodeKind.VERIFICATION, participant, runtime,
-                    emptyList(), listOf("first"), "Input from first", "Verified output", "Output digest matches.", idempotencyKey = "b".repeat(64))
+                    emptyList(), listOf("first"), "Input from first", "Verified output", "Output TEST_DIGEST matches.", idempotencyKey = "b".repeat(64))
             )
         )
         val job = WorkJobRecord(
@@ -53,7 +54,7 @@ class WorkGraphExecutorTest {
             journal = journal.finish(nodeId, outcome, verifiedOutput, error); transitions += outcome + ":" + nodeId
         }
         private fun sha256(value: String) = java.security.MessageDigest.getInstance("SHA-256")
-            .digest(value.toByteArray()).joinToString("") { "%02x".format(it.toInt() and 0xff) }
+            .TEST_DIGEST(value.toByteArray()).joinToString("") { "%02x".format(it.toInt() and 0xff) }
     }
 
     private class SuccessExecutor(
@@ -64,7 +65,7 @@ class WorkGraphExecutorTest {
         override fun isAvailable(context: WorkGraphNodeContext) = available
         override suspend fun execute(context: WorkGraphNodeContext): WorkGraphNodeResult {
             calls++
-            return WorkGraphNodeResult(WorkGraphNodeOutcome.SUCCEEDED, "evidence:" + context.node.id, digest, digest, "Read-back verified.")
+            return WorkGraphNodeResult(WorkGraphNodeOutcome.SUCCEEDED, "evidence:" + context.node.id, TEST_DIGEST, TEST_DIGEST, "Read-back verified.")
         }
     }
 
@@ -121,7 +122,7 @@ class WorkGraphExecutorTest {
             override val key = WorkGraphExecutorKey(WorkflowParticipant.DETERMINISTIC, "app.workspace")
             override fun isAvailable(context: WorkGraphNodeContext) = true
             override suspend fun execute(context: WorkGraphNodeContext) =
-                WorkGraphNodeResult(WorkGraphNodeOutcome.SUCCEEDED, "evidence:bad", digest, "e".repeat(64), "Claimed success.")
+                WorkGraphNodeResult(WorkGraphNodeOutcome.SUCCEEDED, "evidence:bad", TEST_DIGEST, "e".repeat(64), "Claimed success.")
         }
         val result = WorkGraphCoordinator(store, WorkGraphExecutorRegistry(listOf(executor))) { _, _ -> "input" }.run(job.id)
         assertTrue(result is WorkGraphCoordinatorResult.NeedsReview)
@@ -130,7 +131,7 @@ class WorkGraphExecutorTest {
 
     @Test fun preparedInvocationIsReviewOnlyAndNeverReplayed() = runBlocking {
         val (job, journal) = fixture()
-        val prepared = journal.markReady("first").prepare("first", digest)
+        val prepared = journal.markReady("first").prepare("first", TEST_DIGEST)
         val store = MemoryStore(job, prepared)
         val executor = SuccessExecutor(WorkGraphExecutorKey(WorkflowParticipant.DETERMINISTIC, "app.workspace"))
         val result = WorkGraphCoordinator(store, WorkGraphExecutorRegistry(listOf(executor))) { _, _ -> "input" }.run(job.id)
@@ -161,9 +162,9 @@ class WorkGraphExecutorTest {
             steps = listOf(JobStepRecord(title = "Review"), JobStepRecord(title = "Save"))
         )
         val initial = WorkGraphExecutionRecord.createFor(job, "approval-execution")
-        val approvedGate = initial.markReady("approval").prepare("approval", digest).start("approval")
+        val approvedGate = initial.markReady("approval").prepare("approval", TEST_DIGEST).start("approval")
             .finish("approval", WorkNodeInvocationRecord.STATUS_SUCCEEDED,
-                VerifiedWorkOutput.verifyObserved("evidence:approval", digest, digest))
+                VerifiedWorkOutput.verifyObserved("evidence:approval", TEST_DIGEST, TEST_DIGEST))
         val store = MemoryStore(job, approvedGate)
         val executor = SuccessExecutor(WorkGraphExecutorKey(WorkflowParticipant.DETERMINISTIC, "app.workspace"))
         val result = WorkGraphCoordinator(store, WorkGraphExecutorRegistry(listOf(executor))) { _, node -> node.inputContract }.run(job.id)
