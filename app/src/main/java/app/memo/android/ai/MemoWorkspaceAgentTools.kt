@@ -198,11 +198,10 @@ object MemoWorkspaceAgentTools {
         sourceConversationId: String,
         sourceMessageId: String
     ): AgentCapabilityAdapter? {
-        if (runtimeId != "app.workspace" || sourceConversationId.isBlank() || sourceMessageId.isBlank()) return null
-        return when (capabilityId) {
-            "workspace.save_note" -> SaveNoteAdapter(viewModel, sourceConversationId, sourceMessageId)
-            else -> null
-        }
+        if (sourceConversationId.isBlank() || sourceMessageId.isBlank()) return null
+        return build(viewModel, emptyList(), true, sourceConversationId, sourceMessageId, "")
+            .singleOrNull { it.definition.runtimeId == runtimeId && it.definition.id == capabilityId }
+
     }
 
     /**
