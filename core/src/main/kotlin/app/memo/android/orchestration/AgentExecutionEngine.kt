@@ -257,8 +257,38 @@ class AgentExecutionEngine(
                         return result(AgentRunStatus.FINISHED, answer)
                     }
                     is AgentDecision.Blocked -> {
-                        val message = blockedOutcomeMessage(decision.capabilityId, decision.reason, decision.nextAction)
-                        event(AgentExecutionEventType.RUN_BLOCKED, message, toolId = decision.capabilityId, status = "MODEL_BLOCKED")
+                        val registered = capabilityRegistry.registeredAdapters()
+                        val knownAdapter = decision.capabilityId.takeIf { it.isNotBlank() }?.let(capabilityRegistry::resolve)
+                        val knownAvailability = if (knownAdapter == null) AgentCapabilityAvailability.UNKNOWN
+                            else capabilityRegistry.availability(decision.capabilityId)
+                        val blockedStatus = when {
+                            registered.isEmpty() -> "NO_CAPABILITIES"
+                            decision.capabilityId.isNotBlank() && knownAdapter == null -> "UNKNOWN_CAPABILITY"
+                            knownAdapter != null && knownAvailability != AgentCapabilityAvailability.AVAILABLE -> "CAPABILITY_UNAVAILABLE"
+                            availableAdapters.isEmpty() -> "NO_CAPABILITIES_READY"
+                            else -> "MODEL_BLOCKED"
+                        }
+                        val blockedReason = when (blockedStatus) {
+                            "NO_CAPABILITIES" -> "No capabilities are registered for this execution. ${decision.reason}"
+                            "UNKNOWN_CAPABILITY" -> "Memo does not implement the requested capability '${decision.capabilityId}' in this release."
+                            "CAPABILITY_UNAVAILABLE" -> "This capability is registered, but its runtime is not ready."
+                            "NO_CAPABILITIES_READY" -> "Capabilities are registered, but none are currently ready. ${decision.reason}"
+                            else -> decision.reason
+                        }
+                        val blockedNextAction = when (blockedStatus) {
+                            "NO_CAPABILITIES" -> "Install or configure a supported runtime, or ask Memo a question that does not require an action."
+                            "UNKNOWN_CAPABILITY" -> "Choose a supported Talk action, such as searching saved records, saving a private note, creating an artifact, or opening a supplied HTTPS page."
+                            "CAPABILITY_UNAVAILABLE" -> when (knownAdapter?.definition?.runtimeId) {
+                                "runtime.browser" -> "Open Memo's Browser, navigate to the supplied HTTPS page, then retry."
+                                "app.workspace" -> "Unlock the encrypted workspace and check that it is available, then retry."
+                                "app.models" -> "Open Models, refresh the installed model list, and choose a ready local model."
+                                else -> "Open the owning runtime, make it ready, and retry."
+                            }
+                            "NO_CAPABILITIES_READY" -> "Open the relevant runtime, make its capability ready, then retry. For workspace actions, unlock the encrypted workspace first."
+                            else -> decision.nextAction
+                        }
+                        val message = blockedOutcomeMessage(decision.capabilityId, blockedReason, blockedNextAction)
+                        event(AgentExecutionEventType.RUN_BLOCKED, message, toolId = decision.capabilityId, status = blockedStatus)
                         return result(AgentRunStatus.BLOCKED, message)
                     }
                     is AgentDecision.Invalid -> {

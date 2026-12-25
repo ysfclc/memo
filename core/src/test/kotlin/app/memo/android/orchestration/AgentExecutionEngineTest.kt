@@ -689,7 +689,7 @@ class AgentExecutionEngineTest {
         assertEquals(AgentRunStatus.BLOCKED, result.status)
         assertEquals(0, result.toolCalls)
         assertTrue(result.finalMessage.contains("Open the app manually"))
-        assertTrue(events.any { it.type == AgentExecutionEventType.RUN_BLOCKED && it.status == "MODEL_BLOCKED" })
+        assertTrue(events.any { it.type == AgentExecutionEventType.RUN_BLOCKED && it.status == "NO_CAPABILITIES" })
         assertFalse(events.any { it.type == AgentExecutionEventType.RUN_FINISHED })
     }
 
@@ -750,5 +750,47 @@ class AgentExecutionEngineTest {
         assertEquals(2, result.successfulToolCalls)
         assertEquals(2, events.count { it.type == AgentExecutionEventType.TOOL_FINISHED })
         assertTrue(events.any { it.type == AgentExecutionEventType.RUN_FINISHED })
+    }
+
+    @Test
+    fun modelDeclaredBlockedUnknownCapabilityIsClassifiedAsUnknown() = runBlocking {
+        val adapter = object : AgentCapabilityAdapter {
+            override val definition = AgentToolDefinition("workspace.save_note", "Save a private note.", schema, executionClass = AgentToolExecutionClass.LOCAL_WRITE)
+            override fun isAvailable() = true
+            override suspend fun invoke(arguments: JSONObject, invocation: AgentToolInvocation) =
+                AgentToolResult(AgentToolStatus.SUCCEEDED, "Saved.")
+        }
+        val model = AgentModelProvider { _, _ ->
+            """{"type":"blocked","capability":"android.open_app","reason":"Cannot open Android Settings.","next_action":"Use a supported Talk action."}"""
+        }
+        val events = mutableListOf<AgentExecutionEvent>()
+
+        val result = AgentExecutionEngine(model, listOf(adapter)).execute("Open Android Settings") { events += it }
+
+        assertEquals(AgentRunStatus.BLOCKED, result.status)
+        assertTrue(events.any { it.type == AgentExecutionEventType.RUN_BLOCKED && it.status == "UNKNOWN_CAPABILITY" })
+        assertTrue(result.finalMessage.contains("does not implement the requested capability"))
+        assertTrue(result.finalMessage.contains("Not executed:"))
+    }
+
+    @Test
+    fun modelDeclaredBlockedUnavailableCapabilityIsClassifiedAsUnavailable() = runBlocking {
+        val adapter = object : AgentCapabilityAdapter {
+            override val definition = AgentToolDefinition("workspace.save_note", "Save a private note.", schema, executionClass = AgentToolExecutionClass.LOCAL_WRITE)
+            override fun isAvailable() = false
+            override suspend fun invoke(arguments: JSONObject, invocation: AgentToolInvocation) =
+                AgentToolResult(AgentToolStatus.SUCCEEDED, "Saved.")
+        }
+        val model = AgentModelProvider { _, _ ->
+            """{"type":"blocked","capability":"workspace.save_note","reason":"The workspace cannot be written.","next_action":"Try later."}"""
+        }
+        val events = mutableListOf<AgentExecutionEvent>()
+
+        val result = AgentExecutionEngine(model, listOf(adapter)).execute("Save a private note") { events += it }
+
+        assertEquals(AgentRunStatus.BLOCKED, result.status)
+        assertTrue(events.any { it.type == AgentExecutionEventType.RUN_BLOCKED && it.status == "CAPABILITY_UNAVAILABLE" })
+        assertTrue(result.finalMessage.contains("registered, but its runtime is not ready"))
+        assertTrue(result.finalMessage.contains("Unlock the encrypted workspace"))
     }
 }
