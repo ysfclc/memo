@@ -72,6 +72,11 @@ class WorkspaceBenchmark {
             ?: error("Studio tab not found")
         studio.click()
         device.waitForIdle()
+        // Studio is a long, continuous page; exercise its real scroll path so
+        // FrameTimingMetric observes rendered frames instead of an idle tab tap.
+        device.swipe(device.displayWidth / 2, device.displayHeight * 4 / 5,
+            device.displayWidth / 2, device.displayHeight / 3, 20)
+        device.waitForIdle()
     }
     @Test fun tabNavigation() = journey("tabNavigation") {
         for (tab in listOf("Work", "Studio", "Talk")) {
