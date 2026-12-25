@@ -781,7 +781,9 @@ class AgentExecutionEngineTest {
             override suspend fun invoke(arguments: JSONObject, invocation: AgentToolInvocation) =
                 AgentToolResult(AgentToolStatus.SUCCEEDED, "Saved.")
         }
-        val model = AgentModelProvider { _, _ ->
+        val model = AgentModelProvider { systemPrompt, _ ->
+            assertTrue(systemPrompt.contains("REGISTERED BUT CURRENTLY UNAVAILABLE CAPABILITIES"))
+            assertTrue(systemPrompt.contains("workspace.save_note"))
             """{"type":"blocked","capability":"workspace.save_note","reason":"The workspace cannot be written.","next_action":"Try later."}"""
         }
         val events = mutableListOf<AgentExecutionEvent>()
