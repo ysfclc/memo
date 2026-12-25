@@ -46,6 +46,9 @@ import java.util.Locale
  * are not exposed through this catalogue.
  */
 object MemoWorkspaceAgentTools {
+    /** Single composition root for Talk, Live and Work. Surface grants restrict invocation,
+     * not registration. Add a real adapter here once; every surface sees its definition.
+     */
     fun build(
         viewModel: MemoWorkspaceViewModel,
         contextCandidates: List<ContextCandidate>,
@@ -54,11 +57,16 @@ object MemoWorkspaceAgentTools {
         sourceMessageId: String,
         sourceExcerpt: String,
         browser: BrowserSession? = null,
-        includeBrowserPageContent: Boolean = false
+        includeBrowserPageContent: Boolean = false,
+        reuseExistingDrafts: Boolean = true
     ): List<AgentCapabilityAdapter> = buildList {
-        if (includeWorkspaceSearch) add(WorkspaceSearchAdapter(viewModel, contextCandidates))
-        add(SaveNoteAdapter(viewModel))
-        add(StudioArtifactAdapter(viewModel, sourceConversationId, sourceMessageId, sourceExcerpt))
+        fun gated(adapter: AgentCapabilityAdapter, permitted: Boolean): AgentCapabilityAdapter =
+            object : AgentCapabilityAdapter by adapter {
+                override fun isAvailable(): Boolean = permitted && adapter.isAvailable()
+            }
+        add(gated(WorkspaceSearchAdapter(viewModel, contextCandidates), includeWorkspaceSearch))
+        add(SaveNoteAdapter(viewModel, sourceConversationId, sourceMessageId))
+        add(StudioArtifactAdapter(viewModel, sourceConversationId, sourceMessageId, sourceExcerpt, reuseExistingDrafts))
         add(ProposeRecordAdapter(viewModel, sourceConversationId, sourceMessageId, sourceExcerpt))
         add(CreateWorkPlanAdapter(viewModel, sourceConversationId, sourceMessageId, sourceExcerpt))
         if (browser != null) {
@@ -70,11 +78,9 @@ object MemoWorkspaceAgentTools {
             }
             add(BrowserNavigateAdapter(browser, userSuppliedUrls, browserScope))
             add(BrowserPromptSubmissionAdapter(browser, viewModel, sourceConversationId, sourceMessageId, sourceExcerpt, browserScope))
-            if (includeBrowserPageContent) {
-                add(BrowserCaptureAdapter(browser, viewModel, sourceConversationId, sourceMessageId, browserScope))
-            add(BrowserPromptResponseAdapter(browser, viewModel, sourceConversationId, sourceMessageId, sourceExcerpt, browserScope))
-                add(BrowserOpenObservedLinkAdapter(browser, browserScope))
-            }
+            add(gated(BrowserCaptureAdapter(browser, viewModel, sourceConversationId, sourceMessageId, browserScope), includeBrowserPageContent))
+            add(gated(BrowserPromptResponseAdapter(browser, viewModel, sourceConversationId, sourceMessageId, sourceExcerpt, browserScope), includeBrowserPageContent))
+            add(gated(BrowserOpenObservedLinkAdapter(browser, browserScope), includeBrowserPageContent))
         }
     }
 
@@ -221,51 +227,27 @@ object MemoWorkspaceAgentTools {
             "The local artifact node must explicitly grant workspace.save_artifact."
         }
         val browserGrants = requested.filter { it.runtimeId == "runtime.browser" }.toSet()
-        val catalog = buildList {
-            if (WorkflowCapabilityRef("app.workspace", "workspace.search") in requested) {
-                add(WorkspaceSearchAdapter(viewModel, contextCandidates))
+        if (browserGrants.isNotEmpty()) {
+            val session = requireNotNull(browser) {
+                "The visible browser runtime is not attached to Work. Open the browser and retry."
             }
-            if (WorkflowCapabilityRef("app.workspace", "workspace.save_note") in requested) {
-                add(SaveNoteAdapter(viewModel))
-            }
-            if (WorkflowCapabilityRef("app.workspace", "workspace.save_artifact") in requested) {
-                add(StudioArtifactAdapter(viewModel, sourceConversationId, sourceMessageId, sourceExcerpt, reuseExistingDrafts = false))
-            }
-            if (WorkflowCapabilityRef("app.workspace", "workspace.propose_record") in requested) {
-                add(ProposeRecordAdapter(viewModel, sourceConversationId, sourceMessageId, sourceExcerpt))
-            }
-            if (browserGrants.isNotEmpty()) {
-                val session = requireNotNull(browser) {
-                    "The visible browser runtime is not attached to Work. Open the browser and retry."
+            val navigate = WorkflowCapabilityRef("runtime.browser", "browser.navigate_https") in requested
+            val capture = WorkflowCapabilityRef("runtime.browser", "browser.capture_evidence") in requested
+            if (navigate) {
+                require(BrowserUrlPolicy.explicitlySuppliedUrls(sourceExcerpt).isNotEmpty()) {
+                    "Work can navigate only to an exact public HTTPS URL supplied in the original Talk request."
                 }
-                val navigate = WorkflowCapabilityRef("runtime.browser", "browser.navigate_https") in requested
-                val capture = WorkflowCapabilityRef("runtime.browser", "browser.capture_evidence") in requested
-                val openObservedLink = WorkflowCapabilityRef("runtime.browser", "browser.open_observed_link") in requested
-                val userSuppliedUrls = BrowserUrlPolicy.explicitlySuppliedUrls(sourceExcerpt)
-                if (navigate) {
-                    require(userSuppliedUrls.isNotEmpty()) {
-                        "Work can navigate only to an exact public HTTPS URL supplied in the original Talk request."
-                    }
-                    require(session.canNavigateForAgent) {
-                        "The visible browser is busy. Wait for it to become idle before running this Work node."
-                    }
-                } else {
-                    require(capture && session.canCaptureForAgent) {
-                        "Work needs a settled visible HTTPS page before it can capture or follow observed links."
-                    }
+                require(session.canNavigateForAgent) { "The visible browser is busy." }
+            } else {
+                require(capture && session.canCaptureForAgent) {
+                    "Work needs a settled visible HTTPS page before it can capture or follow observed links."
                 }
-                val browserScope = BrowserAgentScope().apply {
-                    if (!navigate) {
-                        BrowserUrlPolicy.normalizeHttpsUrl(session.currentUrl)?.let { url ->
-                            lastOpenedPage = BrowserNavigationResult(url, session.pageTitle)
-                        }
-                    }
-                }
-                if (navigate) add(BrowserNavigateAdapter(session, userSuppliedUrls, browserScope))
-                if (capture) add(BrowserCaptureAdapter(session, viewModel, sourceConversationId, sourceMessageId, browserScope))
-                if (openObservedLink) add(BrowserOpenObservedLinkAdapter(session, browserScope))
             }
         }
+        val catalog = build(
+            viewModel, contextCandidates, true, sourceConversationId, sourceMessageId,
+            sourceExcerpt, browser, true, reuseExistingDrafts = false
+        ).filter { WorkflowCapabilityRef(it.definition.runtimeId, it.definition.id) in requested }
         val registered = catalog.map { WorkflowCapabilityRef(it.definition.runtimeId, it.definition.id) }.toSet()
         val unresolved = requested - registered
         require(unresolved.isEmpty()) {
