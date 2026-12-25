@@ -1,6 +1,5 @@
 package app.memo.android.ai
 
-import app.memo.android.browser.BrowserSession
 import app.memo.android.context.ContextCandidate
 import app.memo.android.data.MemoWorkspaceViewModel
 import app.memo.android.data.VerifiedWorkOutput
@@ -33,7 +32,6 @@ import java.security.MessageDigest
 class MemoWorkGraphExecution(
     private val viewModel: MemoWorkspaceViewModel,
     private val executionHost: MemoExecutionHost,
-    private val browser: BrowserSession,
     private val selectedModelId: String,
     private val language: String,
     private val contextCandidates: List<ContextCandidate>,
@@ -42,7 +40,7 @@ class MemoWorkGraphExecution(
     private val store = MemoWorkGraphExecutionStore(viewModel)
     private val registry = WorkGraphExecutorRegistry(
         listOf(
-            LocalModelArtifactExecutor(viewModel, executionHost, browser, selectedModelId, language, contextCandidates),
+            LocalModelArtifactExecutor(viewModel, executionHost, selectedModelId, language, contextCandidates),
             DeterministicWorkspaceExecutor(viewModel)
         )
     )
@@ -93,13 +91,24 @@ private class MemoWorkGraphExecutionStore(
         error: String
     ) {
         viewModel.finishWorkGraphNodeDurably(jobId, executionId, nodeId, outcome, verifiedOutput, error).getOrThrow()
+        val freshJob = viewModel.snapshot.value.jobs.firstOrNull { it.id == jobId } ?: return
+        val step = freshJob.steps.firstOrNull { it.workflowNodeId == nodeId } ?: return
+        when (outcome) {
+            app.memo.android.data.WorkNodeInvocationRecord.STATUS_SUCCEEDED ->
+                viewModel.updateJobStep(jobId, step.id, "COMPLETED", "The coordinator verified and durably recorded the node output.", verifiedOutput?.reference.orEmpty())
+            app.memo.android.data.WorkNodeInvocationRecord.STATUS_NEEDS_REVIEW ->
+                viewModel.updateJobStep(jobId, step.id, "NEEDS_REVIEW", error.ifBlank { "The node outcome requires review." })
+            app.memo.android.data.WorkNodeInvocationRecord.STATUS_FAILED ->
+                viewModel.updateJobStep(jobId, step.id, "FAILED", error.ifBlank { "The node failed." })
+            app.memo.android.data.WorkNodeInvocationRecord.STATUS_CANCELLED ->
+                viewModel.updateJobStep(jobId, step.id, "SKIPPED", error.ifBlank { "The node was cancelled." })
+        }
     }
 }
 
 private class LocalModelArtifactExecutor(
     private val viewModel: MemoWorkspaceViewModel,
     private val executionHost: MemoExecutionHost,
-    private val browser: BrowserSession,
     private val selectedModelId: String,
     private val language: String,
     private val contextCandidates: List<ContextCandidate>
