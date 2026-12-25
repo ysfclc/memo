@@ -28,10 +28,15 @@ object AgentWorkPlanPolicy {
         ) in node.toolCapabilities
         val legacyLocalModelProjection = isLocalModelArtifact &&
             node.toolCapabilities.isEmpty() && step.checkpointKind == "LOCAL_MODEL"
+        val isDeterministicWorkspaceNote =
+            node.participant == app.memo.android.orchestration.WorkflowParticipant.DETERMINISTIC &&
+                node.runtimeId == "app.workspace" &&
+                node.requiredCapabilities == listOf("workspace.save_note")
         val expectedKind = when {
             node.externalSideEffect -> "EXTERNAL_ACTION"
             node.requiresApproval -> "HUMAN_REVIEW"
             isLocalModelArtifact && (hasArtifactGrant || legacyLocalModelProjection) -> "LOCAL_MODEL"
+            isDeterministicWorkspaceNote -> "DETERMINISTIC"
             else -> "USER_CHECKPOINT"
         }
         return step.title == node.title &&
@@ -126,6 +131,9 @@ object AgentWorkPlanPolicy {
                         node.runtimeId == "app.models" &&
                         node.requiredCapabilities == listOf("model.generate") &&
                         app.memo.android.orchestration.WorkflowCapabilityRef("app.workspace", "workspace.save_artifact") in node.toolCapabilities -> "LOCAL_MODEL"
+                    node.participant == app.memo.android.orchestration.WorkflowParticipant.DETERMINISTIC &&
+                        node.runtimeId == "app.workspace" &&
+                        node.requiredCapabilities == listOf("workspace.save_note") -> "DETERMINISTIC"
                     else -> "USER_CHECKPOINT"
                 },
                 requiresApproval = node.requiresApproval || node.externalSideEffect,

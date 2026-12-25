@@ -1,3 +1,17 @@
+# D-010 — Release and device acceptance (pending)
+
+This is the current release gate; older entries below are historical, not current release certification.
+
+- Source baseline: main 38469304d34ecce366aa47564f44579c0a01506e at start of D-010.
+- Canonical release package: `app.memo.android`; debug package `app.memo.android.debug` is a separate installation.
+- Pinned certificate SHA-256: `a15b8b21e4d9ef43cbba01e8230491796c75c6ee41b3f5c674558aced5fb134a`.
+- PR builds do not use the persistent signing key. Main builds use the isolated signing job; CI-signed APKs are not update candidates.
+- Exact signed artifact, source commit, versionCode and APK checksum must be recorded from the successful main run before device review. No production release or tag is authorized by this record.
+- Physical phone identity, installed version and in-place update/data preservation: **unverified**. Do not uninstall or clear data to bypass a signature mismatch.
+- Release procedure: [D-010 release discipline](docs/checkpoints/D-010-release-discipline.md).
+
+---
+
 # Current PR candidate — 27 November 2026
 
 ## M3.A4-S11 — Unify Work local-model execution with the shared Talk engine
@@ -487,3 +501,19 @@ The action inbox and first top-level stop control are present in source. Static/
 - Required source, runner, JVM, debug/release lint, release instrumentation and APK identity gates: PASS
 - Release package: ; final pinned signing is isolated.
 - Workflow run: https://github.com/ysfclc/memo/actions/runs/51803391559
+
+## Automated import — 2026-12-25 16:16:00 UTC
+
+- Source revision: `4d5ca26f010d1235161453d3a0533cd8926927b1`
+- Archive SHA-256: `9a96d5635afd465ec527f860cec4d1cde9da99cc7c751a139c3dea0a98e3b7eb`
+- Required source, runner, JVM, debug/release lint, release instrumentation and APK identity gates: PASS
+- Release package: ; final pinned signing is isolated.
+- Workflow run: https://github.com/ysfclc/memo/actions/runs/51812183390
+
+## Automated import — 2026-12-25 16:35:40 UTC
+
+- Source revision: `3e4ab03c37bb2b135a6e5a54976155efdd3cc44c`
+- Archive SHA-256: `910af67ed6655c15bff518a9dc97b4f4f61bf44a72988ab20d50edfdf9d360d0`
+- Required source, runner, JVM, debug/release lint, release instrumentation and APK identity gates: PASS
+- Release package: ; final pinned signing is isolated.
+- Workflow run: https://github.com/ysfclc/memo/actions/runs/51814663864

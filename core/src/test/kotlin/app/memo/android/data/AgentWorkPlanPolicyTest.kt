@@ -83,6 +83,21 @@ class AgentWorkPlanPolicyTest {
     }
 
     @Test
+    fun exactDeterministicWorkspaceNoteCapabilityGetsAnExecutableCheckpointProjection() {
+        val raw = JSONObject().apply {
+            put("schemaVersion", 1)
+            put("goal", "Save a deterministic private note")
+            put("tasks", JSONArray(listOf(
+                task("note", "DETERMINISTIC", "app.workspace", listOf("workspace.save_note"))
+            )))
+        }.toString()
+        val graph = WorkflowTaskProposalParser.parse(raw, "Save a deterministic private note", RuntimeRegistry().listRuntimes())
+        val job = AgentWorkPlanPolicy.prepare("Save note", graph, "conversation-1", "message-1")
+        assertEquals("DETERMINISTIC", job.steps.single().checkpointKind)
+        assertTrue(AgentWorkPlanPolicy.hasValidCheckpointProjection(job))
+    }
+
+    @Test
     fun remoteModelGenerationIsNotClassifiedAsAnExecutableLocalModelStep() {
         val raw = JSONObject().apply {
             put("schemaVersion", 1)
