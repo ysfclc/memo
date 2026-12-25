@@ -153,11 +153,15 @@ class WorkGraphCoordinator(
                     if (node.requiresApproval && invocation.approvalBindingHash != inputHash) {
                         return WorkGraphCoordinatorResult.AwaitingApproval(node.id)
                     }
-                    val budget = try {
-                        store.allowance(job, journal, node.id)
-                    } catch (error: Throwable) {
-                        return WorkGraphCoordinatorResult.Blocked(node.id, error.message ?: "The graph budget is unavailable.")
-                    }
+                    val budget = if (node.participant == WorkflowParticipant.LOCAL_MODEL ||
+                        node.participant == WorkflowParticipant.FRONTIER_WEB
+                    ) {
+                        try {
+                            store.allowance(job, journal, node.id)
+                        } catch (error: Throwable) {
+                            return WorkGraphCoordinatorResult.Blocked(node.id, error.message ?: "The graph budget is unavailable.")
+                        }
+                    } else null
                     val context = WorkGraphNodeContext(
                         job, WorkflowGraph.fromJson(job.workflowGraphJson), node, invocation,
                         exactInput, inputHash, budget
