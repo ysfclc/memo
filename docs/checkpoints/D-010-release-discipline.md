@@ -1,0 +1,12 @@
+# D-010 — release discipline
+Status: source audit; physical acceptance pending. No production publication authorized.
+
+## Identity
+app/build.gradle defines app.memo.android (release) and app.memo.android.debug (debug). They cannot update each other. Release assembly falls back to debug signing without upload credentials; never distribute the build-job APK as an update. .github/workflows/build-apk.yml signs both variants in a separate non-PR job, verifies the pinned certificate a15b8b21e4d9ef43cbba01e8230491796c75c6ee41b3f5c674558aced5fb134a and package. This change also compares the signed package/version line to the input. PR artifacts are not pinned releases. No key change.
+
+## Candidate procedure
+1. Select exact main SHA after CI passes. Inspect the same run's sign job and Memo-Android-APKs artifact. Record run URL, SHA, package, versionCode, versionName, certificate and APK SHA-256 from the signed artifact and SHA256SUMS.txt. Verify locally with sha256sum and Android apksigner verify --print-certs and aapt dump badging. Do not substitute CI-signed or debug APK.
+2. Version code is MEMO_VERSION_CODE when supplied, otherwise derived from commit timestamps in app/build.gradle; source-derived code must exceed its parent. This does not prove it exceeds the phone's installed version. Check installed package, version and signer before update. If signer differs or version does not increase, stop; no uninstall, data clearing or key rotation. Obtain an explicit migration decision and verified backup first.
+3. With owner permission and a verified backup, install the release APK over the existing matching package (adb install -r, or Android installer). Never force downgrade. Record device, installed version before/after, result and candidate checksum. Verify unlock, existing workspace and encrypted records, Talk and Work, restart and persistence using DEVICE_ACCEPTANCE_CHECKLIST.md. Record failures without exposing private data. Emulator CI is not physical acceptance.
+4. Only after owner acceptance and explicit approval: choose a unique version tag on the exact accepted source SHA and create a release with the verified APK, checksum and notes. No automatic tags or GitHub Releases. Record tag, SHA, artifact digest and acceptance. Retain the prior accepted APK and backup; rollback may require a separately approved higher-version build, not a downgrade.
+5. Update BUILD_STATUS.md with exact evidence and unresolved gates. Do not mark accepted from CI alone.
