@@ -76,7 +76,7 @@ private class MemoWorkGraphExecutionStore(
         val job = viewModel.snapshot.value.jobs.firstOrNull { it.id == jobId } ?: return
         val step = job.steps.firstOrNull { it.workflowNodeId == nodeId } ?: return
         if (step.status == "PENDING") {
-            viewModel.updateJobStep(jobId, step.id, "RUNNING", "The generic Work coordinator dispatched this persisted graph invocation.")
+            viewModel.updateJobStep(jobId, step.id, "RUNNING", step.detail, step.evidence)
         }
     }
 
@@ -100,13 +100,13 @@ private class MemoWorkGraphExecutionStore(
         val step = freshJob.steps.firstOrNull { it.workflowNodeId == nodeId } ?: return
         when (outcome) {
             app.memo.android.data.WorkNodeInvocationRecord.STATUS_SUCCEEDED ->
-                viewModel.updateJobStep(jobId, step.id, "COMPLETED", "The coordinator verified and durably recorded the node output.", verifiedOutput?.reference.orEmpty())
+                viewModel.updateJobStep(jobId, step.id, "COMPLETED", step.detail, verifiedOutput?.reference.orEmpty())
             app.memo.android.data.WorkNodeInvocationRecord.STATUS_NEEDS_REVIEW ->
-                viewModel.updateJobStep(jobId, step.id, "NEEDS_REVIEW", error.ifBlank { "The node outcome requires review." })
+                viewModel.updateJobStep(jobId, step.id, "NEEDS_REVIEW", step.detail, step.evidence)
             app.memo.android.data.WorkNodeInvocationRecord.STATUS_FAILED ->
-                viewModel.updateJobStep(jobId, step.id, "FAILED", error.ifBlank { "The node failed." })
+                viewModel.updateJobStep(jobId, step.id, "FAILED", step.detail, step.evidence)
             app.memo.android.data.WorkNodeInvocationRecord.STATUS_CANCELLED ->
-                viewModel.updateJobStep(jobId, step.id, "SKIPPED", error.ifBlank { "The node was cancelled." })
+                viewModel.updateJobStep(jobId, step.id, "SKIPPED", step.detail, step.evidence)
         }
     }
 }
