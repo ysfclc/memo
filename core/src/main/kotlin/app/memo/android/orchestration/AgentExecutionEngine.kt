@@ -276,7 +276,7 @@ class AgentExecutionEngine(
                             else -> decision.reason
                         }
                         val blockedNextAction = when (blockedStatus) {
-                            "NO_CAPABILITIES" -> "Install or configure a supported runtime, or ask Memo a question that does not require an action."
+                            "NO_CAPABILITIES" -> decision.nextAction
                             "UNKNOWN_CAPABILITY" -> "Choose a supported Talk action, such as searching saved records, saving a private note, creating an artifact, or opening a supplied HTTPS page."
                             "CAPABILITY_UNAVAILABLE" -> when (knownAdapter?.definition?.runtimeId) {
                                 "runtime.browser" -> "Open Memo's Browser, navigate to the supplied HTTPS page, then retry."
