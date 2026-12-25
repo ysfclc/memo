@@ -46,6 +46,9 @@ import java.util.Locale
  * are not exposed through this catalogue.
  */
 object MemoWorkspaceAgentTools {
+    /** Single composition root for Talk, Live and Work. Surface grants restrict invocation,
+     * not registration. Add a real adapter here once; every surface sees its definition.
+     */
     fun build(
         viewModel: MemoWorkspaceViewModel,
         contextCandidates: List<ContextCandidate>,
@@ -54,11 +57,16 @@ object MemoWorkspaceAgentTools {
         sourceMessageId: String,
         sourceExcerpt: String,
         browser: BrowserSession? = null,
-        includeBrowserPageContent: Boolean = false
+        includeBrowserPageContent: Boolean = false,
+        reuseExistingDrafts: Boolean = true
     ): List<AgentCapabilityAdapter> = buildList {
-        if (includeWorkspaceSearch) add(WorkspaceSearchAdapter(viewModel, contextCandidates))
-        add(SaveNoteAdapter(viewModel))
-        add(StudioArtifactAdapter(viewModel, sourceConversationId, sourceMessageId, sourceExcerpt))
+        fun gated(adapter: AgentCapabilityAdapter, permitted: Boolean): AgentCapabilityAdapter =
+            object : AgentCapabilityAdapter by adapter {
+                override fun isAvailable(): Boolean = permitted && adapter.isAvailable()
+            }
+        add(gated(WorkspaceSearchAdapter(viewModel, contextCandidates), includeWorkspaceSearch))
+        add(SaveNoteAdapter(viewModel, sourceConversationId, sourceMessageId))
+        add(StudioArtifactAdapter(viewModel, sourceConversationId, sourceMessageId, sourceExcerpt, reuseExistingDrafts))
         add(ProposeRecordAdapter(viewModel, sourceConversationId, sourceMessageId, sourceExcerpt))
         add(CreateWorkPlanAdapter(viewModel, sourceConversationId, sourceMessageId, sourceExcerpt))
         if (browser != null) {
@@ -70,116 +78,44 @@ object MemoWorkspaceAgentTools {
             }
             add(BrowserNavigateAdapter(browser, userSuppliedUrls, browserScope))
             add(BrowserPromptSubmissionAdapter(browser, viewModel, sourceConversationId, sourceMessageId, sourceExcerpt, browserScope))
-            if (includeBrowserPageContent) {
-                add(BrowserCaptureAdapter(browser, viewModel, sourceConversationId, sourceMessageId, browserScope))
-            add(BrowserPromptResponseAdapter(browser, viewModel, sourceConversationId, sourceMessageId, sourceExcerpt, browserScope))
-                add(BrowserOpenObservedLinkAdapter(browser, browserScope))
-            }
+            add(gated(BrowserCaptureAdapter(browser, viewModel, sourceConversationId, sourceMessageId, browserScope), includeBrowserPageContent))
+            add(gated(BrowserPromptResponseAdapter(browser, viewModel, sourceConversationId, sourceMessageId, sourceExcerpt, browserScope), includeBrowserPageContent))
+            add(gated(BrowserOpenObservedLinkAdapter(browser, browserScope), includeBrowserPageContent))
         }
     }
 
 
-    /**
-     * The single allowlist for tools that the current Work graph executor can actually dispatch.
-     * External browser writes, Android automation and specialist workflows are deliberately absent.
-     */
-    private val workStepToolGrants = setOf(
-        WorkflowCapabilityRef("app.workspace", "workspace.search"),
-        WorkflowCapabilityRef("app.workspace", "workspace.save_note"),
-        WorkflowCapabilityRef("app.workspace", "workspace.save_artifact"),
-        WorkflowCapabilityRef("app.workspace", "workspace.propose_record"),
-        WorkflowCapabilityRef("runtime.browser", "browser.navigate_https"),
-        WorkflowCapabilityRef("runtime.browser", "browser.capture_evidence"),
-        WorkflowCapabilityRef("runtime.browser", "browser.open_observed_link")
-    )
-
-    /** Pure preflight used before creating a durable agent run or starting a graph invocation. */
+    /** Validate grants against registered runtime policy; live adapter readiness is checked at dispatch. */
     fun supportsWorkStepTools(toolCapabilities: List<WorkflowCapabilityRef>): Boolean {
-        if (toolCapabilities.isEmpty() || toolCapabilities.distinct().size != toolCapabilities.size) return false
-        if (!toolCapabilities.all { it in workStepToolGrants }) return false
-        val grants = toolCapabilities.toSet()
-        val browserNavigation = WorkflowCapabilityRef("runtime.browser", "browser.navigate_https") in grants ||
-            WorkflowCapabilityRef("runtime.browser", "browser.open_observed_link") in grants
-        return !browserNavigation ||
-            WorkflowCapabilityRef("runtime.browser", "browser.capture_evidence") in grants
+        if (toolCapabilities.distinct().size != toolCapabilities.size) return false
+        val runtimes = RuntimeRegistry().listRuntimes().associateBy { it.id }
+        return toolCapabilities.all { ref ->
+            runtimes[ref.runtimeId]?.capabilities?.any { it.id == ref.capabilityId } == true
+        }
     }
 
-    /** The exact node shape the current Work UI and shared engine can execute. */
-    fun supportsWorkStepNode(node: app.memo.android.orchestration.WorkflowNodeSpec): Boolean {
-        val grants = node.toolCapabilities.toSet()
-        val required = node.requiredToolCapabilities.toSet()
-        val navigate = WorkflowCapabilityRef("runtime.browser", "browser.navigate_https")
-        val capture = WorkflowCapabilityRef("runtime.browser", "browser.capture_evidence")
-        val observedLink = WorkflowCapabilityRef("runtime.browser", "browser.open_observed_link")
-        return node.kind == WorkflowNodeKind.ARTIFACT &&
-            node.participant == WorkflowParticipant.LOCAL_MODEL &&
-            node.runtimeId == "app.models" &&
-            node.requiredCapabilities == listOf("model.generate") &&
-            WorkflowCapabilityRef("app.workspace", "workspace.save_artifact") in grants &&
-            WorkflowCapabilityRef("app.workspace", "workspace.save_artifact") in required &&
-            required.isNotEmpty() && required.all { it in grants } &&
-            (navigate !in grants || (navigate in required && capture in required)) &&
-            (observedLink !in grants || (observedLink in required && capture in required)) &&
-            !node.requiresApproval && !node.externalWrite && !node.externalSideEffect &&
-            supportsWorkStepTools(node.toolCapabilities)
-    }
+    fun supportsWorkStepNode(node: app.memo.android.orchestration.WorkflowNodeSpec): Boolean =
+        supportsWorkStepTools(node.toolCapabilities) &&
+            node.requiredToolCapabilities.distinct().size == node.requiredToolCapabilities.size &&
+            node.requiredToolCapabilities.all { it in node.toolCapabilities }
 
-    /**
-     * A saved Work plan may contain executable local-model artifact nodes and manual user steps.
-     * It must not advertise browser/Android runtimes as primary executors or include external
-     * writes that this Work execution path cannot dispatch.
-     */
+    /** Structural and registered-policy validation only; runtime readiness is checked before execution. */
     fun workPlanGraphRejectionReason(graph: WorkflowGraph, sourceExcerpt: String = ""): String? {
-        val validationFailure = runCatching { WorkflowGraphValidator.validate(graph) }.exceptionOrNull()
-        if (validationFailure != null) {
-            return validationFailure.message ?: "The proposed Work graph failed structural validation."
+        val failure = runCatching { WorkflowGraphValidator.validate(graph) }.exceptionOrNull()
+        if (failure != null) return failure.message ?: "Invalid Work graph."
+        return graph.nodes.firstOrNull { !supportsWorkStepNode(it) }?.let {
+            "Work node ${it.id} contains an unregistered or duplicate capability grant."
         }
-        val hasUserSuppliedHttpsUrl = BrowserUrlPolicy.explicitlySuppliedUrls(sourceExcerpt).isNotEmpty()
-        graph.nodes.forEach { node ->
-            if (node.participant == WorkflowParticipant.USER) {
-                if (node.runtimeId != "app.jobs" || node.kind == WorkflowNodeKind.APPROVAL) {
-                    return "Manual Work steps must use the app.jobs runtime and cannot be approval checkpoints."
-                }
-                if (node.requiredCapabilities.isNotEmpty() || node.toolCapabilities.isNotEmpty()) {
-                    return "Manual Work steps cannot claim automated capability grants."
-                }
-                if (node.requiresApproval || node.externalWrite || node.externalSideEffect) {
-                    return "Manual Work steps cannot declare an external side effect or approval action."
-                }
-            } else {
-                if (!supportsWorkStepNode(node)) {
-                    return "Automated Work step " + node.id + " is not a supported local-model artifact node with currently callable tools."
-                }
-                if (WorkflowCapabilityRef("runtime.browser", "browser.navigate_https") in node.toolCapabilities &&
-                    !hasUserSuppliedHttpsUrl
-                ) {
-                    return "Browser navigation requires an exact public HTTPS URL in the original Talk message."
-                }
-            }
-        }
-        return null
     }
 
     fun supportsWorkPlanGraph(graph: WorkflowGraph, sourceExcerpt: String = ""): Boolean =
         workPlanGraphRejectionReason(graph, sourceExcerpt) == null
 
-    private fun workPlanToolDescription(): String = buildString {
-        append("Create a dynamic, editable Work plan from the user's current Talk request. ")
-        append("The plan is saved as a DRAFT; no step runs during creation. ")
-        append("Every automated node must be an ARTIFACT task with participant LOCAL_MODEL, runtime app.models, ")
-        append("requiredCapabilities [model.generate], and an explicit app.workspace:workspace.save_artifact tool grant. ")
-        append("Optional toolCapabilities must use only these exact callable grants: ")
-        append(workStepToolGrants.sortedWith(compareBy<WorkflowCapabilityRef> { it.runtimeId }.thenBy { it.capabilityId })
-            .joinToString { it.runtimeId + ":" + it.capabilityId })
-        append("Every executable artifact node must set requiredToolCapabilities to include app.workspace:workspace.save_artifact; this is a mandatory invocation, not merely permission. ")
-        append("requiredToolCapabilities must be a subset of toolCapabilities and lists the exact tools that must each finish successfully with verified evidence before the node can be accepted. ")
-        append("If browser.navigate_https is granted, requiredToolCapabilities must include both runtime.browser:browser.navigate_https and runtime.browser:browser.capture_evidence. ")
-        append("If browser.open_observed_link is granted, requiredToolCapabilities must include both runtime.browser:browser.open_observed_link and runtime.browser:browser.capture_evidence. ")
-        append("Only grant browser.navigate_https when the original Talk message contains an exact public HTTPS URL; otherwise represent navigation as a manual USER step. ")
-        append("Browser tools are read-only: navigate only to an exact HTTPS URL from the original user message, capture visible page evidence, and open only a same-origin link observed in that capture. ")
-        append("Do not propose browser prompt submission, frontier-web, Android-app, code, file, media, or other unsupported runtime nodes. Represent work that requires those capabilities as manual USER steps on app.jobs with no tool grants. ")
-        append("For each node provide observable input/output/postcondition contracts and dependencies. Never assume model.generate grants workspace or browser tools.")
-    }
+    private fun workPlanToolDescription(): String =
+        "Create an editable draft Work graph. Use registered runtime capabilities with explicit input, output, " +
+        "postcondition and dependency contracts. Declare tool grants and required tool invocations explicitly. " +
+        "Approval and side effects must match capability policy. Unavailable capabilities must remain blocked. " +
+        "Plan creation does not execute any step."
 
     /**
      * Resolve the first deterministic Work operation through the same trusted adapter used by Talk.
@@ -192,11 +128,10 @@ object MemoWorkspaceAgentTools {
         sourceConversationId: String,
         sourceMessageId: String
     ): AgentCapabilityAdapter? {
-        if (runtimeId != "app.workspace" || sourceConversationId.isBlank() || sourceMessageId.isBlank()) return null
-        return when (capabilityId) {
-            "workspace.save_note" -> SaveNoteAdapter(viewModel, sourceConversationId, sourceMessageId)
-            else -> null
-        }
+        if (sourceConversationId.isBlank() || sourceMessageId.isBlank()) return null
+        return build(viewModel, emptyList(), true, sourceConversationId, sourceMessageId, "")
+            .singleOrNull { it.definition.runtimeId == runtimeId && it.definition.id == capabilityId }
+
     }
 
     /**
@@ -214,58 +149,11 @@ object MemoWorkspaceAgentTools {
         browser: BrowserSession? = null
     ): List<AgentCapabilityAdapter> {
         val requested = toolCapabilities.toSet()
-        require(supportsWorkStepTools(toolCapabilities)) {
-            "This Work node requests a runtime or capability that has no integrated Work adapter."
-        }
-        require(WorkflowCapabilityRef("app.workspace", "workspace.save_artifact") in requested) {
-            "The local artifact node must explicitly grant workspace.save_artifact."
-        }
-        val browserGrants = requested.filter { it.runtimeId == "runtime.browser" }.toSet()
-        val catalog = buildList {
-            if (WorkflowCapabilityRef("app.workspace", "workspace.search") in requested) {
-                add(WorkspaceSearchAdapter(viewModel, contextCandidates))
-            }
-            if (WorkflowCapabilityRef("app.workspace", "workspace.save_note") in requested) {
-                add(SaveNoteAdapter(viewModel))
-            }
-            if (WorkflowCapabilityRef("app.workspace", "workspace.save_artifact") in requested) {
-                add(StudioArtifactAdapter(viewModel, sourceConversationId, sourceMessageId, sourceExcerpt, reuseExistingDrafts = false))
-            }
-            if (WorkflowCapabilityRef("app.workspace", "workspace.propose_record") in requested) {
-                add(ProposeRecordAdapter(viewModel, sourceConversationId, sourceMessageId, sourceExcerpt))
-            }
-            if (browserGrants.isNotEmpty()) {
-                val session = requireNotNull(browser) {
-                    "The visible browser runtime is not attached to Work. Open the browser and retry."
-                }
-                val navigate = WorkflowCapabilityRef("runtime.browser", "browser.navigate_https") in requested
-                val capture = WorkflowCapabilityRef("runtime.browser", "browser.capture_evidence") in requested
-                val openObservedLink = WorkflowCapabilityRef("runtime.browser", "browser.open_observed_link") in requested
-                val userSuppliedUrls = BrowserUrlPolicy.explicitlySuppliedUrls(sourceExcerpt)
-                if (navigate) {
-                    require(userSuppliedUrls.isNotEmpty()) {
-                        "Work can navigate only to an exact public HTTPS URL supplied in the original Talk request."
-                    }
-                    require(session.canNavigateForAgent) {
-                        "The visible browser is busy. Wait for it to become idle before running this Work node."
-                    }
-                } else {
-                    require(capture && session.canCaptureForAgent) {
-                        "Work needs a settled visible HTTPS page before it can capture or follow observed links."
-                    }
-                }
-                val browserScope = BrowserAgentScope().apply {
-                    if (!navigate) {
-                        BrowserUrlPolicy.normalizeHttpsUrl(session.currentUrl)?.let { url ->
-                            lastOpenedPage = BrowserNavigationResult(url, session.pageTitle)
-                        }
-                    }
-                }
-                if (navigate) add(BrowserNavigateAdapter(session, userSuppliedUrls, browserScope))
-                if (capture) add(BrowserCaptureAdapter(session, viewModel, sourceConversationId, sourceMessageId, browserScope))
-                if (openObservedLink) add(BrowserOpenObservedLinkAdapter(session, browserScope))
-            }
-        }
+        require(supportsWorkStepTools(toolCapabilities)) { "Work requests an unregistered or duplicate capability." }
+        val catalog = build(
+            viewModel, contextCandidates, true, sourceConversationId, sourceMessageId,
+            sourceExcerpt, browser, true, reuseExistingDrafts = false
+        ).filter { WorkflowCapabilityRef(it.definition.runtimeId, it.definition.id) in requested }
         val registered = catalog.map { WorkflowCapabilityRef(it.definition.runtimeId, it.definition.id) }.toSet()
         val unresolved = requested - registered
         require(unresolved.isEmpty()) {

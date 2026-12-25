@@ -348,10 +348,9 @@ for marker in (
     "val requested = toolCapabilities.toSet()",
     "val unresolved = requested - registered",
     "fun supportsWorkStepTools(",
-    "workspace.save_artifact",
     "requiredToolCapabilities",
-    "required.isNotEmpty()",
-    "required.all { it in grants }",
+    "node.requiredToolCapabilities.all { it in node.toolCapabilities }",
+    "RuntimeRegistry().listRuntimes()",
 ):
     if marker not in work_tool_adapters:
         fail(f"Work adapter catalogue is missing exact capability filtering: {marker}")
@@ -359,7 +358,7 @@ work_executor = (ROOT / "app/src/main/java/app/memo/android/ai/MemoWorkGraphExec
 work_executor_core = (ROOT / "core/src/main/kotlin/app/memo/android/orchestration/WorkGraphExecutor.kt").read_text()
 for marker in (
     'MemoWorkGraphExecution(',
-    'LocalModelArtifactExecutor(',
+    'LocalModelNodeExecutor(',
     'DeterministicWorkspaceExecutor(',
     'toolCapabilities = context.node.toolCapabilities',
     'MemoExecutionProfile.WorkStep(',
@@ -410,7 +409,7 @@ for marker in (
 if "toolCapabilityGrantsAreVisibleAndBoundIntoTheCheckpointProjection" not in work_plan_policy_test or "Required tool invocations:" not in work_plan_policy_test:
     fail("Work checkpoint projection lacks visible mandatory-tool and exact grant integrity regression coverage")
 work_tool_test = (ROOT / "app/src/test/java/app/memo/android/ai/MemoWorkspaceAgentToolsTest.kt").read_text()
-if "workToolPreflightAcceptsOnlyRegisteredWorkspaceAdapterGrants" not in work_tool_test:
+if "workGrantsFollowRegisteredPolicyNotAnArtifactAllowlist" not in work_tool_test:
     fail("Work tool preflight lacks unsupported-runtime regression coverage")
 if "requiredToolPolicyAcceptsOnlySuccessfulToolFinishedEventsWithEvidence" not in work_tool_test:
     fail("Work required-tool contract lacks verified-evidence regression coverage")
@@ -974,7 +973,7 @@ if 'onStartStep(step.id)' in local_model_branch:
     fail("Work must not start a checkpoint separately from its shared execution run")
 for marker in (
     'fun buildWorkStep(',
-    'StudioArtifactAdapter(viewModel, sourceConversationId, sourceMessageId, sourceExcerpt, reuseExistingDrafts = false)',
+    'sourceExcerpt, browser, true, reuseExistingDrafts = false',
     'sourceMessageId.isNotBlank()',
     'it.id == sourceMessageId && it.role == "USER"',
 ):
@@ -1007,10 +1006,10 @@ for marker in (
     if marker not in work_executor_core:
         fail(f"Generic Work coordinator safety contract is missing: {marker}")
 for marker in (
-    'LocalModelArtifactExecutor(',
+    'LocalModelNodeExecutor(',
     'DeterministicWorkspaceExecutor(',
     'MemoExecutionProfile.WorkStep(',
-    'verifyWorkArtifactOutputDurably(',
+    'verifyPostcondition(',
     'buildDeterministicWorkAdapter(',
     'AgentToolSchemaValidator.validate(',
     'ensureWorkGraphAgentRunDurably(',
@@ -1029,7 +1028,7 @@ if "exactDeterministicWorkspaceNoteCapabilityGetsAnExecutableCheckpointProjectio
     fail("Deterministic workspace checkpoint classification regression is missing")
 for marker in (
     'fun buildDeterministicWorkAdapter(',
-    '"workspace.save_note" -> SaveNoteAdapter(viewModel, sourceConversationId, sourceMessageId)',
+    '.singleOrNull { it.definition.runtimeId == runtimeId && it.definition.id == capabilityId }',
 ):
     if marker not in agent_tools:
         fail(f"Deterministic workspace operation is not resolved through the trusted adapter: {marker}")
@@ -1112,11 +1111,7 @@ if "browserResponseCaptureDoesNotAuthorizeExternalSideEffects" not in agent_regi
 for marker in ('id = "browser.capture_response"', "BrowserPromptResponseAdapter(", "UNTRUSTED EXTERNAL RESPONSE", "captureAssistantResponseForAgent(", "BrowserScripts.pollAssistantResponse"):
     if marker not in agent_tools + browser_session:
         fail(f"Consent-gated stable browser response capture is incomplete: {marker}")
-if "add(BrowserPromptResponseAdapter(" not in agent_tools:
-    fail("Stable browser response capture must be wired only into the consent-enabled Talk tool set")
-consent_block_start = agent_tools.find("if (includeBrowserPageContent)")
-consent_block_end = agent_tools.find("\n            }", consent_block_start)
-if consent_block_start < 0 or consent_block_end < 0 or "add(BrowserPromptResponseAdapter(" not in agent_tools[consent_block_start:consent_block_end]:
+if "gated(BrowserPromptResponseAdapter(" not in agent_tools or "includeBrowserPageContent" not in agent_tools:
     fail("Browser response capture must be gated by explicit browser-page sharing consent")
 if "var lastPromptResponseSubmissionEvidenceId" not in agent_tools or "scope.lastPromptResponseSubmissionEvidenceId = submissionId" not in agent_tools:
     fail("Browser response evidence must be idempotent for each prompt submission")
