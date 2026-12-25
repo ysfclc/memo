@@ -101,9 +101,8 @@ class WorkGraphCoordinator(
             } catch (error: Throwable) {
                 return WorkGraphCoordinatorResult.Stopped(error.message ?: "The persisted workflow budget is invalid.")
             }
-            if ((System.currentTimeMillis() - journal.createdAt).coerceAtLeast(0L) >= graphBudget.maxDurationMs) {
-                return WorkGraphCoordinatorResult.Blocked("", "The workflow's total elapsed-time budget has been exhausted.")
-            }
+            val graphBudgetExpired =
+                (System.currentTimeMillis() - journal.createdAt).coerceAtLeast(0L) >= graphBudget.maxDurationMs
             val decision = try {
                 WorkGraphScheduler.next(job, journal)
             } catch (error: Throwable) {
@@ -127,6 +126,9 @@ class WorkGraphCoordinator(
                 is WorkGraphScheduler.Decision.Stopped ->
                     return WorkGraphCoordinatorResult.Stopped(decision.reason)
                 is WorkGraphScheduler.Decision.Eligible -> {
+                    if (graphBudgetExpired) {
+                        return WorkGraphCoordinatorResult.Blocked(decision.node.id, "The workflow's total elapsed-time budget has been exhausted.")
+                    }
                     if (decision.node.participant == WorkflowParticipant.USER) {
                         return WorkGraphCoordinatorResult.Blocked(
                             decision.node.id,
@@ -150,6 +152,9 @@ class WorkGraphCoordinator(
                 }
                 is WorkGraphScheduler.Decision.Ready -> {
                     val node = decision.node
+                    if (graphBudgetExpired) {
+                        return WorkGraphCoordinatorResult.Blocked(node.id, "The workflow's total elapsed-time budget has been exhausted.")
+                    }
                     if (node.participant == WorkflowParticipant.USER) {
                         return WorkGraphCoordinatorResult.Blocked(
                             node.id,
