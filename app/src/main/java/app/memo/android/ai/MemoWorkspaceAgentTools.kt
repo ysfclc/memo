@@ -182,6 +182,22 @@ object MemoWorkspaceAgentTools {
     }
 
     /**
+     * Resolve the first deterministic Work operation through the same trusted adapter used by Talk.
+     * The caller still supplies typed arguments and independently verifies the persisted result.
+     */
+    fun buildDeterministicWorkAdapter(
+        viewModel: MemoWorkspaceViewModel,
+        runtimeId: String,
+        capabilityId: String
+    ): AgentCapabilityAdapter? {
+        if (runtimeId != "app.workspace") return null
+        return when (capabilityId) {
+            "workspace.save_note" -> SaveNoteAdapter(viewModel)
+            else -> null
+        }
+    }
+
+    /**
      * Build the Work node's callable tool set from its explicit cross-runtime grants.
      * The intelligence provider is selected separately; an ungranted adapter is never exposed.
      * Only the exact workspace and read-only browser adapters in workStepToolGrants are supported.
