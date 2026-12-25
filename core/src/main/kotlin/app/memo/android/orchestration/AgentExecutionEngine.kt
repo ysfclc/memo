@@ -564,6 +564,18 @@ class AgentExecutionEngine(
                             interruptedWriteCallId = ""
                             interruptedWriteEvidenceReference = ""
                         }
+                        // A blocked read must not be handed back to the model as a successful turn.
+                        // A started write may have side effects: require review instead of claiming it did not run.
+                        if (toolResult.status == AgentToolStatus.BLOCKED) {
+                            if (definition.executionClass != AgentToolExecutionClass.READ_ONLY) {
+                                val message = "The capability started but reported a blocked outcome. Inspect the destination before retrying; no action was replayed. ${toolResult.summary}"
+                                event(AgentExecutionEventType.RUN_NEEDS_REVIEW, message, toolId = definition.id, callId = callId, status = "NEEDS_REVIEW")
+                                return result(AgentRunStatus.NEEDS_REVIEW, message)
+                            }
+                            val message = "BLOCKED — ${definition.id} could not complete the requested read.\nWhy: ${toolResult.summary}\nNext action: Check the capability's runtime and access, then retry. No write was started by this read."
+                            event(AgentExecutionEventType.RUN_BLOCKED, message, toolId = definition.id, callId = callId, status = "CAPABILITY_UNAVAILABLE")
+                            return result(AgentRunStatus.BLOCKED, message)
+                        }
                         if (toolResult.status == AgentToolStatus.NEEDS_REVIEW) {
                             val message = "A capability has an uncertain or approval-gated outcome. Review it before continuing: ${toolResult.summary}"
                             event(AgentExecutionEventType.RUN_NEEDS_REVIEW, message, toolId = definition.id, callId = callId, status = "NEEDS_REVIEW")
