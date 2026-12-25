@@ -311,4 +311,4 @@ ad16bca46cb71bb5887c546860d93992aeee35c1fdaf4a242b0a612375d937e0  ./gradle/wrapp
 a1453a88e5bc19e7b20a521b56d36acbaec90fc742b79fb49fca11b7ddda73af  ./remote-runner/tests/test_runner.py
 2ce9a2c82995130affa71c6759aafc78c55ac2e3ebab9d759d9eb14f479e5d65  ./settings.gradle
 af82b8e9bc8cc7166cefb8f5b282aeb7bec2d7dd6db9fbf72d565502953bc642  ./tools/ci/circleci-android.sh
-858d2af5351e258cc126de88875e7485441a6753f2773d2c8c781bdd09e7d687  ./tools/verify_source.py
+6eaf6432dae0473794750bae3413f2a8ae2ea9b2e75a85908a35466f8256c624  ./tools/verify_source.py
