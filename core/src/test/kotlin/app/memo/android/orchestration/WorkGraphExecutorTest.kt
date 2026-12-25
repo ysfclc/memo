@@ -17,7 +17,7 @@ class WorkGraphExecutorTest {
     private fun fixture(participant: WorkflowParticipant = WorkflowParticipant.DETERMINISTIC, runtime: String = "app.workspace"): Pair<WorkJobRecord, WorkGraphExecutionRecord> {
         val graph = WorkflowGraph(
             goal = "Complete a source-linked workflow",
-            budget = WorkflowBudget(maxNodes = 2, maxDurationMs = 120_000, maxModelCalls = 0, maxExternalWrites = 0),
+            budget = WorkflowBudget(maxNodes = 2, maxDurationMs = 240_000, maxModelCalls = 0, maxExternalWrites = 0),
             nodes = listOf(
                 TaskSpec("first", "First operation", WorkflowNodeKind.DOMAIN_WORK, participant, runtime,
                     emptyList(), emptyList(), "Input", "Output", "Persisted output is readable.", idempotencyKey = "a".repeat(64)),
@@ -102,7 +102,7 @@ class WorkGraphExecutorTest {
         val (job, original) = fixture()
         val graph = WorkflowGraph(
             goal = job.goal,
-            budget = WorkflowBudget(maxNodes = 1, maxDurationMs = 60_000, maxModelCalls = 0, maxExternalWrites = 0),
+            budget = WorkflowBudget(maxNodes = 1, maxDurationMs = 120_000, maxModelCalls = 0, maxExternalWrites = 0),
             nodes = listOf(TaskSpec("human", "Human action", WorkflowNodeKind.REVIEW, WorkflowParticipant.USER,
                 "app.jobs", emptyList(), emptyList(), "User input", "Human result", "User confirms completion.", idempotencyKey = "d".repeat(64)))
         )
@@ -142,7 +142,7 @@ class WorkGraphExecutorTest {
     @Test fun approvalGatedNodeCannotDispatchWithoutExactInputHashBinding() = runBlocking {
         val graph = WorkflowGraph(
             goal = "Prepare an approved private note",
-            budget = WorkflowBudget(maxNodes = 2, maxDurationMs = 120_000, maxModelCalls = 0, maxExternalWrites = 0),
+            budget = WorkflowBudget(maxNodes = 2, maxDurationMs = 240_000, maxModelCalls = 0, maxExternalWrites = 0),
             nodes = listOf(
                 TaskSpec("approval", "Review exact action", WorkflowNodeKind.APPROVAL, WorkflowParticipant.USER,
                     "app.approvals", emptyList(), emptyList(), "Exact action envelope", "Approval decision",
