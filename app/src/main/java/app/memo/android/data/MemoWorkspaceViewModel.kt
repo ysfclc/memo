@@ -207,7 +207,9 @@ class MemoWorkspaceViewModel(application: Application) : AndroidViewModel(applic
         goal: String,
         modelId: String
     ): Result<Boolean> {
-        if (_snapshot.value.agentRuns.any { it.id == runId }) return Result.success(false)
+        if (_snapshot.value.agentRuns.any { it.id == runId }) {
+            return Result.failure(IllegalStateException("This graph invocation already has a durable agent run. Inspect it; Memo will not reuse or replay it."))
+        }
         return if (createAgentRunDurably(runId, conversationId, goal, modelId)) {
             Result.success(true)
         } else {
