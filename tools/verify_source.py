@@ -1015,6 +1015,15 @@ for marker in (
     if marker not in work_executor:
         fail(f"Memo runtime executor registration is incomplete: {marker}")
 for marker in (
+    'isDeterministicWorkspaceNote',
+    'node.requiredCapabilities == listOf("workspace.save_note") -> "DETERMINISTIC"',
+):
+    if marker not in agent_work_plan_policy:
+        fail(f"Deterministic workspace checkpoint classification is missing: {marker}")
+deterministic_policy_tests = (ROOT / "core/src/test/kotlin/app/memo/android/data/AgentWorkPlanPolicyTest.kt").read_text()
+if "exactDeterministicWorkspaceNoteCapabilityGetsAnExecutableCheckpointProjection" not in deterministic_policy_tests:
+    fail("Deterministic workspace checkpoint classification regression is missing")
+for marker in (
     'fun buildDeterministicWorkAdapter(',
     '"workspace.save_note" -> SaveNoteAdapter(viewModel, sourceConversationId, sourceMessageId)',
 ):
@@ -1030,6 +1039,8 @@ for marker in (
     'outputDigestMismatchCannotBecomeSucceeded',
     'preparedInvocationIsReviewOnlyAndNeverReplayed',
     'duplicateRuntimeRegistrationFailsClosed',
+    'approvalGatedNodeCannotDispatchWithoutExactInputHashBinding',
+    'exhaustedGraphDurationBlocksBeforeAnyNodeIsPrepared',
 ):
     if marker not in work_executor_tests:
         fail(f"Generic Work coordinator regression coverage is missing: {marker}")
