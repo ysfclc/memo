@@ -404,7 +404,13 @@ class AgentExecutionEngineTest {
 
         assertEquals(AgentRunStatus.FINISHED, result.status)
         assertEquals(2, result.toolCalls)
-        assertFalse(systemPrompts.first().contains("browser.capture_evidence"))
+        val firstPrompt = systemPrompts.first()
+        val unavailableSection = firstPrompt
+            .substringAfter("REGISTERED BUT CURRENTLY UNAVAILABLE CAPABILITIES")
+            .substringBefore("ACTUALLY CALLABLE CAPABILITIES")
+        val callableSection = firstPrompt.substringAfter("ACTUALLY CALLABLE CAPABILITIES")
+        assertTrue(unavailableSection.contains("browser.capture_evidence"))
+        assertFalse(callableSection.contains("browser.capture_evidence"))
         assertTrue(systemPrompts[1].contains("browser.capture_evidence"))
         assertTrue(systemPrompts[2].contains("browser.capture_evidence"))
     }
