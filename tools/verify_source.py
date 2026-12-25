@@ -1009,7 +1009,7 @@ for marker in (
     'LocalModelNodeExecutor(',
     'DeterministicWorkspaceExecutor(',
     'MemoExecutionProfile.WorkStep(',
-    'verifyWorkArtifactOutputDurably(',
+    'verifyPostcondition(',
     'buildDeterministicWorkAdapter(',
     'AgentToolSchemaValidator.validate(',
     'ensureWorkGraphAgentRunDurably(',
@@ -1028,7 +1028,7 @@ if "exactDeterministicWorkspaceNoteCapabilityGetsAnExecutableCheckpointProjectio
     fail("Deterministic workspace checkpoint classification regression is missing")
 for marker in (
     'fun buildDeterministicWorkAdapter(',
-    '"workspace.save_note" -> SaveNoteAdapter(viewModel, sourceConversationId, sourceMessageId)',
+    '.singleOrNull { it.definition.runtimeId == runtimeId && it.definition.id == capabilityId }',
 ):
     if marker not in agent_tools:
         fail(f"Deterministic workspace operation is not resolved through the trusted adapter: {marker}")
