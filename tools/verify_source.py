@@ -758,7 +758,7 @@ agent_engine_tests = (ROOT / "core/src/test/kotlin/app/memo/android/orchestratio
 for marker in ('RuntimeDescriptor("app.workspace"', 'RuntimeCapability("workspace.search"', 'id = "runtime.browser"', 'RuntimeCapability("browser.navigate_https"', 'RuntimeCapability("browser.capture_evidence"', 'RuntimeCapability("browser.open_observed_link"'):
     if marker not in runtime_registry:
         fail(f"Talk runtime capability contract is missing: {marker}")
-for marker in ("AgentCapabilityRegistry(RuntimeRegistry().listRuntimes(), adapters)", "capabilityRegistry.availableAdapters()", "capabilityRegistry.resolve(decision.toolId)", "val runtimeId: String =", "workspace.create_work_plan when it is available", "saves a DRAFT only"):
+for marker in ("AgentCapabilityRegistry(RuntimeRegistry().listRuntimes(), adapters)", "val readinessSnapshot = capabilityRegistry.registeredAdapters()", "capabilityRegistry.availability(adapter.definition.id)", "capabilityRegistry.resolve(decision.toolId)", "REGISTERED BUT CURRENTLY UNAVAILABLE CAPABILITIES", "val runtimeId: String =", "workspace.create_work_plan when it is available", "saves a DRAFT only"):
     if marker not in agent_engine:
         fail(f"Talk dynamic capability discovery is missing: {marker}")
 for marker in ("definition.runtimeId", "no matching policy entry", "policy.requiresUserApproval == definition.requiresUserApproval", "policy.externalSideEffect == hasExternalSideEffect", "fun availableAdapters()"):
