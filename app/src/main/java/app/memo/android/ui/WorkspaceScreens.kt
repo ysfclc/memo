@@ -1725,8 +1725,17 @@ private fun launchSharedWorkStepExecution(
                 node.inputContract
             } else {
                 val query = activeJob.title + " " + activeJob.goal + " " + node.title + " " + node.inputContract
-                val context = WorkspaceContextRetriever.select(query, candidates, maxHits = 6, maxCharacters = 4_500)
-                    .asPromptContext(4_500)
+                val knownIds = candidates.map { it.id }.toSet()
+                val liveEvidence = viewModel.snapshot.value.evidence.filterNot { it.id in knownIds }.map { evidence ->
+                    ContextCandidate(
+                        evidence.id, evidence.kind, evidence.title,
+                        evidence.summary + "\n" + evidence.content.take(2_000),
+                        evidence.capturedAt, evidence.sourceUrl.ifBlank { "Memo saved evidence" }
+                    )
+                }
+                val context = WorkspaceContextRetriever.select(
+                    query, candidates + liveEvidence, maxHits = 6, maxCharacters = 4_500
+                ).asPromptContext(4_500)
                 buildString {
                     append("ORIGINAL USER REQUEST\n").append(freshMessage.content.take(2_000)).append("\n\n")
                     append("WORK ITEM\n").append(activeJob.title).append("\n")
