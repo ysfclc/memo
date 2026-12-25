@@ -355,21 +355,29 @@ for marker in (
 ):
     if marker not in work_tool_adapters:
         fail(f"Work adapter catalogue is missing exact capability filtering: {marker}")
+work_executor = (ROOT / "app/src/main/java/app/memo/android/ai/MemoWorkGraphExecution.kt").read_text()
 for marker in (
-    "toolCapabilities = workflowNode.toolCapabilities",
-    "requiredToolCapabilities",
-    "missingRequiredTools",
-    "observedExecutionEvents += event",
-    "REQUIRED TOOL INVOCATIONS",
-    "budget = budgetAllowance",
-    'WorkflowCapabilityRef("app.workspace", "workspace.save_artifact") !in workflowNode.toolCapabilities',
-    "supportsWorkStepTools(workflowNode.toolCapabilities)",
-    "executionHost.execute(",
+    'MemoWorkGraphExecution(',
+    'LocalModelArtifactExecutor(',
+    'DeterministicWorkspaceExecutor(',
+    'toolCapabilities = context.node.toolCapabilities',
+    'MemoExecutionProfile.WorkStep(',
+    'WorkflowRequiredToolPolicy.missingRequiredTools(context.node, events)',
+    'AgentToolSchemaValidator.validate(',
+    'context.job.sourceConversationId',
+    'context.job.sourceMessageId',
+):
+    if marker not in work_executor:
+        fail(f"Work graph executor does not bind exact node grants, source provenance and postconditions: {marker}")
+for marker in (
+    'MemoWorkGraphExecution(',
+    'viewModel.launchWorkGraphExecution(',
+    'WorkGraphCoordinatorResult.Completed',
+    'node.inputContract',
+    'step.checkpointKind == "DETERMINISTIC"',
 ):
     if marker not in work_ui:
-        fail(f"Work dispatch does not bind its shared execution host to node tool grants: {marker}")
-if "ONLY CALLABLE TOOLS:" not in work_ui:
-    fail("Work planner does not receive the exact callable tool catalogue")
+        fail(f"Work UI is not connected to the typed graph coordinator: {marker}")
 for marker in (
     "class MemoExecutionHost(",
     "AgentExecutionEngine(",
