@@ -153,7 +153,8 @@ private class LocalModelArtifactExecutor(
         var artifactId = ""
         val events = mutableListOf<app.memo.android.orchestration.AgentExecutionEvent>()
         val latestSnapshot = viewModel.snapshot.value
-        val liveContextCandidates = contextCandidates + latestSnapshot.evidence.map { evidence ->
+        val knownContextIds = contextCandidates.map { it.id }.toSet()
+        val liveContextCandidates = contextCandidates + latestSnapshot.evidence.filterNot { it.id in knownContextIds }.map { evidence ->
             ContextCandidate(
                 evidence.id, evidence.kind, evidence.title,
                 evidence.summary + "\n" + evidence.content.take(2_000),
