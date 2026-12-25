@@ -6,6 +6,7 @@ android {
     namespace 'app.memo.android.benchmark'
     compileSdk 35
     targetProjectPath = ':app'
+    // Keep the benchmark APK in its own process; the app under test remains :app.
     experimentalProperties["android.experimental.self-instrumenting"] = true
     defaultConfig {
         minSdk 29
