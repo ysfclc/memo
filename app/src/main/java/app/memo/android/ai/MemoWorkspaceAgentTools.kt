@@ -1076,7 +1076,10 @@ object MemoWorkspaceAgentTools {
         )
 
         override fun isAvailable(): Boolean =
-            viewModel.vaultReady.value && viewModel.vaultError.value == null
+            viewModel.vaultReady.value && viewModel.vaultError.value == null &&
+                (sourceConversationId.isBlank() || viewModel.snapshot.value.conversations
+                    .firstOrNull { it.id == sourceConversationId }
+                    ?.messages?.any { it.id == sourceMessageId && it.role == "USER" } == true)
 
         override suspend fun invoke(arguments: JSONObject, invocation: AgentToolInvocation): AgentToolResult {
             check(isAvailable()) { "The encrypted Memo workspace is unavailable." }
