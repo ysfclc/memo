@@ -92,6 +92,7 @@ class RuntimeRegistry {
         kind = RuntimeKind.BROWSER,
         description = "Visible website sessions, frontier-chat interaction, page inspection, prompt submission and bounded browser workflows. This remains separate from the native Memo app runtime.",
         capabilities = listOf(
+            RuntimeCapability("browser.open_proposed_destination", "Open proposed destination", "Open a model-proposed public HTTPS URL after exact destination approval.", true, true),
             RuntimeCapability("browser.navigate_https", "Navigate HTTPS", "Open a user-selected HTTPS page."),
             RuntimeCapability("browser.inspect_page", "Inspect visible page", "Read supported page content through browser-side scripts."),
             RuntimeCapability("browser.capture_evidence", "Capture evidence", "Save inspected content with source URL and timestamp."),

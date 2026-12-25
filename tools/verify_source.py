@@ -810,8 +810,8 @@ for marker in (
 ):
     if marker not in agent_engine:
         fail(f"shared Talk engine does not enforce verified capability outcomes: {marker}")
-if agent_tools.count("override suspend fun verifyPostcondition(") != 10:
-    fail("each of the ten current Talk adapters must implement an explicit postcondition verifier")
+if agent_tools.count("override suspend fun verifyPostcondition(") < 11:
+    fail("registered browser and workspace adapters must implement explicit postcondition verification")
 for marker in (
     "deterministic recomputation from the permitted candidate set",
     "exact note title, content and digest",

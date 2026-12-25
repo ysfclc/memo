@@ -16,6 +16,9 @@ class MemoWorkspaceAgentToolsTest {
     fun workGrantsFollowRegisteredPolicyNotAnArtifactAllowlist() {
         assertTrue(MemoWorkspaceAgentTools.supportsWorkStepTools(emptyList()))
         assertTrue(MemoWorkspaceAgentTools.supportsWorkStepTools(listOf(
+            WorkflowCapabilityRef("runtime.browser", "browser.open_proposed_destination")
+        )))
+        assertTrue(MemoWorkspaceAgentTools.supportsWorkStepTools(listOf(
             WorkflowCapabilityRef("runtime.browser", "browser.submit_prompt")
         )))
         assertTrue(!MemoWorkspaceAgentTools.supportsWorkStepTools(listOf(
