@@ -88,8 +88,8 @@ class MemoWorkspaceViewModel(application: Application) : AndroidViewModel(applic
         viewModelScope.launch {
             try {
                 val stored = withContext(Dispatchers.IO) { vault.read() }
-                val restored = stored?.recoverInterruptedTasks() ?: AppSnapshot()
-                _snapshot.value = restored
+                val restored = MemoPerf.section("memo.collection.restore") { stored?.recoverInterruptedTasks() ?: AppSnapshot() }
+                MemoPerf.section("memo.snapshot.publish") { _snapshot.value = restored }
                 _vaultError.value = null
                 _vaultReady.value = true
                 if (stored == null) {
@@ -2445,8 +2445,8 @@ class MemoWorkspaceViewModel(application: Application) : AndroidViewModel(applic
 
     private fun updateSnapshot(transform: (AppSnapshot) -> AppSnapshot) {
         if (!_vaultReady.value || _vaultError.value != null) return
-        val next = transform(_snapshot.value)
-        _snapshot.value = next
+        val next = MemoPerf.section("memo.collection.transform") { transform(_snapshot.value) }
+        MemoPerf.section("memo.snapshot.publish") { _snapshot.value = next }
         persist(next)
     }
 
