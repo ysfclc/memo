@@ -30,7 +30,7 @@ class WorkGraphExecutorTest {
             workflowGraphJson = graph.toJson(),
             steps = listOf(JobStepRecord(title = "First"), JobStepRecord(title = "Second"))
         )
-        return job to WorkGraphExecutionRecord.createFor(job, "execution-executor", { "invoke-" + it }, 100L)
+        return job to WorkGraphExecutionRecord.createFor(job, "execution-executor", { "invoke-" + it }, System.currentTimeMillis())
     }
 
     private class MemoryStore(job: WorkJobRecord, journal: WorkGraphExecutionRecord) : WorkGraphExecutionStore {
@@ -136,6 +136,17 @@ class WorkGraphExecutorTest {
         val result = WorkGraphCoordinator(store, WorkGraphExecutorRegistry(listOf(executor))) { _, _ -> "input" }.run(job.id)
         assertTrue(result is WorkGraphCoordinatorResult.NeedsReview)
         assertEquals(0, executor.calls)
+    }
+
+    @Test fun exhaustedGraphDurationBlocksBeforeAnyNodeIsPrepared() = runBlocking {
+        val (job, journal) = fixture()
+        val expired = journal.copy(createdAt = 1L)
+        val store = MemoryStore(job, expired)
+        val executor = SuccessExecutor(WorkGraphExecutorKey(WorkflowParticipant.DETERMINISTIC, "app.workspace"))
+        val result = WorkGraphCoordinator(store, WorkGraphExecutorRegistry(listOf(executor))) { _, _ -> "input" }.run(job.id)
+        assertTrue(result is WorkGraphCoordinatorResult.Blocked)
+        assertEquals(0, executor.calls)
+        assertTrue(store.transitions.isEmpty())
     }
 
     @Test fun duplicateRuntimeRegistrationFailsClosed() {
