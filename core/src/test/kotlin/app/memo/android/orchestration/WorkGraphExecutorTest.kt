@@ -138,6 +138,41 @@ class WorkGraphExecutorTest {
         assertEquals(0, executor.calls)
     }
 
+    @Test fun approvalGatedNodeCannotDispatchWithoutExactInputHashBinding() = runBlocking {
+        val graph = WorkflowGraph(
+            goal = "Prepare an approved private note",
+            budget = WorkflowBudget(maxNodes = 2, maxDurationMs = 120_000, maxModelCalls = 0, maxExternalWrites = 1),
+            nodes = listOf(
+                TaskSpec("approval", "Review exact action", WorkflowNodeKind.APPROVAL, WorkflowParticipant.USER,
+                    "app.approvals", emptyList(), emptyList(), "Exact action envelope", "Approval decision",
+                    "The exact action is approved.", requiresApproval = true, externalWrite = true,
+                    idempotencyKey = "f".repeat(64)),
+                TaskSpec("note", "Save approved note", WorkflowNodeKind.DOMAIN_WORK, WorkflowParticipant.DETERMINISTIC,
+                    "app.workspace", listOf("workspace.save_note"), listOf("approval"),
+                    """{"title":"Approved","content":"Exact approved content"}""", "Private note",
+                    "The exact note is saved.", requiresApproval = true,
+                    idempotencyKey = "e".repeat(64))
+            )
+        )
+        val job = WorkJobRecord(
+            id = "job-approval", title = "Approval test", goal = graph.goal,
+            sourceConversationId = "conversation-approval", sourceMessageId = "message-approval",
+            workflowGraphJson = graph.toJson(),
+            steps = listOf(JobStepRecord(title = "Review"), JobStepRecord(title = "Save"))
+        )
+        val initial = WorkGraphExecutionRecord.createFor(job, "approval-execution")
+        val approvedGate = initial.markReady("approval").prepare("approval", digest).start("approval")
+            .finish("approval", WorkNodeInvocationRecord.STATUS_SUCCEEDED,
+                VerifiedWorkOutput.verifyObserved("evidence:approval", digest, digest))
+        val store = MemoryStore(job, approvedGate)
+        val executor = SuccessExecutor(WorkGraphExecutorKey(WorkflowParticipant.DETERMINISTIC, "app.workspace"))
+        val result = WorkGraphCoordinator(store, WorkGraphExecutorRegistry(listOf(executor))) { _, node -> node.inputContract }.run(job.id)
+        assertTrue(result is WorkGraphCoordinatorResult.AwaitingApproval)
+        assertEquals(0, executor.calls)
+        assertEquals(listOf("READY:note"), store.transitions)
+        assertEquals(WorkNodeInvocationRecord.STATUS_READY, store.journal.invocations.single { it.nodeId == "note" }.status)
+    }
+
     @Test fun exhaustedGraphDurationBlocksBeforeAnyNodeIsPrepared() = runBlocking {
         val (job, journal) = fixture()
         val expired = journal.copy(createdAt = 1L)
