@@ -142,11 +142,11 @@ class WorkGraphExecutorTest {
     @Test fun approvalGatedNodeCannotDispatchWithoutExactInputHashBinding() = runBlocking {
         val graph = WorkflowGraph(
             goal = "Prepare an approved private note",
-            budget = WorkflowBudget(maxNodes = 2, maxDurationMs = 120_000, maxModelCalls = 0, maxExternalWrites = 1),
+            budget = WorkflowBudget(maxNodes = 2, maxDurationMs = 120_000, maxModelCalls = 0, maxExternalWrites = 0),
             nodes = listOf(
                 TaskSpec("approval", "Review exact action", WorkflowNodeKind.APPROVAL, WorkflowParticipant.USER,
                     "app.approvals", emptyList(), emptyList(), "Exact action envelope", "Approval decision",
-                    "The exact action is approved.", requiresApproval = true, externalWrite = true,
+                    "The exact action is approved.", requiresApproval = true,
                     idempotencyKey = "f".repeat(64)),
                 TaskSpec("note", "Save approved note", WorkflowNodeKind.DOMAIN_WORK, WorkflowParticipant.DETERMINISTIC,
                     "app.workspace", listOf("workspace.save_note"), listOf("approval"),
