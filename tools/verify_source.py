@@ -433,7 +433,7 @@ for marker in (
 ):
     if marker not in work_budget_test:
         fail(f"Work graph budget regression coverage is missing: {marker}")
-if "WorkGraphBudgetPolicy.allowance(" not in work_ui or "budget = budgetAllowance" not in work_ui:
+if "WorkGraphBudgetPolicy.allowance(" not in work_executor or "budget = requireNotNull(context.budget)" not in work_executor or "graphBudgetExpired" not in work_executor_core:
     fail("Work node dispatch does not enforce the remaining durable graph budget")
 if "import app.memo.android.orchestration.AgentExecutionEventType" not in agent_broker:
     fail("the ViewModel run closeout must import the engine event types it compares")
