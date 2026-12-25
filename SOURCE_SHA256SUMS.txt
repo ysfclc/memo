@@ -2,7 +2,7 @@ d7e13280de3d7b2d47cd2a719bea6205dfc7cf2b7c2b902c576529f6a75cae3f  ./.circleci/co
 6319faa3b91928690a7ff71f8bc2a1f2c6cda8250caad0399b36eb1e0f8453d2  ./.github/ISSUE_TEMPLATE/bug_report.yml
 7ebf16c106a47bc56d0bbc7144d0858c634b2fb0a0bb56499e4d16b02aa1e36f  ./.github/ISSUE_TEMPLATE/feature_request.yml
 5eff663e291cc27c854709b3997bb0c81c49613a6b15203292568248f177409f  ./.github/pull_request_template.md
-2dcbafea7f496e324441c0e7198936d8ca39efccd5b4366a39365f83e8045b28  ./.github/workflows/build-apk.yml
+8ef719dd7a0875e635d465f3998d52a8cc68a52ea499051e7e192088059f2c38  ./.github/workflows/build-apk.yml
 b884a53d9eeb08e4747118d0847dedcf41e8118c9d55e2ef71da13e5aef43891  ./.github/workflows/d005-fixtures.yml
 4dd5857cc01f2aa06cc97d3c74949378fc4ebbc6c3cc567ebf9bf0910b02b435  ./.github/workflows/security-dependency-validation.yml
 e174d8879b87bbd959385f12f13bcfab21b09ede50b0633647a18ff980ae32aa  ./.github/workflows/wrapper-bootstrap.yml
@@ -124,7 +124,7 @@ c6ba63cd8536f9baf2fa2cfebe7e832b50cbb20831a83530184a2520749518e7  ./core/src/mai
 5b8ad2fdbdbc59de1f30a93e84c9aac3501f31eccff085ea1f4087038cf63252  ./core/src/main/kotlin/app/memo/android/data/StudioArtifactPolicy.kt
 a1564596917842d945f677aabaf222192bcc225ea238d6be685584f4db31aa8a  ./core/src/main/kotlin/app/memo/android/data/WorkGraphExecutionJournal.kt
 74104341294eac5a2879055675d5bed90eeb5b23b75923b39318a2c715ff7ba8  ./core/src/main/kotlin/app/memo/android/orchestration/AgentCapabilityRegistry.kt
-d380a9eee3a12e102cde6be6e85656e464ebd23af33160b9f6ed38008760e93b  ./core/src/main/kotlin/app/memo/android/orchestration/AgentExecutionEngine.kt
+97ac480b155574a617193813fb012a50d233046ea3883e98e4f4858ed9ad00b6  ./core/src/main/kotlin/app/memo/android/orchestration/AgentExecutionEngine.kt
 609a0cf0f7a8e6e118774072bacea4c2d078628e9e6fd88c13df1b8d60f678a0  ./core/src/main/kotlin/app/memo/android/orchestration/CapabilityCompiler.kt
 f11aebd399cd33a5988aa2db8b086545cbf24066162c7ddb84a4dda9c04a603b  ./core/src/main/kotlin/app/memo/android/orchestration/IntentPlanner.kt
 02b83790923fbef59696969ec008c876756063c1cdb20a8d8db48074c26455c9  ./core/src/main/kotlin/app/memo/android/orchestration/WorkGraphBudgetPolicy.kt
@@ -158,7 +158,7 @@ e269d6b46b92c2f78f9cbdc7d7329f0442b442e3ce9d5b6a8d7f58ab6f14a6f9  ./core/src/tes
 aedc3bd3a19380620cc12a3af98aebaa26184254303301fe6f2b8a12dda01823  ./core/src/test/kotlin/app/memo/android/data/WorkGraphExecutionJournalTest.kt
 55aca1a9953f490b7785abc038c62f05a65cac446630f9e1756cb706c50c5f2e  ./core/src/test/kotlin/app/memo/android/data/WorkspaceSchemaV3Test.kt
 c0fa0eb249637d2f86744d349bfd45fadff5fda0c49578659a95dbd0a01c5a1d  ./core/src/test/kotlin/app/memo/android/orchestration/AgentCapabilityRegistryTest.kt
-4aa289743ff9f68be0492172e9e2169c2b0625bc4778cd0c52944c68d391c0bd  ./core/src/test/kotlin/app/memo/android/orchestration/AgentExecutionEngineTest.kt
+7da496c4c41833d4d30c7fb93babc0dc70e8ef9f38f2485c909ff4c3e1c99a01  ./core/src/test/kotlin/app/memo/android/orchestration/AgentExecutionEngineTest.kt
 1918783ca3fa284c2ff06aaad215b05b72051901f754e5724604e81309d68ed2  ./core/src/test/kotlin/app/memo/android/orchestration/CapabilityCompilerTest.kt
 440bd098baeb839c994d9357e6c7973bd9f7749538845b66906db5abf6285820  ./core/src/test/kotlin/app/memo/android/orchestration/IntentPlannerTest.kt
 d28235ee1c82efda83a1ca7fabac75bd727a58b3685c4e561f4bcd3c62d5da86  ./core/src/test/kotlin/app/memo/android/orchestration/WorkGraphBudgetPolicyTest.kt
@@ -311,4 +311,4 @@ ad16bca46cb71bb5887c546860d93992aeee35c1fdaf4a242b0a612375d937e0  ./gradle/wrapp
 a1453a88e5bc19e7b20a521b56d36acbaec90fc742b79fb49fca11b7ddda73af  ./remote-runner/tests/test_runner.py
 2ce9a2c82995130affa71c6759aafc78c55ac2e3ebab9d759d9eb14f479e5d65  ./settings.gradle
 af82b8e9bc8cc7166cefb8f5b282aeb7bec2d7dd6db9fbf72d565502953bc642  ./tools/ci/circleci-android.sh
-2ba9d1c0ccc6f94c12417e40f9466af8c383b7ab92bda0dc5213c1e6dec32d80  ./tools/verify_source.py
+703deae3f93b43ec1c51cb3070d7903ac1e314e40ee0ace2cb6ae94fbd83a26b  ./tools/verify_source.py
