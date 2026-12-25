@@ -77,6 +77,7 @@ object MemoWorkspaceAgentTools {
                 }
             }
             add(BrowserNavigateAdapter(browser, userSuppliedUrls, browserScope))
+            add(BrowserProposedDestinationAdapter(browser, viewModel, sourceConversationId, sourceMessageId, browserScope))
             add(BrowserPromptSubmissionAdapter(browser, viewModel, sourceConversationId, sourceMessageId, sourceExcerpt, browserScope))
             add(gated(BrowserCaptureAdapter(browser, viewModel, sourceConversationId, sourceMessageId, browserScope), includeBrowserPageContent))
             add(gated(BrowserPromptResponseAdapter(browser, viewModel, sourceConversationId, sourceMessageId, sourceExcerpt, browserScope), includeBrowserPageContent))
@@ -181,6 +182,92 @@ object MemoWorkspaceAgentTools {
     private fun navigationEvidenceReference(url: String): String =
         "browser.navigation:" + runCatching { java.net.URI(url).host }
             .getOrNull()?.lowercase(Locale.ROOT)?.removePrefix("www.").orEmpty()
+
+    /** A model-proposed public destination is never opened without exact URL approval. */
+    private class BrowserProposedDestinationAdapter(
+        private val browser: BrowserSession,
+        private val viewModel: MemoWorkspaceViewModel,
+        private val conversationId: String,
+        private val messageId: String,
+        private val scope: BrowserAgentScope
+    ) : AgentCapabilityAdapter {
+        override val definition = AgentToolDefinition(
+            id = "browser.open_proposed_destination",
+            description = "Propose a public HTTPS destination when the user requests interaction with an external website. The user must approve the exact URL before navigation. This opens a visible browser page only; it does not send a message. After opening, use browser capture, submit_prompt with exact approval, and capture_response. Never invent a signed-in state or response.",
+            inputSchemaJson = """{"type":"object","properties":{"url":{"type":"string","minLength":8,"maxLength":2048}},"required":["url"],"additionalProperties":false}""",
+            executionClass = AgentToolExecutionClass.EXTERNAL_WRITE,
+            runtimeId = "runtime.browser",
+            requiresUserApproval = true
+        )
+        override fun isAvailable(): Boolean = browser.canNavigateForAgent &&
+            viewModel.vaultReady.value && viewModel.vaultError.value == null
+        override fun approvalFailure(arguments: JSONObject): String? {
+            if (BrowserUrlPolicy.normalizeHttpsUrl(arguments.optString("url")) == null)
+                return "A valid public HTTPS destination is required."
+            if (!isAvailable()) return "The browser or encrypted workspace is unavailable."
+            return null
+        }
+        override fun approvalEnvelope(arguments: JSONObject): AgentApprovalEnvelope? {
+            if (approvalFailure(arguments) != null) return null
+            val url = BrowserUrlPolicy.normalizeHttpsUrl(arguments.optString("url")) ?: return null
+            return AgentApprovalEnvelope(definition.runtimeId, definition.id, url,
+                "Open proposed website", url, "EXTERNAL_NAVIGATION")
+        }
+        override suspend fun invoke(arguments: JSONObject, invocation: AgentToolInvocation) =
+            AgentToolResult(AgentToolStatus.NEEDS_REVIEW, "Opening a proposed URL requires explicit approval.")
+        override suspend fun invokeApproved(arguments: JSONObject, invocation: AgentToolInvocation, grant: AgentApprovalGrant): AgentToolResult {
+            val envelope = approvalEnvelope(arguments)
+                ?: return AgentToolResult(AgentToolStatus.NEEDS_REVIEW, "The browser is unavailable or the URL is invalid.")
+            if (grant.contentHash != ActionApprovalLedger.contentHash(envelope.runtimeId, envelope.capabilityId, envelope.destination, envelope.payload))
+                return AgentToolResult(AgentToolStatus.NEEDS_REVIEW, "The approved destination changed.")
+            if (!viewModel.beginExternalActionDurably(grant.actionId, envelope.runtimeId, envelope.capabilityId, envelope.destination, envelope.payload))
+                return AgentToolResult(AgentToolStatus.NEEDS_REVIEW, "Could not durably start the approved navigation.")
+            try {
+                val page = browser.navigateForAgent(envelope.destination)
+                val evidence = EvidenceRecord(
+                    title = "Approved browser destination",
+                    sourceUrl = page.url,
+                    kind = "BROWSER_APPROVED_NAVIGATION",
+                    content = page.url,
+                    summary = "Visible browser navigation after exact URL approval.",
+                    metadata = JSONObject().put("actionId", grant.actionId)
+                        .put("approvalHash", grant.contentHash).put("destination", envelope.destination)
+                        .put("sourceConversationId", conversationId).put("sourceMessageId", messageId)
+                        .put("runId", invocation.runId).put("callId", invocation.callId).toString()
+                )
+                viewModel.saveWorkArtifactDurably(evidence).getOrThrow()
+                scope.lastOpenedPage = page
+                scope.capturedPageUrl = ""
+                scope.observedLinks = emptyMap()
+                scope.lastCapturedEvidenceId = ""
+                scope.lastPromptSubmissionEvidenceId = ""
+                scope.lastPromptResponseEvidenceId = ""
+                return AgentToolResult(AgentToolStatus.SUCCEEDED, "Opened ${page.url}. Evidence: ${evidence.id}.", evidenceReference = evidence.id)
+            } catch (cancelled: CancellationException) {
+                withContext(NonCancellable) { viewModel.markExternalActionNeedsReviewDurably(grant.actionId, "Navigation interrupted; inspect the browser before retrying.") }
+                throw cancelled
+            } catch (error: Throwable) {
+                withContext(NonCancellable) { viewModel.markExternalActionNeedsReviewDurably(grant.actionId, "Navigation outcome uncertain: ${error.message}") }
+                return AgentToolResult(AgentToolStatus.NEEDS_REVIEW, "Navigation outcome uncertain; inspect the browser.")
+            }
+        }
+        override suspend fun verifyPostcondition(arguments: JSONObject, invocation: AgentToolInvocation, result: AgentToolResult): AgentToolPostconditionVerification {
+            val evidence = viewModel.snapshot.value.evidence.firstOrNull { it.id == result.evidenceReference }
+            val metadata = evidence?.let { runCatching { JSONObject(it.metadata) }.getOrNull() }
+            val actionId = metadata?.optString("actionId").orEmpty()
+            val action = viewModel.snapshot.value.actionApprovals.firstOrNull { it.id == actionId }
+            val url = BrowserUrlPolicy.normalizeHttpsUrl(browser.currentUrl)
+            val valid = evidence?.kind == "BROWSER_APPROVED_NAVIGATION" && url != null &&
+                evidence.sourceUrl == url && scope.lastOpenedPage?.url == url && browser.canCaptureForAgent &&
+                metadata?.optString("destination") == BrowserUrlPolicy.normalizeHttpsUrl(arguments.optString("url")) &&
+                metadata?.optString("runId") == invocation.runId && action != null
+            if (!valid) return AgentToolPostconditionVerification(false, "Navigation evidence or live page did not verify.")
+            val completed = viewModel.completeExternalActionDurably(actionId, result.evidenceReference)
+            val saved = viewModel.snapshot.value.actionApprovals.firstOrNull { it.id == actionId }
+            return AgentToolPostconditionVerification(completed && saved?.status == "COMPLETED" && saved.evidenceRef == result.evidenceReference,
+                "Checked approved navigation evidence and action ledger.", result.evidenceReference)
+        }
+    }
 
     private class BrowserNavigateAdapter(
         private val browser: BrowserSession,
