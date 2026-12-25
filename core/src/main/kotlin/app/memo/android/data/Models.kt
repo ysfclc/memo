@@ -252,7 +252,6 @@ fun AgentRunRecord.applyEvent(event: AgentExecutionEvent): AgentRunRecord {
         AgentExecutionEventType.RUN_NEEDS_REVIEW,
         AgentExecutionEventType.RUN_BLOCKED,
         AgentExecutionEventType.RUN_FINISHED,
-        AgentExecutionEventType.RUN_BLOCKED,
         AgentExecutionEventType.RUN_LIMIT_REACHED,
         AgentExecutionEventType.RUN_FAILED,
         AgentExecutionEventType.RUN_CANCELLED -> "FINALIZING"

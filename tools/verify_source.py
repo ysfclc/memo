@@ -796,6 +796,9 @@ talk_ui = (ROOT / "app/src/main/java/app/memo/android/ui/WorkspaceScreens.kt").r
 for marker in ("shareBrowserPageRemotely", "includeBrowserPageContent", "AndroidView(", "browser.webView", "agentBrowserConversationId"):
     if marker not in talk_ui:
         fail(f"Talk browser visibility or separate remote-page privacy control is missing: {marker}")
+for marker in ("autoSendInitialPrompt", "val sendDraft: () -> Unit", "onClick = sendDraft", "sendDraft()", "modelOptions.forEach"):
+    if marker not in talk_ui:
+        fail(f"Talk first-use must expose model selection and execute the Start with Memo prompt: {marker}")
 if "markAgentBrowserActivity(" not in execution_host:
     fail("browser activity from a background execution must update ViewModel-owned visibility, not composable-local state")
 for marker in (

@@ -81,20 +81,20 @@ class AgentExecutionEngineTest {
     }
 
     @Test
-    fun unknownCapabilityIsNotExecutedAndModelCanRecover() = runBlocking {
-        val responses = ArrayDeque(
-            listOf(
-                """{"type":"tool_call","tool":"device.shell","arguments":{"query":"anything"}}""",
-                """{"type":"final","content":"That capability is not available."}"""
-            )
-        )
+    fun unknownCapabilityIsBlockedWithoutRetryOrExecution() = runBlocking {
         var calls = 0
-        val model = AgentModelProvider { _, _ -> calls++; responses.removeFirst() }
-        val result = AgentExecutionEngine(model, emptyList()).execute("Do something")
+        val events = mutableListOf<AgentExecutionEvent>()
+        val model = AgentModelProvider { _, _ ->
+            calls++
+            """{"type":"tool_call","tool":"device.shell","arguments":{"query":"anything"}}"""
+        }
+        val result = AgentExecutionEngine(model, emptyList()).execute("Do something") { events += it }
 
-        assertEquals(AgentRunStatus.FINISHED, result.status)
-        assertEquals(2, calls)
+        assertEquals(AgentRunStatus.BLOCKED, result.status)
+        assertEquals(1, calls)
         assertEquals(0, result.toolCalls)
+        assertTrue(events.any { it.type == AgentExecutionEventType.RUN_BLOCKED && it.status == "NO_CAPABILITIES" })
+        assertFalse(events.any { it.type == AgentExecutionEventType.RUN_FINISHED })
     }
 
     @Test

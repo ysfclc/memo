@@ -135,4 +135,27 @@ class AgentRunLifecycleTest {
             ))
         }.isFailure)
     }
+
+    @Test
+    fun blockedCapabilityOutcomePersistsAsDistinctTerminalState() {
+        val pending = run().copy(status = "WAITING_FOR_APPROVAL", pendingApprovalCallId = "old-call")
+        val finalizing = pending.applyEvent(AgentExecutionEvent(
+            runId = pending.id,
+            type = AgentExecutionEventType.RUN_BLOCKED,
+            summary = "BLOCKED — Memo cannot perform this request. Not executed. Next action: use a supported Talk action.",
+            toolId = "android.open_app",
+            status = "UNKNOWN_CAPABILITY",
+            at = 90L
+        ))
+
+        assertEquals("FINALIZING", finalizing.status)
+        assertEquals("RUN_BLOCKED", finalizing.lastEventType)
+        assertEquals("", finalizing.pendingApprovalCallId)
+        assertTrue(finalizing.isActive)
+
+        val blocked = finalizing.copy(status = "BLOCKED", finishedAt = 90L)
+        assertFalse(blocked.isActive)
+        val serialized = AppSnapshot(agentRuns = listOf(blocked)).toJson()
+        assertTrue(serialized.contains("\"status\":\"BLOCKED\""))
+    }
 }
