@@ -119,6 +119,36 @@ class MemoWorkspaceViewModel(application: Application) : AndroidViewModel(applic
      * Persist a run record before starting the engine. The same ID is passed through every
      * engine event and approval request, keeping the encrypted run index and transcript aligned.
      */
+    /**
+     * Run a graph coordinator without inventing a model-run record for deterministic nodes.
+     * Each model-backed node creates and closes its own durable AgentRunRecord through the
+     * registered executor; this method owns only the single-flight UI/cancellation lifecycle.
+     */
+    fun launchWorkGraphExecution(
+        conversationId: String,
+        block: suspend () -> Unit
+    ): Boolean {
+        if (conversationId.isBlank() || !_vaultReady.value || agentExecutionJob?.isActive == true) return false
+        _agentExecutionState.value = AgentExecutionUiState(
+            running = true,
+            conversationId = conversationId,
+            stage = "Starting Work graph"
+        )
+        agentExecutionJob = viewModelScope.launch {
+            try {
+                block()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Throwable) {
+                _vaultError.value = safeError(error, "The Work graph coordinator stopped unexpectedly.")
+            } finally {
+                _agentExecutionState.value = AgentExecutionUiState()
+                agentExecutionJob = null
+            }
+        }
+        return true
+    }
+
     fun launchAgentExecution(
         conversationId: String,
         goal: String,
@@ -164,6 +194,31 @@ class MemoWorkspaceViewModel(application: Application) : AndroidViewModel(applic
             }
         }
         return true
+    }
+
+    /**
+     * Create a durable per-node run when the graph coordinator dispatches a later model node.
+     * The first node may already have been created by launchAgentExecution; existing identities
+     * are reused rather than duplicated.
+     */
+    suspend fun ensureWorkGraphAgentRunDurably(
+        runId: String,
+        conversationId: String,
+        goal: String,
+        modelId: String
+    ): Result<Boolean> {
+        if (_snapshot.value.agentRuns.any { it.id == runId }) {
+            return Result.failure(IllegalStateException("This graph invocation already has a durable agent run. Inspect it; Memo will not reuse or replay it."))
+        }
+        return if (createAgentRunDurably(runId, conversationId, goal, modelId)) {
+            Result.success(true)
+        } else {
+            Result.failure(IllegalStateException(_vaultError.value ?: "The per-node Memo run could not be durably created."))
+        }
+    }
+
+    suspend fun closeWorkGraphAgentRunDurably(runId: String) {
+        closeUnfinishedAgentRunDurably(runId)
     }
 
     private suspend fun createAgentRunDurably(
