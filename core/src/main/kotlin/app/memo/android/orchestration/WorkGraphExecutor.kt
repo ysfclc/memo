@@ -96,11 +96,12 @@ class WorkGraphCoordinator(
             }
             val job = loaded.first
             val journal = loaded.second
-            val graphBudget = try {
-                WorkflowGraph.fromJson(job.workflowGraphJson).budget
+            val graph = try {
+                WorkflowGraph.fromJson(job.workflowGraphJson)
             } catch (error: Throwable) {
-                return WorkGraphCoordinatorResult.Stopped(error.message ?: "The persisted workflow budget is invalid.")
+                return WorkGraphCoordinatorResult.Stopped(error.message ?: "The persisted workflow graph is invalid.")
             }
+            val graphBudget = graph.budget
             val graphBudgetExpired =
                 (System.currentTimeMillis() - journal.createdAt).coerceAtLeast(0L) >= graphBudget.maxDurationMs
             val decision = try {
@@ -135,11 +136,35 @@ class WorkGraphCoordinator(
                             "This step requires the user. Memo has not executed it or marked it complete."
                         )
                     }
-                    if (registry.resolve(decision.node.participant, decision.node.runtimeId) == null) {
-                        return WorkGraphCoordinatorResult.Blocked(
+                    val executor = registry.resolve(decision.node.participant, decision.node.runtimeId)
+                        ?: return WorkGraphCoordinatorResult.Blocked(
                             decision.node.id,
                             "No executor is registered for " + decision.node.participant.name + "/" + decision.node.runtimeId + ". No action was started."
                         )
+                    val invocation = journal.invocations.singleOrNull { it.nodeId == decision.node.id }
+                        ?: return WorkGraphCoordinatorResult.Stopped("The eligible node has no unique durable invocation.")
+                    val exactInput = try {
+                        inputFor(job, decision.node)
+                    } catch (error: Throwable) {
+                        return WorkGraphCoordinatorResult.Blocked(decision.node.id, error.message ?: "The node input could not be assembled.")
+                    }
+                    if (exactInput.isBlank()) return WorkGraphCoordinatorResult.Blocked(decision.node.id, "The exact node input is empty.")
+                    val inputHash = sha256(exactInput)
+                    if (decision.node.requiresApproval && invocation.approvalBindingHash != inputHash) {
+                        return WorkGraphCoordinatorResult.AwaitingApproval(decision.node.id)
+                    }
+                    val budget = if (decision.node.participant == WorkflowParticipant.LOCAL_MODEL ||
+                        decision.node.participant == WorkflowParticipant.FRONTIER_WEB
+                    ) {
+                        try {
+                            store.allowance(job, journal, decision.node.id)
+                        } catch (error: Throwable) {
+                            return WorkGraphCoordinatorResult.Blocked(decision.node.id, error.message ?: "The graph budget is unavailable.")
+                        }
+                    } else null
+                    val context = WorkGraphNodeContext(job, graph, decision.node, invocation, exactInput, inputHash, budget)
+                    if (!executor.isAvailable(context)) {
+                        return WorkGraphCoordinatorResult.Blocked(decision.node.id, "The registered executor is unavailable or its typed input is invalid. No action was started.")
                     }
                     try {
                         store.markReady(job.id, journal.id, decision.node.id)
@@ -188,7 +213,7 @@ class WorkGraphCoordinator(
                         }
                     } else null
                     val context = WorkGraphNodeContext(
-                        job, WorkflowGraph.fromJson(job.workflowGraphJson), node, invocation,
+                        job, graph, node, invocation,
                         exactInput, inputHash, budget
                     )
                     if (!executor.isAvailable(context)) {
