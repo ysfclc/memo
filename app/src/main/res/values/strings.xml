@@ -1,4 +1,6 @@
 <resources>
     <string name="app_name">Memo</string>
     <string name="accessibility_service_description">Allows user-requested Memo cross-app actions: read visible, non-editable UI labels and perform explicitly selected controls. Capture is user-triggered and excludes password and editable field values.</string>
+    <string name="work_deterministic_button">Run deterministic workspace operation</string>
+    <string name="work_deterministic_description">Uses the exact registered Memo workspace capability and typed input. The private note is saved with source provenance and read-back verification; no model or external action is used.</string>
 </resources>
