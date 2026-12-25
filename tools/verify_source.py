@@ -968,55 +968,63 @@ for marker in (
 ):
     if marker not in agent_tools:
         fail(f"Work artifact adapter is not restricted to its exact source and private-write capability: {marker}")
+work_executor = (ROOT / "app/src/main/java/app/memo/android/ai/MemoWorkGraphExecution.kt").read_text()
+work_executor_core = (ROOT / "core/src/main/kotlin/app/memo/android/orchestration/WorkGraphExecutor.kt").read_text()
 for marker in (
     'launchSharedWorkStepExecution(',
-    'viewModel.launchAgentExecution(',
-    'executionHost.execute(',
-    'MemoExecutionProfile.WorkStep(',
-    'finishAgentRunDurably(',
-    'finishAgentWorkStepDurably(',
-    'startJobStep(freshJob.id, freshStep.id, runId)',
-    'executionRunId = workInvocationId',
-    'viewModel.snapshot.value.agentRuns.any { it.id == workInvocationId }',
-    'workflowNodeId',
-    'AgentWorkPlanPolicy.hasValidCheckpointProjection(job)',
-    'AgentWorkPlanPolicy.hasValidCheckpointProjection(freshJob)',
-    'AgentWorkPlanPolicy.matchesCheckpoint(step, workflowNode)',
-    'AgentWorkPlanPolicy.matchesCheckpoint(freshStep, workflowNode)',
-    'WorkGraphScheduler.Decision.Eligible',
-    'startWorkGraphExecution(freshJob.id, workflowNode.id, runId)',
-    'markWorkGraphNodeReadyDurably(freshJob.id, graphExecutionId, workflowNode.id)',
-    'prepareWorkGraphNodeDurably(',
-    'val exactNodeInput = buildString',
-    'conversationContext = executionContext',
-    'startWorkGraphNodeDurably(freshJob.id, graphExecutionId, workflowNode.id)',
-    'finishWorkGraphNodeDurably(',
-    'verifyWorkArtifactOutputDurably(',
-    'toolCapabilities = workflowNode.toolCapabilities',
-    'budget = budgetAllowance',
-    'AgentExecutionEventType.TOOL_FINISHED',
-    'val selectedModelId = if (modelId.startsWith("local:")) modelId else "local:$modelId"',
+    'viewModel.launchWorkGraphExecution(',
+    'MemoWorkGraphExecution(',
+    'WorkGraphCoordinatorResult.Completed',
+    'startWorkGraphExecution(freshJob.id, selectedNode.id, invocationId)',
+    'WorkGraphScheduler.next(job, probeJournal)',
+    'WorkflowParticipant.DETERMINISTIC',
+    'node.inputContract',
 ):
     if marker not in work_ui:
-        fail(f"Work local-model execution bypasses the shared durable engine contract: {marker}")
-helper_start = work_ui.index('private fun launchSharedWorkStepExecution(')
-helper_end = work_ui.index('@Composable\nfun SelfModelStudioScreen(', helper_start)
-if 'runtime.runPrompt(' in work_ui[helper_start:helper_end]:
-    fail("Work local-model execution must not bypass the shared AgentExecutionEngine")
-work_helper = work_ui[helper_start:helper_end]
-for before, after in (
-    ("startWorkGraphNodeDurably(", "executionHost.execute("),
-    ("val graphSettlement = if (finalResult.status == AgentRunStatus.FINISHED && finishError == null && settled.isSuccess && artifact != null)", "verifyWorkArtifactOutputDurably("),
-    ("verifyWorkArtifactOutputDurably(", "WorkNodeInvocationRecord.STATUS_SUCCEEDED"),
-):
-    if work_helper.index(before) >= work_helper.index(after):
-        fail(f"Work graph lifecycle ordering is unsafe: {before} must precede {after}")
+        fail(f"Work graph UI is not connected to the generic coordinator: {marker}")
 for marker in (
-    "This run was interrupted or its outcome is uncertain.",
-    "Inspect execution transcript",
+    'class WorkGraphExecutorRegistry',
+    'WorkGraphScheduler.next(job, journal)',
+    'store.prepare(job.id, journal.id, node.id, exactInput)',
+    'store.start(job.id, journal.id, node.id)',
+    'VerifiedWorkOutput.verifyObserved(',
+    'WorkNodeInvocationRecord.STATUS_NEEDS_REVIEW',
+    'No executor is registered for',
+    'This step requires the user',
 ):
-    if marker not in work_ui:
-        fail(f"Interrupted Work checkpoints must remain review-only: {marker}")
+    if marker not in work_executor_core:
+        fail(f"Generic Work coordinator safety contract is missing: {marker}")
+for marker in (
+    'LocalModelArtifactExecutor(',
+    'DeterministicWorkspaceExecutor(',
+    'MemoExecutionProfile.WorkStep(',
+    'verifyWorkArtifactOutputDurably(',
+    'buildDeterministicWorkAdapter(',
+    'AgentToolSchemaValidator.validate(',
+    'ensureWorkGraphAgentRunDurably(',
+    'finishAgentRunDurably(',
+):
+    if marker not in work_executor:
+        fail(f"Memo runtime executor registration is incomplete: {marker}")
+for marker in (
+    'fun buildDeterministicWorkAdapter(',
+    '"workspace.save_note" -> SaveNoteAdapter(viewModel)',
+):
+    if marker not in agent_tools:
+        fail(f"Deterministic workspace operation is not resolved through the trusted adapter: {marker}")
+if 'runtime.runPrompt(' in work_ui:
+    fail("Work local-model execution must not bypass the shared AgentExecutionEngine")
+work_executor_tests = (ROOT / "core/src/test/kotlin/app/memo/android/orchestration/WorkGraphExecutorTest.kt").read_text()
+for marker in (
+    'coordinatorRunsDagInDependencyOrderAndPersistsEveryBoundary',
+    'missingExecutorAndUnavailableRuntimeAreHonestBlockedWithoutDispatch',
+    'manualUserCheckpointIsNeverSentToAnAutomatedExecutor',
+    'outputDigestMismatchCannotBecomeSucceeded',
+    'preparedInvocationIsReviewOnlyAndNeverReplayed',
+    'duplicateRuntimeRegistrationFailsClosed',
+):
+    if marker not in work_executor_tests:
+        fail(f"Generic Work coordinator regression coverage is missing: {marker}")
 print("PASS: Talk and Work use one app-owned execution host, durable event journal and review-only completion boundary")
 
 for marker in (
