@@ -1008,7 +1008,7 @@ for marker in (
         fail(f"Memo runtime executor registration is incomplete: {marker}")
 for marker in (
     'fun buildDeterministicWorkAdapter(',
-    '"workspace.save_note" -> SaveNoteAdapter(viewModel)',
+    '"workspace.save_note" -> SaveNoteAdapter(viewModel, sourceConversationId, sourceMessageId)',
 ):
     if marker not in agent_tools:
         fail(f"Deterministic workspace operation is not resolved through the trusted adapter: {marker}")
