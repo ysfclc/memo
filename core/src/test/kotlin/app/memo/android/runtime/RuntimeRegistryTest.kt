@@ -50,6 +50,19 @@ class RuntimeRegistryTest {
         assertFalse(registry.can("app.jobs", "approval.approve_exact"))
     }
 
+    @Test fun fixtureApiIsSeparateAndWritesRequireApproval() {
+        val registry = RuntimeRegistry()
+        val runtime = registry.resolve("runtime.android.app_api")!!
+        assertEquals(RuntimeKind.EXTERNAL_ANDROID, runtime.kind)
+        val read = runtime.capabilities.single { it.id == "android.fixture.read_record" }
+        val write = runtime.capabilities.single { it.id == "android.fixture.create_record" }
+        assertFalse(read.requiresUserApproval)
+        assertFalse(read.externalSideEffect)
+        assertTrue(write.requiresUserApproval)
+        assertTrue(write.externalSideEffect)
+        assertFalse(registry.can("runtime.android.accessibility", write.id))
+    }
+
     @Test fun externalAndroidControlIsSeparateAndSensitiveActionsRequireApproval() {
         val registry = RuntimeRegistry()
         val runtime = registry.resolve("runtime.android.accessibility")

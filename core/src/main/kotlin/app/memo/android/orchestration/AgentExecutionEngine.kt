@@ -76,6 +76,9 @@ interface AgentCapabilityAdapter {
     fun isAvailable(): Boolean
     fun approvalFailure(arguments: JSONObject): String? = null
     fun approvalEnvelope(arguments: JSONObject): AgentApprovalEnvelope? = null
+    /** Invocation-aware envelope hook for capabilities whose exact approval must bind the engine-generated idempotency key. */
+    fun approvalEnvelope(arguments: JSONObject, invocation: AgentToolInvocation): AgentApprovalEnvelope? =
+        approvalEnvelope(arguments)
     suspend fun invokeApproved(
         arguments: JSONObject,
         invocation: AgentToolInvocation,
@@ -289,7 +292,7 @@ class AgentExecutionEngine(
                         val callId = UUID.randomUUID().toString()
                         val invocation = AgentToolInvocation(runId, callId, runId + ":" + callId)
                         val grant = if (approvalRequired) {
-                            val envelope = adapter.approvalEnvelope(decision.arguments)
+                            val envelope = adapter.approvalEnvelope(decision.arguments, invocation)
                             val envelopeValid = envelope != null &&
                                 envelope.runtimeId == definition.runtimeId &&
                                 envelope.capabilityId == definition.id &&
