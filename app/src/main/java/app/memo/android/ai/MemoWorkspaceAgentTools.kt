@@ -1095,7 +1095,8 @@ object MemoWorkspaceAgentTools {
                     metadata.optString("contentDigest") == digest &&
                         (sourceConversationId.isBlank() ||
                             (metadata.optString("sourceConversationId") == sourceConversationId &&
-                                metadata.optString("sourceMessageId") == sourceMessageId))
+                                metadata.optString("sourceMessageId") == sourceMessageId &&
+                                metadata.optString("sourceExcerptDigest") == sourceExcerptDigest()))
                 }.getOrDefault(false)
             }
             if (existing != null) {
@@ -1115,6 +1116,7 @@ object MemoWorkspaceAgentTools {
                 .put("callId", invocation.callId)
                 .put("sourceConversationId", sourceConversationId)
                 .put("sourceMessageId", sourceMessageId)
+                .put("sourceExcerptDigest", sourceExcerptDigest())
                 .put("reviewStatus", "DRAFT")
                 .toString()
             val note = EvidenceRecord(
@@ -1151,11 +1153,21 @@ object MemoWorkspaceAgentTools {
             )
         }
 
+        private fun sourceExcerptDigest(): String {
+            if (sourceConversationId.isBlank() || sourceMessageId.isBlank()) return ""
+            val message = viewModel.snapshot.value.conversations
+                .firstOrNull { it.id == sourceConversationId }
+                ?.messages?.firstOrNull { it.id == sourceMessageId && it.role == "USER" }
+                ?: return ""
+            return sha256(message.content.take(2_000))
+        }
+
         private fun metadataMatches(note: EvidenceRecord, conversationId: String, messageId: String): Boolean =
             runCatching {
                 val metadata = JSONObject(note.metadata)
                 metadata.optString("sourceConversationId") == conversationId &&
-                    metadata.optString("sourceMessageId") == messageId
+                    metadata.optString("sourceMessageId") == messageId &&
+                    metadata.optString("sourceExcerptDigest") == sourceExcerptDigest()
             }.getOrDefault(false)
 
         override suspend fun verifyPostcondition(
