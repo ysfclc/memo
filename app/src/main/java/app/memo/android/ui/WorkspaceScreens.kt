@@ -2736,9 +2736,9 @@ private fun JobCard(
                                 onRunWithModel(step.id, "")
                             }, modifier = Modifier.fillMaxWidth().padding(start = 32.dp)) {
                                 Icon(Icons.Rounded.PlayArrow, null); Spacer(Modifier.width(6.dp))
-                                Text(if (modelRunning) "Work executor busy" else "Run deterministic workspace operation", maxLines = 2)
+                                Text(if (modelRunning) "Work executor busy" else stringResource(R.string.work_deterministic_button), maxLines = 2)
                             }
-                            Text("Uses the exact registered Memo workspace capability and typed input. The private note is saved with source provenance and read-back verification; no model or external action is used.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 32.dp))
+                            Text(stringResource(R.string.work_deterministic_description), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 32.dp))
                         }
                         isNext && step.checkpointKind == "LOCAL_MODEL" -> {
                             if (localModel == null) {
