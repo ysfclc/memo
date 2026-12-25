@@ -179,7 +179,7 @@ private class LocalModelArtifactExecutor(
                 }
             )
         } catch (error: Throwable) {
-            if (createdRun) viewModel.closeUnfinishedAgentRunDurably(runId)
+            if (createdRun) viewModel.closeWorkGraphAgentRunDurably(runId)
             throw error
         }
         val finishError = viewModel.finishAgentRunDurably(
