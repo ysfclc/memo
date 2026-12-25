@@ -1354,28 +1354,41 @@ fun WorkWorkspaceScreen(
     var followUpSource by remember { mutableStateOf<EntityRecord?>(null) }
     var showRelationEditor by remember { mutableStateOf(false) }
     LaunchedEffect(initialSection) { section = initialSection }
-    val entityById = snapshot.entities.associateBy { it.id }
-    val pending = snapshot.entities.filter { it.reviewStatus == "PROPOSED" }
-    val visibleEntities = snapshot.entities.filter { entity ->
+    val entityById = remember(snapshot.entities) { snapshot.entities.associateBy { it.id } }
+    val sourceTitles = remember(snapshot.conversations) { snapshot.conversations.associate { it.id to it.title } }
+    val relationshipCounts = remember(snapshot.relationships) {
+        buildMap<String, Int> {
+            snapshot.relationships.forEach { relation ->
+                put(relation.fromEntityId, (get(relation.fromEntityId) ?: 0) + 1)
+                if (relation.toEntityId != relation.fromEntityId) put(relation.toEntityId, (get(relation.toEntityId) ?: 0) + 1)
+            }
+        }
+    }
+    val pending = remember(snapshot.entities) { snapshot.entities.filter { it.reviewStatus == "PROPOSED" } }
+    val activeCount = remember(snapshot.entities) { snapshot.entities.count { it.reviewStatus !in setOf("REJECTED", "MERGED") } }
+    val visibleEntities = remember(snapshot.entities, section, search) { snapshot.entities.filter { entity ->
         val inSection = when (section) {
             "ENTITIES" -> entity.reviewStatus !in setOf("REJECTED", "MERGED")
             "ARCHIVE" -> entity.reviewStatus in setOf("REJECTED", "MERGED")
             else -> false
         }
         inSection && (search.isBlank() || entity.title.contains(search, true) || entity.type.contains(search, true) || entity.description.contains(search, true))
-    }.sortedWith(compareBy<EntityRecord> { if (it.reviewStatus == "PROPOSED") 0 else 1 }.thenByDescending { it.updatedAt })
+    }.sortedWith(compareBy<EntityRecord> { if (it.reviewStatus == "PROPOSED") 0 else 1 }.thenByDescending { it.updatedAt }) }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+    LazyColumn(Modifier.fillMaxSize()) {
+        item {
         Column(Modifier.padding(horizontal = MemoTokens.Spacing.pageMargin, vertical = MemoTokens.Spacing.md), verticalArrangement = Arrangement.spacedBy(MemoTokens.Spacing.sm)) {
             MemoPageHeader(title = "Work", eyebrow = "MEMO / WORK", description = "Conversations become projects, tasks, decisions and linked knowledge. Every proposal keeps its source.")
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(selected = section == "TODAY", onClick = { section = "TODAY"; onSectionChanged("TODAY") }, label = { Text("Today") })
-                FilterChip(selected = section == "ENTITIES", onClick = { section = "ENTITIES"; onSectionChanged("ENTITIES") }, label = { Text("Entities · ${snapshot.entities.count { it.reviewStatus !in setOf("REJECTED", "MERGED") }}") })
-                FilterChip(selected = section == "ARCHIVE", onClick = { section = "ARCHIVE"; onSectionChanged("ARCHIVE") }, label = { Text("Archive · ${snapshot.entities.count { it.reviewStatus in setOf("REJECTED", "MERGED") }}") })
+                FilterChip(selected = section == "ENTITIES", onClick = { section = "ENTITIES"; onSectionChanged("ENTITIES") }, label = { Text("Entities · $activeCount") })
+                FilterChip(selected = section == "ARCHIVE", onClick = { section = "ARCHIVE"; onSectionChanged("ARCHIVE") }, label = { Text("Archive · ${snapshot.entities.size - activeCount}") })
                 FilterChip(selected = section == "JOBS", onClick = { section = "JOBS"; onSectionChanged("JOBS") }, label = { Text("Plans · ${snapshot.jobs.size}") })
             }
         }
+        }
         if (section == "TODAY") {
+            item {
             TodayWorkScreen(
                 snapshot = snapshot,
                 onSetTaskPriority = viewModel::setTaskTodayPriority,
@@ -1384,7 +1397,9 @@ fun WorkWorkspaceScreen(
                 onOpenEvidence = onOpenEvidence,
                 onOpenEntity = { selectedEntity = it }
             )
+            }
         } else if (section != "JOBS") {
+            item {
             Row(Modifier.padding(horizontal = MemoTokens.Spacing.pageMargin), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = search, onValueChange = { search = it }, modifier = Modifier.weight(1f),
@@ -1411,18 +1426,21 @@ fun WorkWorkspaceScreen(
                     )
                 }
             }
+            }
             if (visibleEntities.isEmpty()) {
+                item {
                 EmptyState(
                     if (section == "ARCHIVE") "Nothing in the archive" else if (search.isBlank()) "Your work graph is empty" else "No matching entities",
                     if (section == "ARCHIVE") "Rejected proposals and merged source records are retained here so you can inspect their history." else "Create an entity manually, or open an AI conversation and run Extract outcomes. Candidate entities are source-checked and remain proposals until you approve them."
                 )
+                }
             } else {
-                Column(Modifier.fillMaxWidth().padding(horizontal = MemoTokens.Spacing.pageMargin, vertical = MemoTokens.Spacing.sm), verticalArrangement = Arrangement.spacedBy(MemoTokens.Spacing.sm)) {
-                    visibleEntities.forEach { entity ->
+                items(visibleEntities, key = { it.id }) { entity ->
+                    Box(Modifier.fillMaxWidth().padding(horizontal = MemoTokens.Spacing.pageMargin, vertical = MemoTokens.Spacing.xs)) {
                         EntityCard(
                             entity = entity,
-                            relationshipCount = snapshot.relationships.count { it.fromEntityId == entity.id || it.toEntityId == entity.id },
-                            sourceTitle = snapshot.conversations.firstOrNull { it.id == entity.sourceConversationId }?.title,
+                            relationshipCount = relationshipCounts[entity.id] ?: 0,
+                            sourceTitle = sourceTitles[entity.sourceConversationId],
                             onOpen = { selectedEntity = entity },
                             onApprove = { viewModel.setEntityReviewStatus(entity.id, "APPROVED"); onShowMessage("Approved ${entity.title}.") },
                             onReject = { viewModel.setEntityReviewStatus(entity.id, "REJECTED"); onShowMessage("Rejected ${entity.title}.") }
@@ -1431,6 +1449,7 @@ fun WorkWorkspaceScreen(
                 }
             }
         } else {
+            item {
             if (snapshot.jobs.isEmpty()) {
                 EmptyState("No plans yet", "Action-oriented requests become editable plans here. Review each checkpoint and its requirements before starting; completed work needs a real outcome and evidence.")
             } else {
@@ -1497,6 +1516,7 @@ fun WorkWorkspaceScreen(
                         )
                     }
                 }
+            }
             }
         }
     }

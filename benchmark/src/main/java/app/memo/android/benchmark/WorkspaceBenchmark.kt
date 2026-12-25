@@ -60,12 +60,18 @@ class WorkspaceBenchmark {
         device.waitForIdle()
     }
     @Test fun workOpenScroll() = journey("workOpenScroll") {
-        check(device.wait(Until.hasObject(By.text("Work")), 5000))
-        device.findObject(By.text("Work")).click()
+        val work = device.wait(Until.findObject(By.text("Work")), 5000) ?: error("Work tab missing")
+        work.click()
+        val entities = device.wait(Until.findObject(By.textContains("Entities ·")), 5000)
+            ?: error("Work entities tab missing")
+        entities.click()
+        check(device.wait(Until.hasObject(By.text("Find entities")), 10000)) { "Entity search field missing" }
         device.waitForIdle()
-        device.swipe(device.displayWidth / 2, device.displayHeight * 4 / 5,
-            device.displayWidth / 2, device.displayHeight / 3, 20)
-        device.waitForIdle()
+        repeat(3) {
+            device.swipe(device.displayWidth / 2, device.displayHeight * 4 / 5,
+                device.displayWidth / 2, device.displayHeight / 3, 20)
+            device.waitForIdle()
+        }
     }
     @Test fun studioOpen() = journey("studioOpen") {
         val studio = device.wait(Until.findObject(By.text("Studio")), 5000)
