@@ -30,7 +30,7 @@ class EncryptedVault(context: Context) {
     private val alias = "synthos_fieldwork_vault_v1"
     private val aad = "Memo-Android:v1".toByteArray(Charsets.UTF_8)
 
-    suspend fun read(): AppSnapshot? = mutex.withLock {
+    suspend fun read(): AppSnapshot? = MemoPerf.suspendSection("memo.vault.restore") { mutex.withLock {
         val canonicalBase = atomicFile.baseFile
         if (canonicalBase.exists() || File(canonicalBase.path + ".bak").exists()) {
             return@withLock readCanonicalFile()
@@ -58,6 +58,8 @@ class EncryptedVault(context: Context) {
                 "The legacy Memo vault has an unknown format. It was not changed; recovery is required."
             )
         }
+    }
+
     }
 
     suspend fun write(snapshot: AppSnapshot) = mutex.withLock {

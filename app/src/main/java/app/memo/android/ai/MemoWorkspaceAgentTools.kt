@@ -182,6 +182,24 @@ object MemoWorkspaceAgentTools {
     }
 
     /**
+     * Resolve the first deterministic Work operation through the same trusted adapter used by Talk.
+     * The caller still supplies typed arguments and independently verifies the persisted result.
+     */
+    fun buildDeterministicWorkAdapter(
+        viewModel: MemoWorkspaceViewModel,
+        runtimeId: String,
+        capabilityId: String,
+        sourceConversationId: String,
+        sourceMessageId: String
+    ): AgentCapabilityAdapter? {
+        if (runtimeId != "app.workspace" || sourceConversationId.isBlank() || sourceMessageId.isBlank()) return null
+        return when (capabilityId) {
+            "workspace.save_note" -> SaveNoteAdapter(viewModel, sourceConversationId, sourceMessageId)
+            else -> null
+        }
+    }
+
+    /**
      * Build the Work node's callable tool set from its explicit cross-runtime grants.
      * The intelligence provider is selected separately; an ungranted adapter is never exposed.
      * Only the exact workspace and read-only browser adapters in workStepToolGrants are supported.
@@ -1045,7 +1063,9 @@ object MemoWorkspaceAgentTools {
     }
 
     private class SaveNoteAdapter(
-        private val viewModel: MemoWorkspaceViewModel
+        private val viewModel: MemoWorkspaceViewModel,
+        private val sourceConversationId: String = "",
+        private val sourceMessageId: String = ""
     ) : AgentCapabilityAdapter {
         override val definition = AgentToolDefinition(
             id = "workspace.save_note",
@@ -1056,7 +1076,10 @@ object MemoWorkspaceAgentTools {
         )
 
         override fun isAvailable(): Boolean =
-            viewModel.vaultReady.value && viewModel.vaultError.value == null
+            viewModel.vaultReady.value && viewModel.vaultError.value == null &&
+                (sourceConversationId.isBlank() || viewModel.snapshot.value.conversations
+                    .firstOrNull { it.id == sourceConversationId }
+                    ?.messages?.any { it.id == sourceMessageId && it.role == "USER" } == true)
 
         override suspend fun invoke(arguments: JSONObject, invocation: AgentToolInvocation): AgentToolResult {
             check(isAvailable()) { "The encrypted Memo workspace is unavailable." }
@@ -1067,7 +1090,14 @@ object MemoWorkspaceAgentTools {
             val digest = sha256("$title\n$content")
             val existing = viewModel.snapshot.value.evidence.firstOrNull { record ->
                 if (record.kind != "AGENT_NOTE") return@firstOrNull false
-                runCatching { JSONObject(record.metadata).optString("contentDigest") == digest }.getOrDefault(false)
+                runCatching {
+                    val metadata = JSONObject(record.metadata)
+                    metadata.optString("contentDigest") == digest &&
+                        (sourceConversationId.isBlank() ||
+                            (metadata.optString("sourceConversationId") == sourceConversationId &&
+                                metadata.optString("sourceMessageId") == sourceMessageId &&
+                                metadata.optString("sourceExcerptDigest") == sourceExcerptDigest()))
+                }.getOrDefault(false)
             }
             if (existing != null) {
                 return AgentToolResult(
@@ -1084,6 +1114,9 @@ object MemoWorkspaceAgentTools {
                 .put("idempotencyKey", invocation.idempotencyKey)
                 .put("runId", invocation.runId)
                 .put("callId", invocation.callId)
+                .put("sourceConversationId", sourceConversationId)
+                .put("sourceMessageId", sourceMessageId)
+                .put("sourceExcerptDigest", sourceExcerptDigest())
                 .put("reviewStatus", "DRAFT")
                 .toString()
             val note = EvidenceRecord(
@@ -1120,6 +1153,23 @@ object MemoWorkspaceAgentTools {
             )
         }
 
+        private fun sourceExcerptDigest(): String {
+            if (sourceConversationId.isBlank() || sourceMessageId.isBlank()) return ""
+            val message = viewModel.snapshot.value.conversations
+                .firstOrNull { it.id == sourceConversationId }
+                ?.messages?.firstOrNull { it.id == sourceMessageId && it.role == "USER" }
+                ?: return ""
+            return sha256(message.content.take(2_000))
+        }
+
+        private fun metadataMatches(note: EvidenceRecord, conversationId: String, messageId: String): Boolean =
+            runCatching {
+                val metadata = JSONObject(note.metadata)
+                metadata.optString("sourceConversationId") == conversationId &&
+                    metadata.optString("sourceMessageId") == messageId &&
+                    metadata.optString("sourceExcerptDigest") == sourceExcerptDigest()
+            }.getOrDefault(false)
+
         override suspend fun verifyPostcondition(
             arguments: JSONObject,
             invocation: AgentToolInvocation,
@@ -1134,7 +1184,8 @@ object MemoWorkspaceAgentTools {
                 runCatching { JSONObject(it.metadata).optString("contentDigest") == expectedDigest }.getOrDefault(false)
             } == true
             val verified = isAvailable() && id.isNotBlank() && note != null && note.title == title &&
-                note.content == content && digestMatches
+                note.content == content && digestMatches &&
+                (sourceConversationId.isBlank() || metadataMatches(note, sourceConversationId, sourceMessageId))
             return AgentToolPostconditionVerification(
                 verified = verified,
                 description = if (verified) "The exact note title, content and digest were read back from the encrypted workspace." else "The saved note could not be read back with matching title/content/digest.",
