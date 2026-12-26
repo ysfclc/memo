@@ -1,0 +1,87 @@
+name: Publish Memo Android prerelease APK
+
+'on':
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/publish-apk-prerelease.yml'
+  workflow_dispatch:
+    inputs:
+      source_run_id:
+        description: Successful build run containing Memo-Android-APKs
+        required: true
+        default: '51865052386'
+      source_sha:
+        description: Source commit for the release tag
+        required: true
+        default: '63cf1968f42c24aefd3a7ed644821ce10c1f72aa'
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SOURCE_RUN_ID: ${{ github.event.inputs.source_run_id || '51865052386' }}
+      SOURCE_SHA: ${{ github.event.inputs.source_sha || '63cf1968f42c24aefd3a7ed644821ce10c1f72aa' }}
+      EXPECTED_SHA256: '16c323c0d16422a2a859fb40a529da43f50f232560c908865b900b6f1a1e5c71'
+      RELEASE_TAG: memo-android-prerelease-2026-12-26
+    steps:
+      - name: Download the exact successful build artifact
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/memo-apks"
+          gh run download "$SOURCE_RUN_ID" --repo "$GITHUB_REPOSITORY" --name Memo-Android-APKs --dir "$RUNNER_TEMP/memo-apks"
+          APK="$RUNNER_TEMP/memo-apks/Memo-Android-release.apk"
+          test -s "$APK"
+          ACTUAL_SHA="$(sha256sum "$APK" | awk '{print $1}')"
+          test "$ACTUAL_SHA" = "$EXPECTED_SHA256"
+          echo "APK_PATH=$APK" >> "$GITHUB_ENV"
+          echo "APK_SIZE=$(stat -c '%s' "$APK")" >> "$GITHUB_ENV"
+          echo "APK_SHA=$ACTUAL_SHA" >> "$GITHUB_ENV"
+
+      - name: Create prerelease and upload the standalone APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh release create "$RELEASE_TAG" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$SOURCE_SHA" \
+            --prerelease \
+            --title "Memo Android prerelease — 2026-12-26" \
+            --notes "Standalone signed Android release APK for direct installation.\n\nSource commit: $SOURCE_SHA\nBuild run: $SOURCE_RUN_ID\nSHA-256: $EXPECTED_SHA256"
+          gh release upload "$RELEASE_TAG" "$APK_PATH#Memo-Android-release.apk" --repo "$GITHUB_REPOSITORY"
+
+      - name: Verify the public direct-download asset
+        shell: bash
+        run: |
+          set -euo pipefail
+          API="repos/$GITHUB_REPOSITORY/releases/tags/$RELEASE_TAG"
+          ASSET="$(gh api "$API" --jq '.assets[] | select(.name == "Memo-Android-release.apk")')"
+          test -n "$ASSET"
+          ASSET_URL="$(printf '%s' "$ASSET" | jq -r '.browser_download_url')"
+          ASSET_SIZE="$(printf '%s' "$ASSET" | jq -r '.size')"
+          ASSET_TYPE="$(printf '%s' "$ASSET" | jq -r '.content_type')"
+          test "$ASSET_SIZE" = "$APK_SIZE"
+          curl --fail --location --silent --show-error "$ASSET_URL" --output "$RUNNER_TEMP/Memo-Android-release.downloaded.apk"
+          DOWNLOADED_SHA="$(sha256sum "$RUNNER_TEMP/Memo-Android-release.downloaded.apk" | awk '{print $1}')"
+          DOWNLOADED_SIZE="$(stat -c '%s' "$RUNNER_TEMP/Memo-Android-release.downloaded.apk")"
+          test "$DOWNLOADED_SHA" = "$EXPECTED_SHA256"
+          test "$DOWNLOADED_SIZE" = "$APK_SIZE"
+          {
+            echo '## Memo Android direct APK prerelease'
+            echo
+            echo "- Direct URL: $ASSET_URL"
+            echo "- Asset: Memo-Android-release.apk"
+            echo "- Size: $ASSET_SIZE bytes"
+            echo "- GitHub asset content type: $ASSET_TYPE"
+            echo "- SHA-256: $DOWNLOADED_SHA"
+            echo "- Source run: $SOURCE_RUN_ID"
+            echo "- Source commit: $SOURCE_SHA"
+            echo '- Verification: downloaded release asset size and SHA-256 match the signed source APK.'
+          } >> "$GITHUB_STEP_SUMMARY"
