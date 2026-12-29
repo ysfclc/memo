@@ -884,11 +884,13 @@ jobs:
           DELIVERY="$RUNNER_TEMP/memo-delivery"
           rm -rf "$DELIVERY"
           mkdir -p "$DELIVERY"
-          APK='app/build/outputs/apk/debug/app-x86_64-debug.apk'
-          RELEASE_APK='app/build/outputs/apk/release/app-x86_64-release.apk'
-          test -s "$APK" && test -s "$RELEASE_APK"
-          cp "$APK" "$DELIVERY/Memo-Android-debug-x86_64-ci-signed.apk"
-          cp "$RELEASE_APK" "$DELIVERY/Memo-Android-release-x86_64-ci-signed.apk"
+          DEBUG_X86_APK='app/build/outputs/apk/debug/app-x86_64-debug.apk'
+          RELEASE_X86_APK='app/build/outputs/apk/release/app-x86_64-release.apk'
+          RELEASE_ARM64_APK='app/build/outputs/apk/release/app-arm64-v8a-release.apk'
+          test -s "$DEBUG_X86_APK" && test -s "$RELEASE_X86_APK" && test -s "$RELEASE_ARM64_APK"
+          cp "$DEBUG_X86_APK" "$DELIVERY/Memo-Android-debug-x86_64-ci-signed.apk"
+          cp "$RELEASE_X86_APK" "$DELIVERY/Memo-Android-release-x86_64-ci-signed.apk"
+          cp "$RELEASE_ARM64_APK" "$DELIVERY/Memo-Android-release-arm64-ci-signed.apk"
           cp "$RUNNER_TEMP/Memo-Source-SHA256.txt" "$DELIVERY/Memo-Source-Archive-SHA256.txt"
 
           REPO_ZIP="$DELIVERY/Memo-Android-Integrated-Repository.zip"
@@ -898,7 +900,7 @@ jobs:
                '*/.externalNativeBuild/*' '*/captures/*' '*/.venv/*' '*/venv/*' \
                '*/local.properties' '*/.env' '*/.env.*' '*/.jks' '*/.keystore' \
                '*/.p12' '*/.pfx' '*/.pem' '*/.key' '*/delivery/*'
-          (cd "$DELIVERY" && sha256sum Memo-Android-debug-x86_64-ci-signed.apk Memo-Android-release-x86_64-ci-signed.apk Memo-Android-Integrated-Repository.zip Memo-Source-Archive-SHA256.txt > SHA256SUMS.txt)
+          (cd "$DELIVERY" && sha256sum Memo-Android-debug-x86_64-ci-signed.apk Memo-Android-release-x86_64-ci-signed.apk Memo-Android-release-arm64-ci-signed.apk Memo-Android-Integrated-Repository.zip Memo-Source-Archive-SHA256.txt > SHA256SUMS.txt)
           echo "Prepared APK and full integrated repository snapshot." | tee -a "$MEMO_BUILD_LOG"
 
       - name: Upload CI-signed APK variants for isolated re-signing
@@ -909,6 +911,7 @@ jobs:
           path: |
             ${{ runner.temp }}/memo-delivery/Memo-Android-debug-x86_64-ci-signed.apk
             ${{ runner.temp }}/memo-delivery/Memo-Android-release-x86_64-ci-signed.apk
+            ${{ runner.temp }}/memo-delivery/Memo-Android-release-arm64-ci-signed.apk
             ${{ runner.temp }}/memo-delivery/Memo-Source-Archive-SHA256.txt
           if-no-files-found: error
           compression-level: 0
