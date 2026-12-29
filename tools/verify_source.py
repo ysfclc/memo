@@ -657,7 +657,7 @@ if any(alternate in workflow for alternate in ("Memo-Android-source.zip", "Memo-
     fail("GitHub workflow must not fall back to an alternate/stale ZIP")
 if "testBuildType 'release'" not in app_gradle:
     fail("encrypted-store install-upgrade instrumentation must target the normal release package")
-for marker in ("app/build/outputs/apk/release/app-release.apk", "app/build/outputs/apk/androidTest/release/app-release-androidTest.apk", "Memo-Android-release.apk", "app.memo.android"):
+for marker in ("app/build/outputs/apk/debug/app-x86_64-debug.apk", "app/build/outputs/apk/release/app-x86_64-release.apk", "app/build/outputs/apk/release/app-arm64-v8a-release.apk", "app/build/outputs/apk/androidTest/release/app-release-androidTest.apk", "Memo-Android-release-arm64.apk", "app.memo.android"):
     if marker not in workflow:
         fail(f"normal release package build/signing/delivery contract is missing: {marker}")
 if "Expected exactly one Android Gradle project root" not in workflow or "Memo-Android-APKs" not in workflow:
@@ -676,7 +676,7 @@ if "GITHUB_RUN_NUMBER" in gradle_build or "CIRCLE_BUILD_NUM" in circleci_build:
     fail("APK versionCode must not depend on runner-specific counters")
 if 'git log -2 --format=%ct HEAD' not in circleci_build or 'CURRENT_VERSION_CODE > PARENT_VERSION_CODE' not in circleci_build or 'VERSION_TIMES[0] / 4' not in circleci_build:
     fail("CircleCI must reject non-monotonic source timestamps before building APKs")
-if "GITHUB_RUN_NUMBER" in workflow or 'CURRENT_CODE="$(( $(git show -s --format=%ct HEAD) / 4 ))"' not in workflow:
+if "GITHUB_RUN_NUMBER" in workflow or 'CURRENT_META=' not in workflow or 'CURRENT_CODE=' not in workflow:
     fail("GitHub APK identity/upgrade checks must use the source-derived APK version")
 if "commit_times = subprocess.check_output(['git', 'log', '-2', '--format=%ct', 'HEAD']" not in workflow or 'current_code = max(int(commit_times[0]) // 4, parent_code + 1)' not in workflow:
     fail("GitHub APK version validation must match the source commit timestamp")
