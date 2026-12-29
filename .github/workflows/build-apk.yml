@@ -1030,12 +1030,12 @@ jobs:
           SIGNED_DEBUG="$DELIVERY/Memo-Android-debug.apk"
           SIGNED_RELEASE="$DELIVERY/Memo-Android-release.apk"
           test -s "$INPUT_DEBUG" && test -s "$INPUT_RELEASE" && test -s "$SOURCE_SHA"
-          NATIVE_ABIS="$(unzip -Z1 "$INPUT_RELEASE" | awk -F/ '$1 == "lib" && NF >= 3 && $3 ~ /\\.so$/ { print $2 }' | sort -u)"
-          if [[ -n "$NATIVE_ABIS" && "$NATIVE_ABIS" != "arm64-v8a" ]]; then
-            echo "::error::Release APK contains non-arm64 native libraries: $NATIVE_ABIS"
+          NATIVE_ABIS="$(unzip -Z1 "$INPUT_RELEASE" | awk -F/ '$1 == "lib" && NF >= 3 && substr($3, length($3)-2) == ".so" { print $2 }' | sort -u)"
+          [[ "$NATIVE_ABIS" == "arm64-v8a" ]] || {
+            echo "::error::Expected arm64-v8a native libraries only; found: ${NATIVE_ABIS:-none}"
             exit 1
-          fi
-          echo "Release native ABIs: ${NATIVE_ABIS:-none}"
+          }
+          echo "Verified release native ABI: $NATIVE_ABIS"
           printf '%s' "$MEMO_UPLOAD_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
           test -s "$KEYSTORE"
           trap 'rm -f "$KEYSTORE" "$ALIGNED_DEBUG" "$ALIGNED_RELEASE"' EXIT
