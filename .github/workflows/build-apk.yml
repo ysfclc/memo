@@ -574,7 +574,7 @@ jobs:
         run: |
           set -euo pipefail
           cd "$MEMO_PROJECT_DIR"
-          APK="$MEMO_PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk"
+          APK="$MEMO_PROJECT_DIR/app/build/outputs/apk/debug/app-x86_64-debug.apk"
           AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
           APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
           test -s "$APK" || { echo '::error::Debug APK was not produced.'; exit 1; }
@@ -603,6 +603,8 @@ jobs:
           mapfile -t VERSION_PARTS <<< "$VERSION_FIELDS"
           BADGING="$("$AAPT" dump badging "$APK")"
           PACKAGE_LINE="$(printf '%s\n' "$BADGING" | grep -m1 '^package:')"
+          DEBUG_NATIVE_LINE="$(printf '%s\n' "$BADGING" | grep -m1 '^native-code:' || true)"
+          [[ "$DEBUG_NATIVE_LINE" == "native-code: 'x86_64'" ]] || { echo '::error::Debug APK must contain only x86_64 native code.'; printf '%s\n' "$DEBUG_NATIVE_LINE"; exit 1; }
           if [[ "$PACKAGE_LINE" != *"name='app.memo.android.debug'"* ]]; then
             echo '::error::APK application ID changed; expected app.memo.android.debug.'
             printf '%s\n' "$PACKAGE_LINE"
@@ -612,10 +614,12 @@ jobs:
           [[ "$PACKAGE_LINE" == *"versionName='${VERSION_PARTS[1]}-debug'"* ]] || { echo '::error::Debug APK versionName differs from source.'; exit 1; }
           "$APKSIGNER" verify --verbose "$APK" 2>&1 | tee -a "$MEMO_BUILD_LOG"
 
-          RELEASE_APK="$MEMO_PROJECT_DIR/app/build/outputs/apk/release/app-release.apk"
+          RELEASE_APK="$MEMO_PROJECT_DIR/app/build/outputs/apk/release/app-x86_64-release.apk"
           test -s "$RELEASE_APK" || { echo '::error::Release APK was not produced.'; exit 1; }
           RELEASE_BADGING="$("$AAPT" dump badging "$RELEASE_APK")"
           RELEASE_PACKAGE_LINE="$(printf '%s\n' "$RELEASE_BADGING" | grep -m1 '^package:')"
+          RELEASE_NATIVE_LINE="$(printf '%s\n' "$RELEASE_BADGING" | grep -m1 '^native-code:' || true)"
+          [[ "$RELEASE_NATIVE_LINE" == "native-code: 'x86_64'" ]] || { echo '::error::Release emulator APK must contain only x86_64 native code.'; printf '%s\n' "$RELEASE_NATIVE_LINE"; exit 1; }
           [[ "$RELEASE_PACKAGE_LINE" == *"name='app.memo.android'"* ]] || {
             echo '::error::Release APK must use the normal app.memo.android application ID.'
             printf '%s\n' "$RELEASE_PACKAGE_LINE"
@@ -624,6 +628,19 @@ jobs:
           [[ "$RELEASE_PACKAGE_LINE" == *"versionCode='${VERSION_PARTS[0]}'"* ]] || { echo '::error::Release APK versionCode differs from source.'; exit 1; }
           [[ "$RELEASE_PACKAGE_LINE" == *"versionName='${VERSION_PARTS[1]}'"* ]] || { echo '::error::Release APK versionName differs from source.'; exit 1; }
           "$APKSIGNER" verify --verbose "$RELEASE_APK" 2>&1 | tee -a "$MEMO_BUILD_LOG"
+          ARM64_APK="$MEMO_PROJECT_DIR/app/build/outputs/apk/release/app-arm64-v8a-release.apk"
+          test -s "$ARM64_APK" || { echo '::error::arm64-v8a release split was not produced.'; exit 1; }
+          ARM64_BADGING="$("$AAPT" dump badging "$ARM64_APK")"
+          ARM64_PACKAGE_LINE="$(printf '%s\n' "$ARM64_BADGING" | grep -m1 '^package:')"
+          ARM64_NATIVE_LINE="$(printf '%s\n' "$ARM64_BADGING" | grep -m1 '^native-code:' || true)"
+          [[ "$ARM64_PACKAGE_LINE" == *"name='app.memo.android'"* ]] || { echo '::error::Arm64 APK package must be app.memo.android.'; printf '%s\n' "$ARM64_PACKAGE_LINE"; exit 1; }
+          [[ "$ARM64_PACKAGE_LINE" == *"versionCode='${VERSION_PARTS[0]}'"* && "$ARM64_PACKAGE_LINE" == *"versionName='${VERSION_PARTS[1]}'"* ]] || { echo '::error::Arm64 APK version identity differs from source.'; printf '%s\n' "$ARM64_PACKAGE_LINE"; exit 1; }
+          [[ "$ARM64_NATIVE_LINE" == "native-code: 'arm64-v8a'" ]] || { echo '::error::Arm64 APK must contain only arm64-v8a native code.'; printf '%s\n' "$ARM64_NATIVE_LINE"; exit 1; }
+          "$APKSIGNER" verify --verbose "$ARM64_APK" 2>&1 | tee -a "$MEMO_BUILD_LOG"
+          ARM64_SIZE="$(stat -c '%s' "$ARM64_APK")"
+          ARM64_SHA="$(sha256sum "$ARM64_APK" | awk '{print $1}')"
+          echo "Arm64 APK size: $ARM64_SIZE bytes" | tee -a "$MEMO_BUILD_LOG"
+          echo "Arm64 APK SHA-256: $ARM64_SHA" | tee -a "$MEMO_BUILD_LOG"
           {
             echo 'Memo build APK identity verification: PASS'
             echo 'Debug package: app.memo.android.debug'
@@ -640,11 +657,14 @@ jobs:
         run: |
           set -euo pipefail
           cd "$MEMO_PROJECT_DIR"
-          APK="$MEMO_PROJECT_DIR/app/build/outputs/apk/release/app-release.apk"
+          APK="$MEMO_PROJECT_DIR/app/build/outputs/apk/release/app-x86_64-release.apk"
           CURRENT_APK="$RUNNER_TEMP/Memo-current.apk"
           BASELINE_APK="$RUNNER_TEMP/Memo-baseline.apk"
           cp "$APK" "$CURRENT_APK"
-          CURRENT_CODE="$(( $(git show -s --format=%ct HEAD) / 4 ))"
+          AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
+          CURRENT_META="$("$AAPT" dump badging "$CURRENT_APK" | grep -m1 '^package:')"
+          CURRENT_CODE="$(printf '%s\n' "$CURRENT_META" | sed -nE "s/.*versionCode='([0-9]+)'.*/\1/p")"
+          [[ "$CURRENT_CODE" =~ ^[1-9][0-9]*$ ]] || { echo '::error::Could not read the current monotonic versionCode from the x86_64 APK.'; exit 1; }
           BASELINE_CODE="$((CURRENT_CODE - 1))"
           if (( BASELINE_CODE < 1 )); then
             echo '::error::Cannot create a lower-version install baseline.'
@@ -864,11 +884,11 @@ jobs:
           DELIVERY="$RUNNER_TEMP/memo-delivery"
           rm -rf "$DELIVERY"
           mkdir -p "$DELIVERY"
-          APK='app/build/outputs/apk/debug/app-debug.apk'
-          RELEASE_APK='app/build/outputs/apk/release/app-release.apk'
+          APK='app/build/outputs/apk/debug/app-x86_64-debug.apk'
+          RELEASE_APK='app/build/outputs/apk/release/app-x86_64-release.apk'
           test -s "$APK" && test -s "$RELEASE_APK"
-          cp "$APK" "$DELIVERY/Memo-Android-debug-ci-signed.apk"
-          cp "$RELEASE_APK" "$DELIVERY/Memo-Android-release-ci-signed.apk"
+          cp "$APK" "$DELIVERY/Memo-Android-debug-x86_64-ci-signed.apk"
+          cp "$RELEASE_APK" "$DELIVERY/Memo-Android-release-x86_64-ci-signed.apk"
           cp "$RUNNER_TEMP/Memo-Source-SHA256.txt" "$DELIVERY/Memo-Source-Archive-SHA256.txt"
 
           REPO_ZIP="$DELIVERY/Memo-Android-Integrated-Repository.zip"
@@ -878,7 +898,7 @@ jobs:
                '*/.externalNativeBuild/*' '*/captures/*' '*/.venv/*' '*/venv/*' \
                '*/local.properties' '*/.env' '*/.env.*' '*/.jks' '*/.keystore' \
                '*/.p12' '*/.pfx' '*/.pem' '*/.key' '*/delivery/*'
-          (cd "$DELIVERY" && sha256sum Memo-Android-debug-ci-signed.apk Memo-Android-release-ci-signed.apk Memo-Android-Integrated-Repository.zip Memo-Source-Archive-SHA256.txt > SHA256SUMS.txt)
+          (cd "$DELIVERY" && sha256sum Memo-Android-debug-x86_64-ci-signed.apk Memo-Android-release-x86_64-ci-signed.apk Memo-Android-Integrated-Repository.zip Memo-Source-Archive-SHA256.txt > SHA256SUMS.txt)
           echo "Prepared APK and full integrated repository snapshot." | tee -a "$MEMO_BUILD_LOG"
 
       - name: Upload CI-signed APK variants for isolated re-signing
@@ -887,8 +907,8 @@ jobs:
         with:
           name: Memo-Android-ci-APKs
           path: |
-            ${{ runner.temp }}/memo-delivery/Memo-Android-debug-ci-signed.apk
-            ${{ runner.temp }}/memo-delivery/Memo-Android-release-ci-signed.apk
+            ${{ runner.temp }}/memo-delivery/Memo-Android-debug-x86_64-ci-signed.apk
+            ${{ runner.temp }}/memo-delivery/Memo-Android-release-x86_64-ci-signed.apk
             ${{ runner.temp }}/memo-delivery/Memo-Source-Archive-SHA256.txt
           if-no-files-found: error
           compression-level: 0
@@ -912,9 +932,9 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/memo-pr-debug"
-          cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/memo-pr-debug/Memo-Android-debug.apk"
+          cp app/build/outputs/apk/debug/app-x86_64-debug.apk "$RUNNER_TEMP/memo-pr-debug/Memo-Android-debug-x86_64.apk"
           cd "$RUNNER_TEMP/memo-pr-debug"
-          sha256sum Memo-Android-debug.apk > SHA256SUMS.txt
+          sha256sum Memo-Android-debug-x86_64.apk > SHA256SUMS.txt
           printf '%s\\n' "${{ github.event.pull_request.head.sha }}" > COMMIT.txt
           cat SHA256SUMS.txt COMMIT.txt
 
@@ -989,16 +1009,16 @@ jobs:
             echo '::error::All four persistent Memo signing secrets must be configured.'
             exit 1
           fi
-          INPUT_DEBUG="$RUNNER_TEMP/memo-unsigned/Memo-Android-debug-ci-signed.apk"
-          INPUT_RELEASE="$RUNNER_TEMP/memo-unsigned/Memo-Android-release-ci-signed.apk"
+          INPUT_DEBUG="$RUNNER_TEMP/memo-unsigned/Memo-Android-debug-x86_64-ci-signed.apk"
+          INPUT_RELEASE="$RUNNER_TEMP/memo-unsigned/Memo-Android-release-x86_64-ci-signed.apk"
           SOURCE_SHA="$RUNNER_TEMP/memo-unsigned/Memo-Source-Archive-SHA256.txt"
           KEYSTORE="$RUNNER_TEMP/memo-upload-signing.jks"
           ALIGNED_DEBUG="$RUNNER_TEMP/Memo-Android-debug-aligned.apk"
           ALIGNED_RELEASE="$RUNNER_TEMP/Memo-Android-release-aligned.apk"
           DELIVERY="$RUNNER_TEMP/memo-signed"
           mkdir -p "$DELIVERY"
-          SIGNED_DEBUG="$DELIVERY/Memo-Android-debug.apk"
-          SIGNED_RELEASE="$DELIVERY/Memo-Android-release.apk"
+          SIGNED_DEBUG="$DELIVERY/Memo-Android-debug-x86_64.apk"
+          SIGNED_RELEASE="$DELIVERY/Memo-Android-release-x86_64.apk"
           test -s "$INPUT_DEBUG" && test -s "$INPUT_RELEASE" && test -s "$SOURCE_SHA"
           printf '%s' "$MEMO_UPLOAD_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
           test -s "$KEYSTORE"
@@ -1050,7 +1070,7 @@ jobs:
           sign_one "$INPUT_DEBUG" "$ALIGNED_DEBUG" "$SIGNED_DEBUG" "app.memo.android.debug"
           sign_one "$INPUT_RELEASE" "$ALIGNED_RELEASE" "$SIGNED_RELEASE" "app.memo.android"
           cp "$SOURCE_SHA" "$DELIVERY/Memo-Source-Archive-SHA256.txt"
-          (cd "$DELIVERY" && sha256sum Memo-Android-debug.apk Memo-Android-release.apk Memo-APK-Identity.txt Memo-Source-Archive-SHA256.txt > SHA256SUMS.txt)
+          (cd "$DELIVERY" && sha256sum Memo-Android-debug-x86_64.apk Memo-Android-release-x86_64.apk Memo-APK-Identity.txt Memo-Source-Archive-SHA256.txt > SHA256SUMS.txt)
           rm -f "$KEYSTORE" "$ALIGNED_DEBUG" "$ALIGNED_RELEASE"
 
       - name: Upload final pinned-certificate APK variants
@@ -1058,8 +1078,8 @@ jobs:
         with:
           name: Memo-Android-APKs
           path: |
-            ${{ runner.temp }}/memo-signed/Memo-Android-debug.apk
-            ${{ runner.temp }}/memo-signed/Memo-Android-release.apk
+            ${{ runner.temp }}/memo-signed/Memo-Android-debug-x86_64.apk
+            ${{ runner.temp }}/memo-signed/Memo-Android-release-x86_64.apk
             ${{ runner.temp }}/memo-signed/Memo-APK-Identity.txt
             ${{ runner.temp }}/memo-signed/Memo-Source-Archive-SHA256.txt
             ${{ runner.temp }}/memo-signed/SHA256SUMS.txt
