@@ -661,6 +661,20 @@ jobs:
           "$APKSIGNER" verify --verbose "$ARM64_APK" 2>&1 | tee -a "$MEMO_BUILD_LOG"
           ARM64_SIZE="$(stat -c '%s' "$ARM64_APK")"
           ARM64_SHA="$(sha256sum "$ARM64_APK" | awk '{print $1}')"
+          (( VERSION_PARTS[0] > 449626065 )) || { echo "::error::Release versionCode must exceed the installed baseline 449626065."; exit 1; }
+          (( ARM64_SIZE <= 75000000 )) || { echo "::error::Arm64 APK exceeds the 75,000,000-byte delivery limit: $ARM64_SIZE."; exit 1; }
+          python3 - "$ARM64_APK" <<'PY'
+          import sys, zipfile
+          apk = zipfile.ZipFile(sys.argv[1])
+          dex = [item for item in apk.infolist() if item.filename.startswith("classes") and item.filename.endswith(".dex")]
+          native = [item for item in apk.infolist() if item.filename.startswith("lib/") and item.filename.endswith(".so")]
+          if not dex or not native:
+              raise SystemExit("APK must contain DEX files and native libraries for compression verification.")
+          bad = [item.filename for item in dex + native if item.compress_type != zipfile.ZIP_DEFLATED]
+          if bad:
+              raise SystemExit("DEX/JNI packaging compression is missing: " + ", ".join(bad))
+          print(f"Verified compressed {len(dex)} DEX files and {len(native)} arm64 native libraries.")
+          PY
           echo "Arm64 APK size: $ARM64_SIZE bytes" | tee -a "$MEMO_BUILD_LOG"
           echo "Arm64 APK SHA-256: $ARM64_SHA" | tee -a "$MEMO_BUILD_LOG"
           {
