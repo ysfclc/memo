@@ -29,6 +29,12 @@ name: Memo — Import source ZIP and build Android APK
     branches:
       - main
   workflow_dispatch:
+    inputs:
+      sign_prerelease_candidate:
+        description: Explicitly build and pinned-sign the current open PR #69 head (no source handoff commit)
+        required: true
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -43,6 +49,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       MEMO_PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      ALLOW_PRERELEASE_CANDIDATE: ${{ inputs.sign_prerelease_candidate }}
     outputs:
       skip_no_upload: ${{ steps.resolve.outputs.skip_no_upload }}
       already_imported: ${{ steps.resolve.outputs.already_imported }}
@@ -77,6 +84,28 @@ jobs:
             echo 'Pull-request source validation: no import, signing or repository write will run.'
             exit 0
           fi
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" && "$GITHUB_REF_TYPE" == "branch" && "$GITHUB_REF_NAME" == "d001-remove-legacy-routes" && "$ALLOW_PRERELEASE_CANDIDATE" == "true" ]]; then
+            PR_META="$(curl --fail --silent --show-error "https://api.github.com/repos/$GITHUB_REPOSITORY/pulls/69")"
+            [[ "$(jq -r '.state' <<< "$PR_META")" == open ]] || {
+              echo "::error::PR #69 is not open; refusing candidate signing."
+              exit 1
+            }
+            [[ "$(jq -r '.head.ref' <<< "$PR_META")" == "$GITHUB_REF_NAME" && "$(jq -r '.head.sha' <<< "$PR_META")" == "$GITHUB_SHA" && "$(jq -r '.base.ref' <<< "$PR_META")" == main ]] || {
+              echo "::error::Selected branch is not the exact current PR #69 head."
+              exit 1
+            }
+            ARCHIVE_SHA="$(sha256sum SOURCE_SHA256SUMS.txt | awk '{print $1}')"
+            {
+              echo 'skip_no_upload=false'
+              echo 'already_imported=false'
+              echo "upload_commit=$GITHUB_SHA"
+              echo "archive_sha=$ARCHIVE_SHA"
+              echo 'source_only=true'
+            } >> "$GITHUB_OUTPUT"
+            echo "Explicit PR #69 release-candidate build for exact head $GITHUB_SHA; source handoff commit is disabled."
+            exit 0
+          fi
+
           if [[ "$GITHUB_REF_TYPE" != "branch" || "$GITHUB_REF_NAME" != "main" ]]; then
             echo "::error::Memo source imports are restricted to main. Current ref: $GITHUB_REF"
             exit 1
@@ -561,12 +590,13 @@ jobs:
           cd "$MEMO_PROJECT_DIR"
           gradle --no-daemon --stacktrace \
             :core:test \
-            :app:testDebugUnitTest \
-            :app:lintDebug \
-            :app:lintRelease \
-            :app:assembleDebug \
-            :app:assembleRelease \
-            :app:assembleReleaseAndroidTest 2>&1 | tee -a "$MEMO_BUILD_LOG"
+            :app:testUniversalDebugUnitTest \
+            :app:lintUniversalDebug \
+            :app:lintUniversalRelease \
+            :app:assembleUniversalDebug \
+            :app:assembleUniversalRelease \
+            :app:assembleArm64Release \
+            :app:assembleUniversalReleaseAndroidTest 2>&1 | tee -a "$MEMO_BUILD_LOG"
 
       - name: Verify APK identity and signature
         id: apk_verify
@@ -574,7 +604,7 @@ jobs:
         run: |
           set -euo pipefail
           cd "$MEMO_PROJECT_DIR"
-          APK="$MEMO_PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk"
+          APK="$MEMO_PROJECT_DIR/app/build/outputs/apk/universal/debug/app-universal-debug.apk"
           AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
           APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
           test -s "$APK" || { echo '::error::Debug APK was not produced.'; exit 1; }
@@ -612,7 +642,7 @@ jobs:
           [[ "$PACKAGE_LINE" == *"versionName='${VERSION_PARTS[1]}-debug'"* ]] || { echo '::error::Debug APK versionName differs from source.'; exit 1; }
           "$APKSIGNER" verify --verbose "$APK" 2>&1 | tee -a "$MEMO_BUILD_LOG"
 
-          RELEASE_APK="$MEMO_PROJECT_DIR/app/build/outputs/apk/release/app-release.apk"
+          RELEASE_APK="$MEMO_PROJECT_DIR/app/build/outputs/apk/arm64/release/app-arm64-release.apk"
           test -s "$RELEASE_APK" || { echo '::error::Release APK was not produced.'; exit 1; }
           RELEASE_BADGING="$("$AAPT" dump badging "$RELEASE_APK")"
           RELEASE_PACKAGE_LINE="$(printf '%s\n' "$RELEASE_BADGING" | grep -m1 '^package:')"
@@ -640,7 +670,7 @@ jobs:
         run: |
           set -euo pipefail
           cd "$MEMO_PROJECT_DIR"
-          APK="$MEMO_PROJECT_DIR/app/build/outputs/apk/release/app-release.apk"
+          APK="$MEMO_PROJECT_DIR/app/build/outputs/apk/universal/release/app-universal-release.apk"
           CURRENT_APK="$RUNNER_TEMP/Memo-current.apk"
           BASELINE_APK="$RUNNER_TEMP/Memo-baseline.apk"
           cp "$APK" "$CURRENT_APK"
@@ -651,9 +681,9 @@ jobs:
             exit 1
           fi
 
-          MEMO_VERSION_CODE="$BASELINE_CODE" gradle --no-daemon :app:assembleRelease 2>&1 | tee -a "$MEMO_BUILD_LOG"
+          MEMO_VERSION_CODE="$BASELINE_CODE" gradle --no-daemon :app:assembleUniversalRelease 2>&1 | tee -a "$MEMO_BUILD_LOG"
           cp "$APK" "$BASELINE_APK"
-          MEMO_VERSION_CODE="$CURRENT_CODE" gradle --no-daemon :app:assembleRelease 2>&1 | tee -a "$MEMO_BUILD_LOG"
+          MEMO_VERSION_CODE="$CURRENT_CODE" gradle --no-daemon :app:assembleUniversalRelease 2>&1 | tee -a "$MEMO_BUILD_LOG"
           cp "$CURRENT_APK" "$APK"
 
           AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
@@ -733,7 +763,7 @@ jobs:
           adb shell settings put global transition_animation_scale 0
           adb shell settings put global animator_duration_scale 0
 
-          INSTRUMENTATION_APK="$MEMO_PROJECT_DIR/app/build/outputs/apk/androidTest/release/app-release-androidTest.apk"
+          INSTRUMENTATION_APK="$MEMO_PROJECT_DIR/app/build/outputs/apk/androidTest/universal/release/app-universal-release-androidTest.apk"
           test -s "$INSTRUMENTATION_APK" || {
             echo '::error::Encrypted-store Android instrumentation APK was not produced.'
             exit 1
@@ -864,8 +894,8 @@ jobs:
           DELIVERY="$RUNNER_TEMP/memo-delivery"
           rm -rf "$DELIVERY"
           mkdir -p "$DELIVERY"
-          APK='app/build/outputs/apk/debug/app-debug.apk'
-          RELEASE_APK='app/build/outputs/apk/release/app-release.apk'
+          APK='app/build/outputs/apk/universal/debug/app-universal-debug.apk'
+          RELEASE_APK='app/build/outputs/apk/arm64/release/app-arm64-release.apk'
           test -s "$APK" && test -s "$RELEASE_APK"
           cp "$APK" "$DELIVERY/Memo-Android-debug-ci-signed.apk"
           cp "$RELEASE_APK" "$DELIVERY/Memo-Android-release-ci-signed.apk"
@@ -912,7 +942,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/memo-pr-debug"
-          cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/memo-pr-debug/Memo-Android-debug.apk"
+          cp app/build/outputs/apk/universal/debug/app-universal-debug.apk "$RUNNER_TEMP/memo-pr-debug/Memo-Android-debug.apk"
           cd "$RUNNER_TEMP/memo-pr-debug"
           sha256sum Memo-Android-debug.apk > SHA256SUMS.txt
           printf '%s\\n' "${{ github.event.pull_request.head.sha }}" > COMMIT.txt
@@ -1000,6 +1030,12 @@ jobs:
           SIGNED_DEBUG="$DELIVERY/Memo-Android-debug.apk"
           SIGNED_RELEASE="$DELIVERY/Memo-Android-release.apk"
           test -s "$INPUT_DEBUG" && test -s "$INPUT_RELEASE" && test -s "$SOURCE_SHA"
+          NATIVE_ABIS="$(unzip -Z1 "$INPUT_RELEASE" | awk -F/ '$1 == "lib" && NF >= 3 && $3 ~ /\\.so$/ { print $2 }' | sort -u)"
+          if [[ -n "$NATIVE_ABIS" && "$NATIVE_ABIS" != "arm64-v8a" ]]; then
+            echo "::error::Release APK contains non-arm64 native libraries: $NATIVE_ABIS"
+            exit 1
+          fi
+          echo "Release native ABIs: ${NATIVE_ABIS:-none}"
           printf '%s' "$MEMO_UPLOAD_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
           test -s "$KEYSTORE"
           trap 'rm -f "$KEYSTORE" "$ALIGNED_DEBUG" "$ALIGNED_RELEASE"' EXIT
@@ -1070,7 +1106,7 @@ jobs:
   commit:
     name: Commit validated source in a separate write-only job
     needs: [preflight, build, sign]
-    if: github.event_name != 'pull_request' && needs.build.result == 'success' && needs.sign.result == 'success'
+    if: github.event_name != 'pull_request' && inputs.sign_prerelease_candidate != true && needs.build.result == 'success' && needs.sign.result == 'success'
     permissions:
       contents: write
     runs-on: ubuntu-latest
