@@ -1014,18 +1014,21 @@ jobs:
           fi
           INPUT_DEBUG="$RUNNER_TEMP/memo-unsigned/Memo-Android-debug-x86_64-ci-signed.apk"
           INPUT_RELEASE="$RUNNER_TEMP/memo-unsigned/Memo-Android-release-x86_64-ci-signed.apk"
+          INPUT_RELEASE_ARM64="$RUNNER_TEMP/memo-unsigned/Memo-Android-release-arm64-ci-signed.apk"
           SOURCE_SHA="$RUNNER_TEMP/memo-unsigned/Memo-Source-Archive-SHA256.txt"
           KEYSTORE="$RUNNER_TEMP/memo-upload-signing.jks"
           ALIGNED_DEBUG="$RUNNER_TEMP/Memo-Android-debug-aligned.apk"
-          ALIGNED_RELEASE="$RUNNER_TEMP/Memo-Android-release-aligned.apk"
+          ALIGNED_RELEASE="$RUNNER_TEMP/Memo-Android-release-x86_64-aligned.apk"
+          ALIGNED_RELEASE_ARM64="$RUNNER_TEMP/Memo-Android-release-arm64-aligned.apk"
           DELIVERY="$RUNNER_TEMP/memo-signed"
           mkdir -p "$DELIVERY"
           SIGNED_DEBUG="$DELIVERY/Memo-Android-debug-x86_64.apk"
           SIGNED_RELEASE="$DELIVERY/Memo-Android-release-x86_64.apk"
-          test -s "$INPUT_DEBUG" && test -s "$INPUT_RELEASE" && test -s "$SOURCE_SHA"
+          SIGNED_RELEASE_ARM64="$DELIVERY/Memo-Android-release-arm64.apk"
+          test -s "$INPUT_DEBUG" && test -s "$INPUT_RELEASE" && test -s "$INPUT_RELEASE_ARM64" && test -s "$SOURCE_SHA"
           printf '%s' "$MEMO_UPLOAD_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
           test -s "$KEYSTORE"
-          trap 'rm -f "$KEYSTORE" "$ALIGNED_DEBUG" "$ALIGNED_RELEASE"' EXIT
+          trap 'rm -f "$KEYSTORE" "$ALIGNED_DEBUG" "$ALIGNED_RELEASE" "$ALIGNED_RELEASE_ARM64" "$ALIGNED_RELEASE_ARM64"' EXIT
           keytool -list -keystore "$KEYSTORE" -storepass "$MEMO_UPLOAD_STORE_PASSWORD" -alias "$MEMO_UPLOAD_KEY_ALIAS" >/dev/null
           BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
           AAPT="$BUILD_TOOLS/aapt"
@@ -1041,10 +1044,10 @@ jobs:
             echo 'Signing mode: pinned persistent upload keystore (isolated signing job)'
           } > "$DELIVERY/Memo-APK-Identity.txt"
           sign_one() {
-            local input="$1" aligned="$2" signed="$3" expected_package="$4"
+            local input="$1" aligned="$2" signed="$3" expected_package="$4" expected_abi="$5"
             "$ZIPALIGN" -f -p 4 "$input" "$aligned"
             "$APKSIGNER" sign --ks "$KEYSTORE" --ks-key-alias "$MEMO_UPLOAD_KEY_ALIAS" --ks-pass env:MEMO_UPLOAD_STORE_PASSWORD --key-pass env:MEMO_UPLOAD_KEY_PASSWORD --out "$signed" "$aligned"
-            local badging package_line signature cert
+            local badging package_line native_line signature cert
             badging="$("$AAPT" dump badging "$signed")"
             package_line="$(printf '%s\n' "$badging" | grep -m1 '^package:')"
             [[ "$package_line" == *"name='$expected_package'"* ]] || {
@@ -1052,11 +1055,12 @@ jobs:
               printf '%s\n' "$package_line"
               return 1
             }
-            local input_badging input_package_line
+            local input_badging input_package_line input_native_line
             input_badging="$("$AAPT" dump badging "$input")"
             input_package_line="$(printf '%s\n' "$input_badging" | grep -m1 '^package:')"
-            # Re-signing must not change the package or its version identity.
-            [[ "$package_line" == "$input_package_line" ]] || {
+            native_line="$(printf '%s\n' "$badging" | grep -m1 '^native-code:' || true)"
+            input_native_line="$(printf '%s\n' "$input_badging" | grep -m1 '^native-code:' || true)"
+            [[ "$package_line" == "$input_package_line" && "$native_line" == "native-code: '$expected_abi'" && "$input_native_line" == "$native_line" ]] || {
               echo '::error::Signed APK package/version differs from the verified build.'
               return 1
             }
@@ -1070,10 +1074,16 @@ jobs:
             printf '%s\n' "$signature"
             echo "Verified pinned signature: $expected_package"
           }
-          sign_one "$INPUT_DEBUG" "$ALIGNED_DEBUG" "$SIGNED_DEBUG" "app.memo.android.debug"
-          sign_one "$INPUT_RELEASE" "$ALIGNED_RELEASE" "$SIGNED_RELEASE" "app.memo.android"
+          sign_one "$INPUT_DEBUG" "$ALIGNED_DEBUG" "$SIGNED_DEBUG" "app.memo.android.debug" x86_64
+          sign_one "$INPUT_RELEASE" "$ALIGNED_RELEASE" "$SIGNED_RELEASE" "app.memo.android" x86_64
+          sign_one "$INPUT_RELEASE_ARM64" "$ALIGNED_RELEASE_ARM64" "$SIGNED_RELEASE_ARM64" "app.memo.android" arm64-v8a
+          ARM64_SIZE="$(stat -c '%s' "$SIGNED_RELEASE_ARM64")"
+          ARM64_SHA="$(sha256sum "$SIGNED_RELEASE_ARM64" | awk '{print $1}')"
+          echo "Arm64 release APK size: $ARM64_SIZE bytes"
+          echo "Arm64 release APK SHA-256: $ARM64_SHA"
+          echo "Arm64 signing certificate SHA-256: $EXPECTED_MEMO_CERT_SHA256"
           cp "$SOURCE_SHA" "$DELIVERY/Memo-Source-Archive-SHA256.txt"
-          (cd "$DELIVERY" && sha256sum Memo-Android-debug-x86_64.apk Memo-Android-release-x86_64.apk Memo-APK-Identity.txt Memo-Source-Archive-SHA256.txt > SHA256SUMS.txt)
+          (cd "$DELIVERY" && sha256sum Memo-Android-debug-x86_64.apk Memo-Android-release-x86_64.apk Memo-Android-release-arm64.apk Memo-APK-Identity.txt Memo-Source-Archive-SHA256.txt > SHA256SUMS.txt)
           rm -f "$KEYSTORE" "$ALIGNED_DEBUG" "$ALIGNED_RELEASE"
 
       - name: Upload final pinned-certificate APK variants
@@ -1083,6 +1093,7 @@ jobs:
           path: |
             ${{ runner.temp }}/memo-signed/Memo-Android-debug-x86_64.apk
             ${{ runner.temp }}/memo-signed/Memo-Android-release-x86_64.apk
+            ${{ runner.temp }}/memo-signed/Memo-Android-release-arm64.apk
             ${{ runner.temp }}/memo-signed/Memo-APK-Identity.txt
             ${{ runner.temp }}/memo-signed/Memo-Source-Archive-SHA256.txt
             ${{ runner.temp }}/memo-signed/SHA256SUMS.txt
