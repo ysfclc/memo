@@ -1028,7 +1028,7 @@ jobs:
           test -s "$INPUT_DEBUG" && test -s "$INPUT_RELEASE" && test -s "$INPUT_RELEASE_ARM64" && test -s "$SOURCE_SHA"
           printf '%s' "$MEMO_UPLOAD_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
           test -s "$KEYSTORE"
-          trap 'rm -f "$KEYSTORE" "$ALIGNED_DEBUG" "$ALIGNED_RELEASE" "$ALIGNED_RELEASE_ARM64" "$ALIGNED_RELEASE_ARM64"' EXIT
+          trap 'rm -f "$KEYSTORE" "$ALIGNED_DEBUG" "$ALIGNED_RELEASE" "$ALIGNED_RELEASE_ARM64"' EXIT
           keytool -list -keystore "$KEYSTORE" -storepass "$MEMO_UPLOAD_STORE_PASSWORD" -alias "$MEMO_UPLOAD_KEY_ALIAS" >/dev/null
           BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
           AAPT="$BUILD_TOOLS/aapt"
@@ -1084,7 +1084,7 @@ jobs:
           echo "Arm64 signing certificate SHA-256: $EXPECTED_MEMO_CERT_SHA256"
           cp "$SOURCE_SHA" "$DELIVERY/Memo-Source-Archive-SHA256.txt"
           (cd "$DELIVERY" && sha256sum Memo-Android-debug-x86_64.apk Memo-Android-release-x86_64.apk Memo-Android-release-arm64.apk Memo-APK-Identity.txt Memo-Source-Archive-SHA256.txt > SHA256SUMS.txt)
-          rm -f "$KEYSTORE" "$ALIGNED_DEBUG" "$ALIGNED_RELEASE"
+          rm -f "$KEYSTORE" "$ALIGNED_DEBUG" "$ALIGNED_RELEASE" "$ALIGNED_RELEASE_ARM64"
 
       - name: Upload final pinned-certificate APK variants
         uses: actions/upload-artifact@v4
