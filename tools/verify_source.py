@@ -1182,6 +1182,17 @@ d001_composer = (ROOT / "app/src/main/java/app/memo/android/ai/ModelWorkPlanComp
 for marker in ("IntentPlanner.plan(", "CapabilityCompiler.compile("):
     if marker in d001_vm or marker in d001_ui or marker in d001_composer:
         fail("D-001 legacy routing remains reachable: " + marker)
+for source in (ROOT / "core/src/main", ROOT / "app/src/main"):
+    for path in source.rglob("*"):
+        if path.suffix not in (".kt", ".java"):
+            continue
+        content = path.read_text()
+        for marker in ("IntentPlanner", "IntentPlan", "IntentDomain", "PlannedStep", "CapabilityCompiler.compile(", "routes[plan.domain]"):
+            if marker in content:
+                fail(f"Legacy routing remains in {path}: {marker}")
+for marker in ("fun compileForTasks(", "task.requiredCapabilities", "task.toolCapabilities", "unresolvedRequirements"):
+    if marker not in capability_source:
+        fail("Explicit task capability validation missing: " + marker)
 for marker in ("ModelWorkPlanComposer.compose(", "saveComposedWorkPlan("):
     if d001_ui.count(marker) != 2:
         fail("D-001 promotion and revision must both use " + marker)
