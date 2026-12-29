@@ -12,7 +12,7 @@ name: Publish Memo Android prerelease APK
         required: true
         type: string
       expected_sha256:
-        description: Expected SHA-256 of Memo-Android-release.apk from that run
+        description: Expected SHA-256 of Memo-Android-release-arm64.apk from that run
         required: true
         type: string
       release_tag:
@@ -83,7 +83,7 @@ jobs:
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/memo-apks"
           gh run download "$SOURCE_RUN_ID" --repo "$GITHUB_REPOSITORY" --name Memo-Android-APKs --dir "$RUNNER_TEMP/memo-apks"
-          APK="$RUNNER_TEMP/memo-apks/Memo-Android-release.apk"
+          APK="$RUNNER_TEMP/memo-apks/Memo-Android-release-arm64.apk"
           test -s "$APK"
           ACTUAL_SHA="$(sha256sum "$APK" | awk '{print $1}')"
           test "$ACTUAL_SHA" = "$EXPECTED_SHA256" || {
@@ -104,6 +104,15 @@ jobs:
           }
           VERSION_CODE="$(sed -nE "s/.*versionCode='([0-9]+)'.*/\1/p" <<< "$PACKAGE_LINE")"
           VERSION_NAME="$(sed -nE "s/.*versionName='([^']+)'.*/\1/p" <<< "$PACKAGE_LINE")"
+          NATIVE_LINE="$(printf '%s\\n' "$BADGING" | grep -m1 '^native-code:' || true)"
+          [[ "$NATIVE_LINE" == "native-code: 'arm64-v8a'" ]] || {
+            echo "::error::Published APK must contain only arm64-v8a native code."
+            exit 1
+          }
+          (( $(stat -c '%s' "$APK") <= 75000000 )) || {
+            echo "::error::Arm64 APK exceeds the 75,000,000-byte delivery limit."
+            exit 1
+          }
           [[ -n "$VERSION_CODE" && -n "$VERSION_NAME" ]]
           "$ZIPALIGN" -c -p 4 "$APK"
           SIGNATURE="$("$APKSIGNER" verify --verbose --print-certs "$APK" 2>&1)"
@@ -131,15 +140,15 @@ jobs:
             --target "$SOURCE_SHA" \
             --prerelease \
             --title "Memo Android prerelease — $APK_VERSION_NAME ($APK_VERSION_CODE)" \
-            --notes "Standalone pinned-signed Android release APK for direct installation.\n\nSource commit: $SOURCE_SHA\nBuild run: $SOURCE_RUN_ID\nVersion: $APK_VERSION_NAME ($APK_VERSION_CODE)\nAPK SHA-256: $EXPECTED_SHA256\nSigning certificate SHA-256: $APK_CERT_SHA"
-          gh release upload "$RELEASE_TAG" "$APK_PATH#Memo-Android-release.apk" --repo "$GITHUB_REPOSITORY"
+            --notes "Standalone pinned-signed arm64-v8a Android APK for direct installation.\n\nSource commit: $SOURCE_SHA\nBuild run: $SOURCE_RUN_ID\nVersion: $APK_VERSION_NAME ($APK_VERSION_CODE)\nAPK SHA-256: $EXPECTED_SHA256\nSigning certificate SHA-256: $APK_CERT_SHA"
+          gh release upload "$RELEASE_TAG" "$APK_PATH#Memo-Android-release-arm64.apk" --repo "$GITHUB_REPOSITORY"
 
       - name: Verify the public direct-download asset
         shell: bash
         run: |
           set -euo pipefail
           API="repos/$GITHUB_REPOSITORY/releases/tags/$RELEASE_TAG"
-          ASSET="$(gh api "$API" --jq '.assets[] | select(.name == "Memo-Android-release.apk")')"
+          ASSET="$(gh api "$API" --jq '.assets[] | select(.name == "Memo-Android-release-arm64.apk")')"
           test -n "$ASSET"
           ASSET_URL="$(printf '%s' "$ASSET" | jq -r '.browser_download_url')"
           ASSET_SIZE="$(printf '%s' "$ASSET" | jq -r '.size')"
@@ -159,7 +168,7 @@ jobs:
             echo '## Memo Android direct APK prerelease'
             echo
             echo "- Direct URL: $ASSET_URL"
-            echo '- Asset: Memo-Android-release.apk'
+            echo '- Asset: Memo-Android-release-arm64.apk'
             echo "- Size: $ASSET_SIZE bytes"
             echo "- GitHub asset content type: $ASSET_TYPE"
             echo "- Version: $APK_VERSION_NAME ($APK_VERSION_CODE)"
