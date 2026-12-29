@@ -77,6 +77,28 @@ jobs:
             echo 'Pull-request source validation: no import, signing or repository write will run.'
             exit 0
           fi
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" && "$GITHUB_REF_TYPE" == "branch" && "$GITHUB_REF_NAME" == "d001-remove-legacy-routes" ]]; then
+            PR_META="$(curl --fail --silent --show-error "https://api.github.com/repos/$GITHUB_REPOSITORY/pulls/69")"
+            [[ "$(jq -r '.state' <<< "$PR_META")" == open ]] || {
+              echo "::error::PR #69 is not open; refusing candidate signing."
+              exit 1
+            }
+            [[ "$(jq -r '.head.ref' <<< "$PR_META")" == "$GITHUB_REF_NAME" && "$(jq -r '.head.sha' <<< "$PR_META")" == "$GITHUB_SHA" && "$(jq -r '.base.ref' <<< "$PR_META")" == main ]] || {
+              echo "::error::Selected branch is not the exact current PR #69 head."
+              exit 1
+            }
+            ARCHIVE_SHA="$(sha256sum SOURCE_SHA256SUMS.txt | awk '{print $1}')"
+            {
+              echo 'skip_no_upload=false'
+              echo 'already_imported=false'
+              echo "upload_commit=$GITHUB_SHA"
+              echo "archive_sha=$ARCHIVE_SHA"
+              echo 'source_only=true'
+            } >> "$GITHUB_OUTPUT"
+            echo "Explicit PR #69 release-candidate build for exact head $GITHUB_SHA; source handoff commit is disabled."
+            exit 0
+          fi
+
           if [[ "$GITHUB_REF_TYPE" != "branch" || "$GITHUB_REF_NAME" != "main" ]]; then
             echo "::error::Memo source imports are restricted to main. Current ref: $GITHUB_REF"
             exit 1
@@ -639,6 +661,20 @@ jobs:
           "$APKSIGNER" verify --verbose "$ARM64_APK" 2>&1 | tee -a "$MEMO_BUILD_LOG"
           ARM64_SIZE="$(stat -c '%s' "$ARM64_APK")"
           ARM64_SHA="$(sha256sum "$ARM64_APK" | awk '{print $1}')"
+          (( VERSION_PARTS[0] > 449626065 )) || { echo "::error::Release versionCode must exceed the installed baseline 449626065."; exit 1; }
+          (( ARM64_SIZE <= 75000000 )) || { echo "::error::Arm64 APK exceeds the 75,000,000-byte delivery limit: $ARM64_SIZE."; exit 1; }
+          python3 - "$ARM64_APK" <<'PY'
+          import sys, zipfile
+          apk = zipfile.ZipFile(sys.argv[1])
+          dex = [item for item in apk.infolist() if item.filename.startswith("classes") and item.filename.endswith(".dex")]
+          native = [item for item in apk.infolist() if item.filename.startswith("lib/") and item.filename.endswith(".so")]
+          if not dex or not native:
+              raise SystemExit("APK must contain DEX files and native libraries for compression verification.")
+          bad = [item.filename for item in dex + native if item.compress_type != zipfile.ZIP_DEFLATED]
+          if bad:
+              raise SystemExit("DEX/JNI packaging compression is missing: " + ", ".join(bad))
+          print(f"Verified compressed {len(dex)} DEX files and {len(native)} arm64 native libraries.")
+          PY
           echo "Arm64 APK size: $ARM64_SIZE bytes" | tee -a "$MEMO_BUILD_LOG"
           echo "Arm64 APK SHA-256: $ARM64_SHA" | tee -a "$MEMO_BUILD_LOG"
           {
@@ -1104,7 +1140,7 @@ jobs:
   commit:
     name: Commit validated source in a separate write-only job
     needs: [preflight, build, sign]
-    if: github.event_name != 'pull_request' && needs.build.result == 'success' && needs.sign.result == 'success'
+    if: github.event_name != 'pull_request' && needs.preflight.outputs.source_only != 'true' && needs.build.result == 'success' && needs.sign.result == 'success'
     permissions:
       contents: write
     runs-on: ubuntu-latest
