@@ -9,57 +9,53 @@ import kotlin.test.assertTrue
 
 class CapabilityCompilerTest {
     private val registry = RuntimeRegistry()
+    private fun task(runtime: String, caps: List<String>, approval: Boolean = false) = TaskSpec(
+        id = "task", title = "Task", kind = WorkflowNodeKind.DOMAIN_WORK,
+        participant = WorkflowParticipant.DETERMINISTIC, runtimeId = runtime,
+        requiredCapabilities = caps, dependsOn = emptyList(),
+        inputContract = "Input", outputContract = "Output", postcondition = "Evidence",
+        requiresApproval = approval, idempotencyKey = "a".repeat(64)
+    )
 
-    @Test fun researchManifestSelectsOnlyRegisteredCapabilitiesAndIsDeterministic() {
-        val plan = IntentPlanner.plan("Research local models and compare evidence")
-        val first = CapabilityCompiler.compile(plan, registry.listRuntimes(), plan.goal)
-        val second = CapabilityCompiler.compile(plan, registry.listRuntimes(), plan.goal)
-        assertTrue(first.capabilities.any { it.capabilityId == "browser.capture_evidence" })
-        assertTrue(first.capabilities.any { it.capabilityId == "model.generate" })
-        assertTrue(first.unresolvedRequirements.isEmpty())
-        assertEquals(first.manifestSha256, second.manifestSha256)
-        assertTrue(first.manifestSha256.matches(Regex("[a-f0-9]{64}")))
+    @Test fun explicitRequirementsSelectOnlyRegisteredCapabilitiesAndAreDeterministic() {
+        val tasks = listOf(task("runtime.browser", listOf("browser.inspect_page")))
+        val a = CapabilityCompiler.compileForTasks("Inspect a page", tasks, registry.listRuntimes())
+        val b = CapabilityCompiler.compileForTasks("Inspect a page", tasks, registry.listRuntimes())
+        assertEquals(listOf("runtime.browser" to "browser.inspect_page"), a.capabilities.map { it.runtimeId to it.capabilityId })
+        assertTrue(a.unresolvedRequirements.isEmpty())
+        assertEquals(a.manifestSha256, b.manifestSha256)
+        assertTrue(a.manifestSha256.matches(Regex("[a-f0-9]{64}")))
     }
 
-    @Test fun jobSearchSelectsBrowserResearchButDoesNotSelectExternalWrite() {
-        val plan = IntentPlanner.plan("Find current job openings and compare salary ranges")
-        val manifest = CapabilityCompiler.compile(plan, registry.listRuntimes())
-        assertEquals(IntentDomain.RESEARCH, plan.domain)
-        assertTrue(manifest.capabilities.any { it.capabilityId == "browser.navigate_https" })
-        assertTrue(manifest.capabilities.any { it.capabilityId == "browser.capture_evidence" })
-        assertFalse(manifest.requiresUserApproval)
-        assertFalse(manifest.capabilities.any { it.capabilityId == "browser.prepare_prompt" })
+    @Test fun missingCapabilityIsReportedForItsExactRuntime() {
+        val a = CapabilityCompiler.compileForTasks("Inspect", listOf(task("runtime.browser", listOf("entity.propose"))), registry.listRuntimes())
+        assertTrue(a.capabilities.isEmpty())
+        assertEquals(listOf("runtime.browser:entity.propose"), a.unresolvedRequirements)
     }
 
-    @Test fun externalWriteRequiresApprovalAndApprovalCapability() {
-        val plan = IntentPlanner.plan("Publish this post to LinkedIn")
-        val manifest = CapabilityCompiler.compile(plan, registry.listRuntimes())
-        assertTrue(manifest.requiresUserApproval)
-        assertTrue(manifest.capabilities.any { it.capabilityId == "browser.prepare_prompt" && it.requiresUserApproval })
+    @Test fun approvalIsDerivedFromExplicitCapabilitiesAndTasks() {
+        val a = CapabilityCompiler.compileForTasks("Submit", listOf(task("runtime.browser", listOf("browser.submit_prompt"), true)), registry.listRuntimes())
+        assertTrue(a.requiresUserApproval)
+        assertTrue(a.capabilities.single().requiresUserApproval)
     }
 
     @Test fun sourceIntentHashChangesWhenIntentChanges() {
-        val plan = IntentPlanner.plan("Prepare my career summary")
-        val a = CapabilityCompiler.compile(plan, registry.listRuntimes(), "career summary A")
-        val b = CapabilityCompiler.compile(plan, registry.listRuntimes(), "career summary B")
+        val tasks = listOf(task("app.jobs", listOf("job.create")))
+        val a = CapabilityCompiler.compileForTasks("Intent A", tasks, registry.listRuntimes())
+        val b = CapabilityCompiler.compileForTasks("Intent B", tasks, registry.listRuntimes())
         assertNotEquals(a.sourceIntentSha256, b.sourceIntentSha256)
         assertNotEquals(a.manifestSha256, b.manifestSha256)
     }
 
-    @Test fun optionalRuntimeIsSelectedButNeverPretendedToBeEnabled() {
-        val plan = IntentPlanner.plan("Automate a sequence in my Android app")
-        assertEquals(IntentDomain.AUTOMATION, plan.domain, "Explicit automation intent must outrank the generic app/build keyword")
-
-        val manifest = CapabilityCompiler.compile(plan, registry.listRuntimes())
-        val android = manifest.capabilities.filter { it.runtimeId == "runtime.android.accessibility" }
-        assertTrue(android.isNotEmpty())
-        assertTrue(android.any { it.capabilityId == "android.launch_app" })
-        assertTrue(android.all { it.runtimeStatus == "OPTIONAL_PERMISSION" })
-        assertFalse(manifest.unresolvedRequirements.contains("android.launch_app"))
+    @Test fun optionalRuntimeRetainsPermissionStatus() {
+        val a = CapabilityCompiler.compileForTasks("Launch", listOf(task("runtime.android.accessibility", listOf("android.launch_app"))), registry.listRuntimes())
+        assertEquals("OPTIONAL_PERMISSION", a.capabilities.single().runtimeStatus)
+        assertTrue(a.unresolvedRequirements.isEmpty())
     }
 
-    @Test fun buildingAWorkflowEditorIsNotMisclassifiedAsAutomation() {
-        val plan = IntentPlanner.plan("Build the Android app's workflow editor")
-        assertEquals(IntentDomain.BUILD, plan.domain)
+    @Test fun unrelatedIntentWordsDoNotSelectCapabilities() {
+        val a = CapabilityCompiler.compileForTasks("Build research automation app", listOf(task("app.jobs", listOf("job.create"))), registry.listRuntimes())
+        assertEquals(listOf("job.create"), a.capabilities.map { it.capabilityId })
+        assertFalse(a.requiresUserApproval)
     }
 }

@@ -3,8 +3,6 @@ package app.memo.android.orchestration
 import org.json.JSONArray
 import org.json.JSONObject
 import java.math.BigDecimal
-import java.security.MessageDigest
-import java.util.UUID
 
 enum class WorkflowNodeKind { SCOPE, CONTEXT, DOMAIN_WORK, ARTIFACT, VERIFICATION, APPROVAL, REVIEW }
 enum class WorkflowParticipant { DETERMINISTIC, LOCAL_MODEL, FRONTIER_WEB, BROWSER, ANDROID_APP, USER }
@@ -467,53 +465,4 @@ object WorkflowGraphCompiler {
         return graph
     }
 
-    fun compile(plan: IntentPlan, manifest: CapabilityManifest): WorkflowGraph {
-        val available = manifest.capabilities.map { it.capabilityId }.toSet()
-        val domainNode = when (plan.domain) {
-            IntentDomain.RESEARCH -> node("domain", plan.steps.getOrNull(2)?.title ?: "Gather source evidence", WorkflowNodeKind.DOMAIN_WORK, WorkflowParticipant.BROWSER, "runtime.browser", listOf("browser.navigate_https", "browser.inspect_page", "browser.capture_evidence"), listOf("scope", "context"), "Intent and relevant context", "Sourced claims with URLs/excerpts", "Every retained claim has source evidence.")
-            IntentDomain.BUILD -> node("domain", plan.steps.getOrNull(2)?.title ?: "Inspect and implement", WorkflowNodeKind.DOMAIN_WORK, WorkflowParticipant.LOCAL_MODEL, "app.models", listOf("model.list", "model.generate", "browser.navigate_https", "browser.inspect_page"), listOf("scope", "context"), "Goal, constraints, repository and existing tests", "Bounded implementation diff and regression tests", "The requested behavior exists in source and tests pass.")
-            IntentDomain.CAREER -> node("domain", plan.steps.getOrNull(2)?.title ?: "Prepare career artifact", WorkflowNodeKind.DOMAIN_WORK, WorkflowParticipant.LOCAL_MODEL, "app.models", listOf("chat.create", "chat.append_message", "model.generate"), listOf("scope", "context"), "Target role and approved Self Model facts", "Factual, tailored career artifact", "Every personal claim is supported or marked for confirmation.")
-            IntentDomain.CONTENT -> node("domain", plan.steps.getOrNull(2)?.title ?: "Create content draft", WorkflowNodeKind.DOMAIN_WORK, WorkflowParticipant.LOCAL_MODEL, "app.models", listOf("chat.create", "chat.append_message", "model.generate"), listOf("scope", "context"), "Idea, source material and approved positioning", "Editable private content draft", "Factual claims are sourced and no content is published.")
-            IntentDomain.CRM -> node("domain", plan.steps.getOrNull(2)?.title ?: "Resolve identity and propose record", WorkflowNodeKind.DOMAIN_WORK, WorkflowParticipant.DETERMINISTIC, "app.entities", listOf("entity.create", "entity.link", "entity.propose"), listOf("scope", "context"), "Captured person/company and source", "Deduplicated, sourced record proposal", "Identity matches and field provenance are reviewable.")
-            IntentDomain.CAPTURE -> node("domain", plan.steps.getOrNull(2)?.title ?: "Capture and structure material", WorkflowNodeKind.DOMAIN_WORK, WorkflowParticipant.DETERMINISTIC, "app.entities", listOf("chat.create", "chat.append_message", "entity.propose"), listOf("scope", "context"), "Original supplied material", "Structured notes, evidence and proposed actions", "Original source and capture time are retained.")
-            IntentDomain.AUTOMATION -> node("domain", plan.steps.getOrNull(2)?.title ?: "Map runtime and safe actions", WorkflowNodeKind.DOMAIN_WORK, WorkflowParticipant.ANDROID_APP, "runtime.android.accessibility", listOf("android.launch_app", "android.observe_visible_labels", "android.verify_visible_text"), listOf("scope", "context"), "Target app, requested action and permission state", "Bounded action proposal and observable postcondition", "Target app and required permission are verified before action.")
-            IntentDomain.GENERAL -> node("domain", plan.steps.getOrNull(2)?.title ?: "Break goal into deliverables", WorkflowNodeKind.DOMAIN_WORK, WorkflowParticipant.DETERMINISTIC, "app.jobs", listOf("job.create", "job.update_step"), listOf("scope", "context"), "Goal and constraints", "Ordered deliverables and dependencies", "Every deliverable has a done condition.")
-        }
-        val nodes = mutableListOf<WorkflowNodeSpec>()
-        nodes += node("scope", "Frame the outcome and constraints", WorkflowNodeKind.SCOPE, WorkflowParticipant.DETERMINISTIC, "app.jobs", emptyList(), emptyList(), "Original user intent", "Outcome, constraints, deadline and definition of done", "Goal and material unknowns are explicit.")
-        nodes += node("context", "Retrieve relevant Memo context", WorkflowNodeKind.CONTEXT, WorkflowParticipant.DETERMINISTIC, "app.entities", listOf("entity.propose"), emptyList(), "Goal and eligible workspace scope", "Relevant records with stable IDs and provenance", "Only permission-eligible records are included.")
-        val routedDomainNode = when (domainNode.participant) {
-            WorkflowParticipant.BROWSER -> if ("browser.inspect_page" in available) domainNode else domainNode.copy(participant = WorkflowParticipant.USER, runtimeId = "app.jobs")
-            WorkflowParticipant.LOCAL_MODEL -> if ("model.generate" in available) domainNode else domainNode.copy(participant = WorkflowParticipant.USER, runtimeId = "app.jobs")
-            WorkflowParticipant.ANDROID_APP -> if ("android.observe_visible_labels" in available) domainNode else domainNode.copy(participant = WorkflowParticipant.USER, runtimeId = "app.jobs")
-            else -> domainNode
-        }
-        nodes += routedDomainNode
-        nodes += node("artifact", "Produce the working artifact or result", WorkflowNodeKind.ARTIFACT, if ("model.generate" in available) WorkflowParticipant.LOCAL_MODEL else WorkflowParticipant.USER, if ("model.generate" in available) "app.models" else "app.jobs", if ("model.generate" in available) listOf("model.generate", "job.update_step").filter { it in available } else emptyList(), listOf("domain"), "Validated domain outputs", "Editable deliverable with provenance", "The actual artifact is saved; unavailable capabilities are reported.")
-        nodes += node("verify", "Verify the result against the goal", WorkflowNodeKind.VERIFICATION, WorkflowParticipant.DETERMINISTIC, "app.jobs", listOf("job.verify").filter { it in available }, listOf("artifact"), "Deliverable and acceptance conditions", "Verification report with observed evidence", "Each acceptance condition is checked against an observable result.")
-        if (plan.requiresExternalApproval) {
-            // The capability belongs to the external runtime in the manifest, not to the human approval inbox.
-            nodes += node("approval", "Review exact external action", WorkflowNodeKind.APPROVAL, WorkflowParticipant.USER, "app.approvals", emptyList(), listOf("verify"), "Exact content, destination, capability and risk", "One-use approval bound to content hash and destination", "No external write occurs before explicit current approval.", approval = true, externalWrite = true)
-        }
-        val reviewDependency = if (plan.requiresExternalApproval) listOf("approval") else listOf("verify")
-        nodes += node("review", "Review, accept or revise", WorkflowNodeKind.REVIEW, WorkflowParticipant.USER, "app.jobs", emptyList(), reviewDependency, "Artifact, evidence and unresolved limitations", "User decision and follow-up work", "The user explicitly accepts, revises or defers the outcome.")
-        val graph = WorkflowGraph(goal = plan.goal, nodes = nodes)
-        WorkflowGraphValidator.validate(graph)
-        return graph
-    }
-
-    private fun node(
-        id: String, title: String, kind: WorkflowNodeKind, participant: WorkflowParticipant, runtimeId: String,
-        required: List<String>, dependencies: List<String>, input: String, output: String, postcondition: String,
-        approval: Boolean = false, externalWrite: Boolean = false
-    ) = WorkflowNodeSpec(
-        id = id, title = title.take(240), kind = kind, participant = participant, runtimeId = runtimeId,
-        requiredCapabilities = required.distinct(), dependsOn = dependencies,
-        inputContract = input.take(1_000), outputContract = output.take(1_000), postcondition = postcondition.take(1_000),
-        requiresApproval = approval, externalWrite = externalWrite, timeoutMs = 120_000, maxRetries = 0,
-        idempotencyKey = sha256("$id|$title|${UUID.randomUUID()}")
-    )
-
-    private fun sha256(value: String): String = MessageDigest.getInstance("SHA-256")
-        .digest(value.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
 }

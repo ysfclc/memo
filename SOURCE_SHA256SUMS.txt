@@ -22,9 +22,9 @@ acebd2039c4511572de5cdd137232a245f9d238bb7947ef3848e21ccc2069828  ./DEVICE_ACCEP
 61edcf6458d6fad26c19509599690aac64aaa4d55852ce82796befc36947fcc4  ./PRODUCT_GAP_REGISTRY.md
 0f9b2724048c4d02b51ed5f4928bd8fc9c9bde2646591f5770cfdf21e0dfd077  ./README.md
 ce2bcd53a712bd22e83da53d4a3961e3af299d3ee715e51f91898db29fa779c6  ./REMOTE_RUNNER_SETUP.md
-5f25ce047732d8fd048215a3a85e51b052c5346f687953187452e626d18a03be  ./ROADMAP.md
+c2c8e3487e2c3d4c64ac7e0b79e3e262854cd4b164e68d11f9cd7889c4de8c3c  ./ROADMAP.md
 70fae33de2af4a39c100c3474f9b78e029eb5326d73adedd0763819eb3941d9d  ./SECURITY.md
-28198a3da0cc621ec6804ca57bd0fa2e70c2a3df7439d9087f6c4e4b8cdb9b1b  ./TASKS.md
+5acdc88ff9cd891dc2b3981fe037338f79698974286a292c727fed301f59a5ef  ./TASKS.md
 87f95050bceb96e25747aa84e0c1b4eafe856fcfe9253a8218453589520b9da1  ./app/build.gradle
 cf9961550854acab5317b4efa543fb1657e49e39b5de3f4a363565f85e2f704a  ./app/proguard-rules.pro
 b6c0959e45ca69445d081e24264398000168876bcc3f5e4047cdf29bb7001c76  ./app/src/androidTest/java/app/memo/android/browser/BrowserPromptSubmissionSafetyInstrumentedTest.kt
@@ -125,12 +125,11 @@ c6ba63cd8536f9baf2fa2cfebe7e832b50cbb20831a83530184a2520749518e7  ./core/src/mai
 a1564596917842d945f677aabaf222192bcc225ea238d6be685584f4db31aa8a  ./core/src/main/kotlin/app/memo/android/data/WorkGraphExecutionJournal.kt
 74104341294eac5a2879055675d5bed90eeb5b23b75923b39318a2c715ff7ba8  ./core/src/main/kotlin/app/memo/android/orchestration/AgentCapabilityRegistry.kt
 97ac480b155574a617193813fb012a50d233046ea3883e98e4f4858ed9ad00b6  ./core/src/main/kotlin/app/memo/android/orchestration/AgentExecutionEngine.kt
-609a0cf0f7a8e6e118774072bacea4c2d078628e9e6fd88c13df1b8d60f678a0  ./core/src/main/kotlin/app/memo/android/orchestration/CapabilityCompiler.kt
-f11aebd399cd33a5988aa2db8b086545cbf24066162c7ddb84a4dda9c04a603b  ./core/src/main/kotlin/app/memo/android/orchestration/IntentPlanner.kt
+cb6ece5e87ccb2ae1bda9460e0885e4db1e72e46ff46073b708a756a82792aca  ./core/src/main/kotlin/app/memo/android/orchestration/CapabilityCompiler.kt
 02b83790923fbef59696969ec008c876756063c1cdb20a8d8db48074c26455c9  ./core/src/main/kotlin/app/memo/android/orchestration/WorkGraphBudgetPolicy.kt
 e791b6312038f009a7b239f12b4b6f9642e0d29cf76eefe2057cef8d8a7506c9  ./core/src/main/kotlin/app/memo/android/orchestration/WorkGraphExecutor.kt
 058dae96fe7a0f98f318261c24a3812d3182bea9bc9b8f730718119acfbe4959  ./core/src/main/kotlin/app/memo/android/orchestration/WorkGraphScheduler.kt
-45bcc867b2805aecf4cee54087171c6494ca270e76e86633610f99e098c95dce  ./core/src/main/kotlin/app/memo/android/orchestration/WorkflowGraph.kt
+700c9af4a8760cc40e940e5370da5477a57d5966d839a35f3c3e5d7d08a8a931  ./core/src/main/kotlin/app/memo/android/orchestration/WorkflowGraph.kt
 6223042069f6a34653d878bdd25952248f740f2cf9126d54bc5de3af1cd59873  ./core/src/main/kotlin/app/memo/android/orchestration/WorkflowTaskProposalParser.kt
 a75a38aa02a69fd926bf346f4ccf89b7bf5219983c1eec9b7ea36284ffc902a9  ./core/src/main/kotlin/app/memo/android/runtime/BrowserUrlPolicy.kt
 6760b33af3373fc14636d81e722ff7aa6850973ab23f7f9babcf4cabbec9bdbf  ./core/src/main/kotlin/app/memo/android/runtime/RuntimeContracts.kt
@@ -159,12 +158,11 @@ aedc3bd3a19380620cc12a3af98aebaa26184254303301fe6f2b8a12dda01823  ./core/src/tes
 55aca1a9953f490b7785abc038c62f05a65cac446630f9e1756cb706c50c5f2e  ./core/src/test/kotlin/app/memo/android/data/WorkspaceSchemaV3Test.kt
 c0fa0eb249637d2f86744d349bfd45fadff5fda0c49578659a95dbd0a01c5a1d  ./core/src/test/kotlin/app/memo/android/orchestration/AgentCapabilityRegistryTest.kt
 7da496c4c41833d4d30c7fb93babc0dc70e8ef9f38f2485c909ff4c3e1c99a01  ./core/src/test/kotlin/app/memo/android/orchestration/AgentExecutionEngineTest.kt
-1918783ca3fa284c2ff06aaad215b05b72051901f754e5724604e81309d68ed2  ./core/src/test/kotlin/app/memo/android/orchestration/CapabilityCompilerTest.kt
-440bd098baeb839c994d9357e6c7973bd9f7749538845b66906db5abf6285820  ./core/src/test/kotlin/app/memo/android/orchestration/IntentPlannerTest.kt
+b61d5aab55081638cd454883265bf73bcd0bf2939565ba4a914111025c41a1ff  ./core/src/test/kotlin/app/memo/android/orchestration/CapabilityCompilerTest.kt
 d28235ee1c82efda83a1ca7fabac75bd727a58b3685c4e561f4bcd3c62d5da86  ./core/src/test/kotlin/app/memo/android/orchestration/WorkGraphBudgetPolicyTest.kt
 f2ebf2f543434a7858cb9ee8fc2138214356a485b0e4da0aa0a4262b619026cb  ./core/src/test/kotlin/app/memo/android/orchestration/WorkGraphExecutorTest.kt
 953b2e98d815e29ceffabbb6794b5ac76c4d4f017fa019ee63183fc39f10ebef  ./core/src/test/kotlin/app/memo/android/orchestration/WorkGraphSchedulerTest.kt
-0075a95ee4b2af87999d1b74d2741a988644bacdd316a55f931467506b72db5a  ./core/src/test/kotlin/app/memo/android/orchestration/WorkflowGraphTest.kt
+1216dfe1b644dbfb0abb307bfd6674bac777664da3ba1f1d21b8af4e11666bbc  ./core/src/test/kotlin/app/memo/android/orchestration/WorkflowGraphTest.kt
 9fdaef67ad5d89cf6457511f6cd4f6f805c0834514974dd804fd0cb80cd56494  ./core/src/test/kotlin/app/memo/android/orchestration/WorkflowTaskProposalParserTest.kt
 3916c997aacb1ebafc39ff949b63ca828ee9b4ba5a61040db898c5000ea931e5  ./core/src/test/kotlin/app/memo/android/runtime/BrowserUrlPolicyTest.kt
 eaaf5c935286d319810f20a24b5cb7beda48011bb05d4d55482f85d01cc00a47  ./core/src/test/kotlin/app/memo/android/runtime/RuntimeRegistryTest.kt
@@ -311,4 +309,4 @@ ad16bca46cb71bb5887c546860d93992aeee35c1fdaf4a242b0a612375d937e0  ./gradle/wrapp
 a1453a88e5bc19e7b20a521b56d36acbaec90fc742b79fb49fca11b7ddda73af  ./remote-runner/tests/test_runner.py
 2ce9a2c82995130affa71c6759aafc78c55ac2e3ebab9d759d9eb14f479e5d65  ./settings.gradle
 af82b8e9bc8cc7166cefb8f5b282aeb7bec2d7dd6db9fbf72d565502953bc642  ./tools/ci/circleci-android.sh
-dcc9e36b37d42d6b71a27984a1f29f3b46b548c8851722da6ba272fdc229111e  ./tools/verify_source.py
+3c76d48cf6b20ea0af8fd0516354e57f9181a4ec6b68655ade3a92868a9b05df  ./tools/verify_source.py
