@@ -657,7 +657,7 @@ if any(alternate in workflow for alternate in ("Memo-Android-source.zip", "Memo-
     fail("GitHub workflow must not fall back to an alternate/stale ZIP")
 if "testBuildType 'release'" not in app_gradle:
     fail("encrypted-store install-upgrade instrumentation must target the normal release package")
-for marker in ("app/build/outputs/apk/release/app-release.apk", "app/build/outputs/apk/androidTest/release/app-release-androidTest.apk", "Memo-Android-release.apk", "app.memo.android"):
+for marker in ("app/build/outputs/apk/debug/app-x86_64-debug.apk", "app/build/outputs/apk/release/app-x86_64-release.apk", "app/build/outputs/apk/release/app-arm64-v8a-release.apk", "app/build/outputs/apk/androidTest/release/app-release-androidTest.apk", "Memo-Android-release-arm64.apk", "app.memo.android"):
     if marker not in workflow:
         fail(f"normal release package build/signing/delivery contract is missing: {marker}")
 if "Expected exactly one Android Gradle project root" not in workflow or "Memo-Android-APKs" not in workflow:
