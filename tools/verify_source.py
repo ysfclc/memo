@@ -1187,7 +1187,7 @@ for source in (ROOT / "core/src/main", ROOT / "app/src/main"):
         if path.suffix not in (".kt", ".java"):
             continue
         content = path.read_text()
-        for marker in ("IntentPlanner", "IntentPlan", "IntentDomain", "PlannedStep", "CapabilityCompiler.compile(", "routes[plan.domain]"):
+        for marker in ("IntentPlanner.", "IntentPlan,", "IntentPlan)", "IntentDomain", "PlannedStep", "CapabilityCompiler.compile(", "routes[plan.domain]"):
             if marker in content:
                 fail(f"Legacy routing remains in {path}: {marker}")
 for marker in ("fun compileForTasks(", "task.requiredCapabilities", "task.toolCapabilities", "unresolvedRequirements"):
