@@ -114,6 +114,10 @@ jobs:
             exit 1
           }
           [[ -n "$VERSION_CODE" && -n "$VERSION_NAME" ]]
+          (( VERSION_CODE > 449626065 )) || {
+            echo "::error::Release versionCode must exceed installed baseline 449626065."
+            exit 1
+          }
           "$ZIPALIGN" -c -p 4 "$APK"
           SIGNATURE="$("$APKSIGNER" verify --verbose --print-certs "$APK" 2>&1)"
           CERT="$(sed -nE 's/.*certificate SHA-256 digest: ([0-9a-fA-F]+).*/\1/p' <<< "$SIGNATURE" | head -n1 | tr '[:upper:]' '[:lower:]')"
