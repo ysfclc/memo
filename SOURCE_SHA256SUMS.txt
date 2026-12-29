@@ -2,15 +2,15 @@ d7e13280de3d7b2d47cd2a719bea6205dfc7cf2b7c2b902c576529f6a75cae3f  ./.circleci/co
 6319faa3b91928690a7ff71f8bc2a1f2c6cda8250caad0399b36eb1e0f8453d2  ./.github/ISSUE_TEMPLATE/bug_report.yml
 7ebf16c106a47bc56d0bbc7144d0858c634b2fb0a0bb56499e4d16b02aa1e36f  ./.github/ISSUE_TEMPLATE/feature_request.yml
 5eff663e291cc27c854709b3997bb0c81c49613a6b15203292568248f177409f  ./.github/pull_request_template.md
-8ef719dd7a0875e635d465f3998d52a8cc68a52ea499051e7e192088059f2c38  ./.github/workflows/build-apk.yml
+71dc85cb2f74692700ab1af1d1cb9e5edafb51c17645ad565d119ad6147d8d00  ./.github/workflows/build-apk.yml
 b884a53d9eeb08e4747118d0847dedcf41e8118c9d55e2ef71da13e5aef43891  ./.github/workflows/d005-fixtures.yml
-16b92b2fd85896c2f6f2d2ed5fc370c12614d7943ab1e2bbeb50b09b091a501e  ./.github/workflows/publish-apk-prerelease.yml
+6d3e81a983f9f02617bb224c8e8c8e0d55ceea1e7d546115f4ca1f81d18b770f  ./.github/workflows/publish-apk-prerelease.yml
 4dd5857cc01f2aa06cc97d3c74949378fc4ebbc6c3cc567ebf9bf0910b02b435  ./.github/workflows/security-dependency-validation.yml
 e174d8879b87bbd959385f12f13bcfab21b09ede50b0633647a18ff980ae32aa  ./.github/workflows/wrapper-bootstrap.yml
 35d51b623486a63a825aeffa712fe00e73c069ff4db4cb783affe14783203641  ./.gitignore
 9e90374820273fbe8dae31941a1f964ca83fd5584fd9e7a1196fdef06d95a782  ./AGENTS.md
 ff7fc74495584a0cef527932aa39870c5ac40c186cc9a3a91d5dd915d465fe47  ./BUILD.md
-0d4e578d622b616e4421cec21aa5ae6500e642279bbc07b577262e746fcadbef  ./BUILD_STATUS.md
+6dae40a0db5c68bb6d082e93ddde94c2c0dc1b1af969cd4fc2974fa626756c68  ./BUILD_STATUS.md
 1ae90a5ae93a4e3097362950e52e944386eaf89c1be4803a51f506afc8c38555  ./CHANGELOG.md
 21badff8547f655e9d6e121bdb39666b3e65527177a0b9db7d6e1a5b4c66fc38  ./CONTRIBUTING.md
 2aee5ab8aa8c837fab1d8597ae6d13bc61d2dffb0ac2ad8a969c397a8aace1f3  ./DEVELOPMENT_GOVERNANCE.md
@@ -26,7 +26,7 @@ ce2bcd53a712bd22e83da53d4a3961e3af299d3ee715e51f91898db29fa779c6  ./REMOTE_RUNNE
 c2c8e3487e2c3d4c64ac7e0b79e3e262854cd4b164e68d11f9cd7889c4de8c3c  ./ROADMAP.md
 70fae33de2af4a39c100c3474f9b78e029eb5326d73adedd0763819eb3941d9d  ./SECURITY.md
 5acdc88ff9cd891dc2b3981fe037338f79698974286a292c727fed301f59a5ef  ./TASKS.md
-87f95050bceb96e25747aa84e0c1b4eafe856fcfe9253a8218453589520b9da1  ./app/build.gradle
+e2c798c444e948ddcd8944e46e6a2cbc756f3bd95704dc54de2b0aed14c05b58  ./app/build.gradle
 cf9961550854acab5317b4efa543fb1657e49e39b5de3f4a363565f85e2f704a  ./app/proguard-rules.pro
 b6c0959e45ca69445d081e24264398000168876bcc3f5e4047cdf29bb7001c76  ./app/src/androidTest/java/app/memo/android/browser/BrowserPromptSubmissionSafetyInstrumentedTest.kt
 97b317ecef3a48b16a90786ca24cfaba247ade229fe3ef99c5a66fffdbceca16  ./app/src/androidTest/java/app/memo/android/data/EncryptedStoreUpgradeTest.kt
@@ -310,4 +310,4 @@ ad16bca46cb71bb5887c546860d93992aeee35c1fdaf4a242b0a612375d937e0  ./gradle/wrapp
 a1453a88e5bc19e7b20a521b56d36acbaec90fc742b79fb49fca11b7ddda73af  ./remote-runner/tests/test_runner.py
 2ce9a2c82995130affa71c6759aafc78c55ac2e3ebab9d759d9eb14f479e5d65  ./settings.gradle
 af82b8e9bc8cc7166cefb8f5b282aeb7bec2d7dd6db9fbf72d565502953bc642  ./tools/ci/circleci-android.sh
-3c76d48cf6b20ea0af8fd0516354e57f9181a4ec6b68655ade3a92868a9b05df  ./tools/verify_source.py
+5fe437033665100e731b32560e50d7034cda311e139312f1801b6896e763cd82  ./tools/verify_source.py
