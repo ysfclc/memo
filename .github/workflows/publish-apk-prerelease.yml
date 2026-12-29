@@ -158,9 +158,8 @@ jobs:
           ASSET_SIZE="$(printf '%s' "$ASSET" | jq -r '.size')"
           ASSET_TYPE="$(printf '%s' "$ASSET" | jq -r '.content_type')"
           test "$ASSET_SIZE" = "$APK_SIZE"
-          test -n "$ASSET_TYPE"
-          [[ "$ASSET_TYPE" != application/zip ]] || {
-            echo "::error::Release asset was published as a ZIP, not a standalone APK."
+          [[ "$ASSET_TYPE" == "application/vnd.android.package-archive" ]] || {
+            echo "::error::Release asset content type is not application/vnd.android.package-archive: $ASSET_TYPE"
             exit 1
           }
           curl --fail --location --silent --show-error "$ASSET_URL" --output "$RUNNER_TEMP/Memo-Android-release.downloaded.apk"
