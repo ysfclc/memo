@@ -2815,11 +2815,11 @@ private fun JobCard(
                 Text(job.title, style = MaterialTheme.typography.titleMedium)
                 Text(job.goal.substringBefore("\n\nMemo route:"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis)
                 MemoStatusTag(
-                    label = job.status.lowercase().replace('_', ' '),
+                    label = if (job.status in setOf("SUCCEEDED", "COMPLETED")) "Needs review" else job.status.lowercase().replace('_', ' '),
                     tone = when (job.status) {
                         "FAILED", "BLOCKED" -> MemoStatusTone.ERROR
                         "NEEDS_REVIEW", "WAITING_FOR_USER" -> MemoStatusTone.WARNING
-                        "SUCCEEDED", "COMPLETED" -> MemoStatusTone.SUCCESS
+                        "SUCCEEDED", "COMPLETED" -> MemoStatusTone.WARNING
                         else -> MemoStatusTone.INFO
                     }
                 )
@@ -2840,8 +2840,8 @@ private fun JobCard(
             job.steps.forEachIndexed { index, step ->
                 Column(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                        Surface(color = statusColor(step.status), shape = RoundedCornerShape(100.dp), modifier = Modifier.size(24.dp)) {
-                            Box(contentAlignment = Alignment.Center) { Text(if (step.status == "COMPLETED") "✓" else "${index + 1}", style = MaterialTheme.typography.labelSmall) }
+                        Surface(color = statusColor(if (step.status == "COMPLETED") "NEEDS_REVIEW" else step.status), shape = RoundedCornerShape(100.dp), modifier = Modifier.size(24.dp)) {
+                            Box(contentAlignment = Alignment.Center) { Text("${index + 1}", style = MaterialTheme.typography.labelSmall) }
                         }
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
