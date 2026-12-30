@@ -38,6 +38,14 @@ class DoingRenderedTest {
         check(dir.mkdirs() || dir.isDirectory)
         File(dir, "$name.png").outputStream().use { check(bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)) }
         bitmap.recycle()
+        // Preserve screenshots before Gradle uninstalls the test application.
+        val automation = instrumentation.uiAutomation
+        fun shell(command: String): String = android.os.ParcelFileDescriptor.AutoCloseInputStream(
+            automation.executeShellCommand(command)
+        ).bufferedReader().use { it.readText() }
+        shell("mkdir -p /sdcard/Download/d016-rendered")
+        shell("cp ${dir.absolutePath}/$name.png /sdcard/Download/d016-rendered/$name.png")
+        check(shell("ls /sdcard/Download/d016-rendered/$name.png").contains("$name.png"))
     }
 
     @Test fun nowEmptyThreadAndKeyboard() {

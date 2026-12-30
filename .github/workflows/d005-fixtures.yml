@@ -124,11 +124,11 @@ jobs:
           adb shell wm density 160
           for size in 360x800 390x844; do
             adb shell wm size "$size"
-            adb shell rm -rf /sdcard/Android/data/app.memo.android/files/d016-rendered
+            adb shell rm -rf /sdcard/Download/d016-rendered
             sleep 2
             gradle --no-daemon :app:connectedReleaseAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=app.memo.android.ui.DoingRenderedTest
             mkdir -p "d016-rendered/$size"
-            adb pull /sdcard/Android/data/app.memo.android/files/d016-rendered/. "d016-rendered/$size/"
+            adb pull /sdcard/Download/d016-rendered/. "d016-rendered/$size/"
             python3 - "$size" <<'PY'
           import pathlib, struct, sys
           size = sys.argv[1]
