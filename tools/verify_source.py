@@ -1223,3 +1223,15 @@ for marker in ("generateAgentTurn(", "WorkflowTaskProposalParser.parse(", "workP
     if marker not in d001_composer:
         fail("D-001 model composition boundary missing: " + marker)
 print("PASS: D-001 promotion and revision use model composition and validated graph persistence")
+
+# D-016: guard the new draft surface against internal implementation vocabulary.
+# This source check is deliberately scoped; rendered semantics require instrumentation.
+d016_make = (ROOT / "app/src/main/java/app/memo/android/ui/MakeWorkspaceScreen.kt").read_text()
+d016_labels = (ROOT / "app/src/main/java/app/memo/android/ui/MemoLocalization.kt").read_text()
+for label in ("Make", "New draft", "Draft title", "Draft text", "Save draft", "Saved drafts", "Open draft", "No drafts yet"):
+    if f'"{label}" to (' not in d016_labels:
+        fail("D-016 missing Polish/Turkish label: " + label)
+for term in ("Work graph", "Intent", "Evidence", "Capability", "Execution", "MEMO / CONTROL"):
+    if term in d016_make:
+        fail("D-016 internal term in Make surface: " + term)
+print("PASS: D-016 Make source vocabulary and translation coverage (not rendered semantics)")
