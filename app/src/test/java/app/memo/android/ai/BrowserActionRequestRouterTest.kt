@@ -79,6 +79,37 @@ class BrowserActionRequestRouterTest {
     }
 
     @Test
+    fun negatedVisitDoesNotNavigate() {
+        assertNull(BrowserActionRequestRouter.resolve("Don't visit ChatGPT", BrowserModelProviders.all))
+    }
+
+    @Test
+    fun pastVisitDoesNotNavigate() {
+        assertNull(BrowserActionRequestRouter.resolve("I visited ChatGPT yesterday", BrowserModelProviders.all))
+    }
+
+    @Test
+    fun quotedActionDoesNotNavigate() {
+        assertNull(BrowserActionRequestRouter.resolve("What does \"visit ChatGPT\" mean?", BrowserModelProviders.all))
+    }
+
+    @Test
+    fun unknownDestinationRequiresAddress() {
+        val route = BrowserActionRequestRouter.resolve("Visit an unknown service", BrowserModelProviders.all)
+        assertTrue(route is AgentPreModelRoute.Blocked)
+    }
+
+    @Test
+    fun affirmativeVisitRequiresExactApproval() {
+        val route = BrowserActionRequestRouter.resolve("Can you visit ChatGPT?", BrowserModelProviders.all)
+        assertTrue(route is AgentPreModelRoute.ToolCalls)
+        val calls = (route as AgentPreModelRoute.ToolCalls).calls
+        assertEquals(1, calls.size)
+        assertEquals("browser.open_proposed_destination", calls.single().capabilityId)
+        assertEquals("https://chatgpt.com/", JSONObject(calls.single().argumentsJson).getString("url"))
+    }
+
+    @Test
     fun explicitHttpsUrlRoutesButNonHttpsUrlIsBlocked() {
         val route = BrowserActionRequestRouter.resolve(
             "Open https://example.org/research",
