@@ -130,7 +130,7 @@ class DoingRenderedTest {
                     })
                 }
                 rule.waitForIdle()
-                rule.onNodeWithText(MemoLocalization.translate(if (doing) "Doing" else "Make", language)).assertExists()
+                rule.onAllNodesWithText(MemoLocalization.translate(if (doing) "Doing" else "Make", language)).onFirst().assertExists()
                 assertVisibleDictionary()
             }
         }

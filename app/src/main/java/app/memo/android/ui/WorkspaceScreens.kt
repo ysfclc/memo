@@ -914,7 +914,7 @@ fun ChatsWorkspaceScreen(
                     TalkConversationActions {
                         OutlinedButton(
                             onClick = { onOpenWork() }, enabled = !runtimeState.running, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), contentPadding = PaddingValues(horizontal = 8.dp)
-                        ) { Icon(Icons.Rounded.Hub, null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(5.dp)); Text("Work graph", maxLines = 1) }
+                        ) { Icon(Icons.Rounded.Hub, null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(5.dp)); Text("View plans", maxLines = 1) }
                         OutlinedButton(
                             onClick = {
                                 val current = selectedConversation
