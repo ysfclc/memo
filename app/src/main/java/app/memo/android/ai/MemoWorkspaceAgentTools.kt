@@ -4,6 +4,7 @@ import app.memo.android.context.ContextCandidate
 import app.memo.android.browser.BrowserNavigationResult
 import app.memo.android.browser.BrowserPageLink
 import app.memo.android.browser.BrowserSession
+import app.memo.android.browser.BrowserPromptNotSentException
 import app.memo.android.runtime.BrowserUrlPolicy
 import app.memo.android.context.WorkspaceContextRetriever
 import app.memo.android.data.EvidenceRecord
@@ -461,6 +462,7 @@ object MemoWorkspaceAgentTools {
                     .put("callId", invocation.callId)
                     .toString()
                 val evidence = EvidenceRecord(
+                    taskId = sourceConversationId,
                     title = "Approved browser prompt · ${capture.title}".take(240),
                     sourceUrl = envelope.destination,
                     kind = "BROWSER_PROMPT_SUBMISSION",
@@ -507,6 +509,15 @@ object MemoWorkspaceAgentTools {
                     viewModel.markExternalActionNeedsReviewDurably(grant.actionId, "Prompt submission was interrupted after the approved action started. Inspect the visible browser before retrying.")
                 }
                 throw cancelled
+            } catch (notSent: BrowserPromptNotSentException) {
+                withContext(NonCancellable) {
+                    viewModel.markExternalActionNeedsReviewDurably(grant.actionId, "The browser composer or page preflight failed before sending. The exact prompt was not sent: ${notSent.message}")
+                }
+                return AgentToolResult(
+                    AgentToolStatus.NEEDS_REVIEW,
+                    "The destination is open, but the exact prompt was NOT sent. ${notSent.message} Next action: sign in or open a visible chat composer in Memo's browser, then retry.",
+                    "Prompt not sent; browser page remains open. Next action: sign in or open a visible chat composer, then retry."
+                )
             } catch (error: Throwable) {
                 val reason = error.message ?: "The browser prompt outcome is uncertain."
                 withContext(NonCancellable) {
@@ -545,6 +556,7 @@ object MemoWorkspaceAgentTools {
                 result.output.contains("EVIDENCE ID: $id") &&
                 result.output.contains("PROMPT SHA-256: $promptDigest") &&
                 evidence.kind == "BROWSER_PROMPT_SUBMISSION" &&
+                evidence.taskId == sourceConversationId &&
                 evidence.content == prompt &&
                 evidence.sourceUrl == destination &&
                 metadata.optString("actionId") == scope.lastPromptSubmissionActionId &&

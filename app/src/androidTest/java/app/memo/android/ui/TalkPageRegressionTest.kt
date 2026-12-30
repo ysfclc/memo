@@ -82,12 +82,18 @@ class TalkPageRegressionTest {
         var openedInbox = false
         show {
             TalkPageScrollColumn(scrollState = rememberScrollState()) {
-                TalkPendingApprovalCard(destination = "https://example.org/", onReview = { openedInbox = true })
+                TalkPendingApprovalCard(
+                    destination = "https://example.org/",
+                    prompt = "the meaning of life",
+                    onReview = { openedInbox = true }
+                )
             }
         }
         composeRule.onNodeWithText("Approval required").assertIsDisplayed()
         composeRule.onNodeWithText("https://example.org/").assertIsDisplayed()
-        composeRule.onNodeWithText("Review exact destination").performClick()
+        composeRule.onNodeWithText("Exact prompt to send").assertIsDisplayed()
+        composeRule.onNodeWithText("the meaning of life").assertIsDisplayed()
+        composeRule.onNodeWithText("Review exact prompt").performClick()
         composeRule.runOnIdle { assertTrue(openedInbox) }
     }
 }

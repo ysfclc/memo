@@ -194,20 +194,28 @@ internal fun TalkConversationActions(content: @Composable ColumnScope.() -> Unit
 }
 
 @Composable
-internal fun TalkPendingApprovalCard(destination: String, onReview: () -> Unit) {
+internal fun TalkPendingApprovalCard(destination: String, prompt: String = "", onReview: () -> Unit) {
     val language = LocalMemoLanguage.current
     MemoPanel {
         Text(MemoLocalization.translate("Approval required", language), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
         Text(
-            MemoLocalization.translate("Memo has not opened this page yet. Review the exact destination before allowing navigation.", language),
+            MemoLocalization.translate(
+                if (prompt.isBlank()) "Memo has not opened this page yet. Review the exact destination before allowing navigation."
+                else "This page is open. Memo has not sent this prompt. Review the exact text before allowing submission.",
+                language
+            ),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         SelectionContainer { Text(destination, style = MaterialTheme.typography.bodySmall) }
+        if (prompt.isNotBlank()) {
+            Text(MemoLocalization.translate("Exact prompt to send", language), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+            SelectionContainer { Text(prompt, style = MaterialTheme.typography.bodySmall) }
+        }
         OutlinedButton(onClick = onReview, modifier = Modifier.fillMaxWidth()) {
             Icon(Icons.Rounded.Security, contentDescription = null)
             Spacer(Modifier.width(7.dp))
-            Text(MemoLocalization.translate("Review exact destination", language))
+            Text(MemoLocalization.translate(if (prompt.isBlank()) "Review exact destination" else "Review exact prompt", language))
         }
     }
 }
@@ -237,6 +245,7 @@ fun ChatsWorkspaceScreen(
 ) {
     val planScope = rememberCoroutineScope()
     var composingPlan by remember { mutableStateOf(false) }
+    var showExecutionDetails by remember(selectedConversationId) { mutableStateOf(false) }
     val conversations = snapshot.conversations.sortedByDescending { it.updatedAt }
     val selectedConversation = conversations.firstOrNull { it.id == selectedConversationId }
     val agentExecutionState by viewModel.agentExecutionState.collectAsState()
@@ -570,7 +579,7 @@ fun ChatsWorkspaceScreen(
                 it.jobId == selectedConversation.id &&
                     it.stepId.startsWith("agent-run:") &&
                     it.status == "PENDING" &&
-                    it.capabilityId == "browser.open_proposed_destination"
+                    it.capabilityId in setOf("browser.open_proposed_destination", "browser.submit_prompt")
             }
 
             Column(
@@ -580,7 +589,9 @@ fun ChatsWorkspaceScreen(
                 if (selectedConversation.messages.isEmpty()) {
                     EmptyState("Start anywhere", "Ask a question, bring in some context, or ask Memo to extract source-grounded project outcomes from the conversation.")
                 }
-                selectedConversation.messages.forEach { message ->
+                val visibleTalkMessages = selectedConversation.messages.filterNot { it.role in setOf("TOOL", "SYSTEM") }
+                val executionDetailMessages = selectedConversation.messages.filter { it.role in setOf("TOOL", "SYSTEM") }
+                visibleTalkMessages.forEach { message ->
                     val isUser = message.role == "USER"
                     MemoMessageBubble(
                         isUser = isUser,
@@ -601,6 +612,27 @@ fun ChatsWorkspaceScreen(
                                     Icon(Icons.Rounded.TaskAlt, contentDescription = "Promote this response to Work", modifier = Modifier.size(17.dp))
                                 }
                             }
+                        }
+                    }
+                }
+                if (executionDetailMessages.isNotEmpty()) {
+                    TextButton(onClick = { showExecutionDetails = !showExecutionDetails }, modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            MemoLocalization.translate(
+                                if (showExecutionDetails) "Hide execution details" else "Advanced execution details",
+                                LocalMemoLanguage.current
+                            ) + " (${executionDetailMessages.size})"
+                        )
+                    }
+                    if (showExecutionDetails) {
+                        executionDetailMessages.forEach { detail ->
+                            MemoMessageBubble(
+                                isUser = false,
+                                isSource = true,
+                                label = "DETAILS",
+                                timestamp = formatWorkspaceDate(detail.createdAt),
+                                content = detail.content
+                            )
                         }
                     }
                 }
@@ -1044,7 +1076,11 @@ fun ChatsWorkspaceScreen(
                 }
             }
             if (pendingBrowserApproval != null) {
-                TalkPendingApprovalCard(destination = pendingBrowserApproval.destination, onReview = onOpenApprovals)
+                TalkPendingApprovalCard(
+                    destination = pendingBrowserApproval.destination,
+                    prompt = pendingBrowserApproval.payload.takeIf { pendingBrowserApproval.capabilityId == "browser.submit_prompt" }.orEmpty(),
+                    onReview = onOpenApprovals
+                )
             }
         }
     }
