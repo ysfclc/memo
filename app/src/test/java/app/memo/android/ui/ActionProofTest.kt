@@ -44,6 +44,13 @@ class ActionProofTest {
         assertNull(verifiedActionProof(a, s.copy(evidence = listOf(e.copy(sourceUrl = "https://example.org/")))))
     }
 
+    @Test fun futureObservationIsRejected() {
+        val (s, a) = fixture()
+        val e = s.evidence.single()
+        val meta = JSONObject(e.metadata).put("observedAt", e.capturedAt + 1)
+        assertNull(verifiedActionProof(a, s.copy(evidence = listOf(e.copy(metadata = meta.toString())))))
+    }
+
     @Test fun wrongRunEvidenceIsRejected() {
         val (s, a) = fixture()
         val e = s.evidence.single()
