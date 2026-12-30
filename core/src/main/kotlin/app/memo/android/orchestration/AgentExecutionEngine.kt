@@ -761,6 +761,8 @@ private fun isCapabilityRefusal(content: String): Boolean {
     return listOf(
         "i cannot perform", "i can't perform", "i cannot execute", "i can't execute",
         "i am unable to", "i'm unable to", "i do not have access to", "i don't have access to",
+        "i do not have direct access to", "i don't have direct access to", "no direct access to",
+        "cannot directly access", "can't directly access",
         "i do not have the ability", "i don't have the ability", "i cannot open android apps",
         "i can't open android apps", "memo does not support", "memo doesn't support",
         "not supported by memo", "no callable capabilities", "no capability is available",
