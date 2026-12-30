@@ -1093,4 +1093,20 @@ class AgentExecutionEngineTest {
         assertTrue(result.finalMessage.contains("Not executed:"))
     }
 
+    @Test
+    fun directAccessRefusalWithAlternativesCannotFinishAnActionRequest() = runBlocking {
+        val events = mutableListOf<AgentExecutionEvent>()
+        val result = AgentExecutionEngine(
+            AgentModelProvider { _, _ ->
+                "I do not have direct access to ChatGPT, but I can offer four alternatives."
+            },
+            emptyList()
+        ).execute("Can you chat with ChatGPT about the meaning of life?", onEvent = { events += it })
+
+        assertEquals(AgentRunStatus.BLOCKED, result.status)
+        assertTrue(result.finalMessage.contains("Not executed:"))
+        assertTrue(events.any { it.type == AgentExecutionEventType.RUN_BLOCKED })
+        assertFalse(events.any { it.type == AgentExecutionEventType.RUN_FINISHED })
+    }
+
 }
