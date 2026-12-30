@@ -41,6 +41,10 @@ class DoingRenderedTest {
     private fun capture(name: String) {
         assertVisibleDictionary()
         val instrumentation = InstrumentationRegistry.getInstrumentation()
+        instrumentation.waitForIdleSync()
+        // Compose semantics can be ready before the corresponding frame is drawn.
+        Thread.sleep(1000)
+        instrumentation.waitForIdleSync()
         val bitmap = requireNotNull(instrumentation.uiAutomation.takeScreenshot())
         val dir = File(instrumentation.targetContext.getExternalFilesDir(null), "d016-rendered")
         check(dir.mkdirs() || dir.isDirectory)
