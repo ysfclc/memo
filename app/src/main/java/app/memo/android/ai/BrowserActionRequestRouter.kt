@@ -13,20 +13,20 @@ import java.util.Locale
  */
 internal object BrowserActionRequestRouter {
     private val actionVerb = Regex(
-        """(?i)(?:\\b(?:visit|open|go\\s+to|chat\\s+with|talk\\s+to|ask|message|use)\\b|\\bile\\s+(?:konuş|sohbet\\s+et)\\b|(?:'ye|'ya|'e|'a)\\s*sor\\b|(?:'yi|'ı|'i|'u|'ü)\\s*aç\\b|\\b(?:otwórz|porozmawiaj\\s+z|zapytaj)\\b)"""
+        """(?i)(?:\b(?:visit|open|go\s+to|chat\s+with|talk\s+to|ask|message|use)\b|\bile\s+(?:konuş|sohbet\s+et)\b|(?:'ye|'ya|'e|'a)\s*sor\b|(?:'yi|'ı|'i|'u|'ü)\s*aç\b|\b(?:otwórz|porozmawiaj\s+z|zapytaj)\b)"""
     )
 
     fun resolve(goal: String, providers: List<BrowserModelProvider>): AgentPreModelRoute? {
         val request = goal.trim()
         if (request.isBlank() || !actionVerb.containsMatchIn(request)) return null
 
-        val explicitUrl = Regex("""https://[^\\s<>"']+""", RegexOption.IGNORE_CASE)
+        val explicitUrl = Regex("""https://[^\s<>"']+""", RegexOption.IGNORE_CASE)
             .find(request)?.value?.trimEnd('.', ',', ';', ':', '!', '?', ')', ']')
         val providerMatches = providers.filter { provider ->
             val candidates = provider.hosts + provider.id + provider.label
             candidates.any { candidate ->
                 val token = Regex.escape(candidate.lowercase(Locale.ROOT))
-                Regex("""(?<![\\p{L}\\p{N}])$token(?![\\p{L}\\p{N}])""", RegexOption.IGNORE_CASE)
+                Regex("""(?<![\p{L}\p{N}])$token(?![\p{L}\p{N}])""", RegexOption.IGNORE_CASE)
                     .containsMatchIn(request)
             }
         }.distinctBy { it.id }
@@ -74,11 +74,11 @@ internal object BrowserActionRequestRouter {
 
     private fun extractPrompt(request: String): String? {
         val patterns = listOf(
-            Regex("""(?i)\\b(?:about|regarding|on the topic of|to discuss)\\s+(.+?)[?.!]*$"""),
-            Regex("""(?i)\\b(?:hakkında|konusunda)\\s+(.+?)[?.!]*$"""),
-            Regex("""(?i)(?:'ye|'ya|'e|'a)\\s+(.+?)\\s+sor[?.!]*$"""),
-            Regex("""(?i)\\b(?:o|na temat)\\s+(.+?)[?.!]*$"""),
-            Regex("""(?i)\\b(?:ask|zapytaj)\\b[^:]{0,100}:\\s*(.+?)[?.!]*$""")
+            Regex("""(?i)\b(?:about|regarding|on the topic of|to discuss)\s+(.+?)[?.!]*$"""),
+            Regex("""(?i)\b(?:hakkında|konusunda)\s+(.+?)[?.!]*$"""),
+            Regex("""(?i)(?:'ye|'ya|'e|'a)\s+(.+?)\s+sor[?.!]*$"""),
+            Regex("""(?i)\b(?:o|na temat)\s+(.+?)[?.!]*$"""),
+            Regex("""(?i)\b(?:ask|zapytaj)\b[^:]{0,100}:\s*(.+?)[?.!]*$""")
         )
         val raw = patterns.firstNotNullOfOrNull { it.find(request)?.groupValues?.getOrNull(1) }
             ?: return null
