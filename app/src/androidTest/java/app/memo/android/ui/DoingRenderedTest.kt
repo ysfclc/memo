@@ -39,6 +39,31 @@ class DoingRenderedTest {
         bitmap.recycle()
     }
 
+    @Test fun makeEmptyAndDraft() {
+        val vm = app.memo.android.data.MemoWorkspaceViewModel(rule.activity.application)
+        rule.runOnUiThread {
+            rule.activity.setContentView(ComposeView(rule.activity).apply {
+                setContent {
+                    MemoTheme(themeMode = "DARK") {
+                        MakeWorkspaceScreen(AppSnapshot(), vm, {}, {}, {})
+                    }
+                }
+            })
+        }
+        rule.waitForIdle()
+        rule.onNodeWithText("No drafts yet").assertExists()
+        capture("make-empty")
+        rule.onNodeWithText("New draft").performClick()
+        rule.onNodeWithText("Draft title").assertExists()
+        rule.onNodeWithText("Draft text").assertExists()
+        rule.onNodeWithText("Draft title").performTextInput("A draft")
+        rule.onNodeWithText("Draft text").performTextInput("A private draft")
+        capture("make-draft")
+        for (word in listOf("Work graph", "Capability", "Execution", "MEMO / CONTROL")) {
+            rule.onNodeWithText(word, substring = true, ignoreCase = true).assertDoesNotExist()
+        }
+    }
+
     @Test fun approvalAndStuckAreNotDone() {
         val proposed = ActionApprovalLedger.propose(AppSnapshot(), "conversation", "agent-run:run:call",
             "runtime.browser", "browser.open_proposed_destination", "https://chatgpt.com/", "Open ChatGPT", "https://chatgpt.com/", now = 1000)
