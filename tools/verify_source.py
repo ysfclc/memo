@@ -22,6 +22,7 @@ REQUIRED = [
     "core/src/test/kotlin/app/memo/android/data/AgentRunContinuationPolicyTest.kt",
     "core/src/test/kotlin/app/memo/android/data/AgentRunStartTransactionTest.kt",
     "app/src/androidTest/java/app/memo/android/ui/LiveContinuationUiTest.kt",
+    "app/src/androidTest/java/app/memo/android/ui/TalkPageRegressionTest.kt",
     "app/src/androidTest/java/app/memo/android/browser/BrowserPromptSubmissionSafetyInstrumentedTest.kt",
     "core/src/main/kotlin/app/memo/android/data/WorkGraphExecutionJournal.kt",
     "core/src/main/kotlin/app/memo/android/orchestration/WorkGraphScheduler.kt",
@@ -778,6 +779,15 @@ for marker in ("canNavigateForAgent", "canCaptureForAgent", "navigateForAgent", 
 for marker in ('id = "browser.navigate_https"', 'id = "browser.capture_evidence"', "BrowserUrlPolicy.explicitlySuppliedUrls", "BROWSER_PAGE_CAPTURE", "saveWorkArtifactDurably", 'runtimeId = "runtime.browser"'):
     if marker not in agent_tools:
         fail(f"real Memo browser evidence adapter is incomplete: {marker}")
+proposed_browser_adapter = agent_tools[
+    agent_tools.index("private class BrowserProposedDestinationAdapter("):
+    agent_tools.index("private class BrowserNavigateAdapter(")
+]
+if "taskId = conversationId" not in proposed_browser_adapter:
+    fail("approved browser navigation evidence must use the conversation ID that owns its action-ledger jobId")
+navigation_ledger_tests = (ROOT / "core/src/test/kotlin/app/memo/android/data/ActionApprovalLedgerTest.kt").read_text()
+if "evidenceFromAnotherConversationCannotCompleteApprovedNavigation" not in navigation_ledger_tests:
+    fail("approved navigation must prove that evidence from a different conversation cannot complete the action")
 for marker in ("capabilitiesAreRediscoveredAfterEachSuccessfulStep", "browser.navigate_https", "browser.capture_evidence"):
     if marker not in agent_engine_tests:
         fail(f"dynamic sequential browser capability test is missing: {marker}")
@@ -792,6 +802,19 @@ for marker in ("observedLinksCannotEscapeCapturedOrigin", "isSameOriginHttpsLink
     if marker not in browser_url_tests:
         fail(f"observed-link origin policy regression test is missing: {marker}")
 talk_ui = (ROOT / "app/src/main/java/app/memo/android/ui/WorkspaceScreens.kt").read_text()
+for marker in ("TalkPageScrollColumn(scrollState = talkPageScrollState)", "TalkConversationActions {", "TalkRequestControls(", "TalkPendingApprovalCard(", "var useWorkspaceContext by remember(selectedConversationId) { mutableStateOf(false) }", "includeWorkspaceContextForRequest"):
+    if marker not in talk_ui:
+        fail(f"Talk visit, context-disclosure or page-scroll regression is missing: {marker}")
+for forbidden in ("hit.excerpt.take(150)", "Context preview · included in this request", "Context preview · stays on this device", "else -> message.sourceType", '${conversation.messages.size} messages · ${conversation.sourceType'):
+    if forbidden in talk_ui:
+        fail(f"Talk must not show raw saved-context previews: {forbidden}")
+talk_regression_test = (ROOT / "app/src/androidTest/java/app/memo/android/ui/TalkPageRegressionTest.kt").read_text()
+for marker in ("controlsAreCollapsedByDefaultAndBothPageActionsRemainReachable", "pendingWebsiteApprovalShowsExactDestinationAndOpensExistingInbox", "performScrollToNode(hasText(\"Work graph\"))", "Extract outcomes"):
+    if marker not in talk_regression_test:
+        fail(f"Talk page UI regression test is missing: {marker}")
+for marker in ("visit, open or go to a named public website", "canonical public HTTPS URL", "browser.open_proposed_destination"):
+    if marker not in agent_engine:
+        fail(f"Generic website navigation guidance is missing from the shared agent prompt: {marker}")
 for marker in ("shareBrowserPageRemotely", "includeBrowserPageContent", "AndroidView(", "browser.webView", "agentBrowserConversationId"):
     if marker not in talk_ui:
         fail(f"Talk browser visibility or separate remote-page privacy control is missing: {marker}")

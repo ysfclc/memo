@@ -193,7 +193,7 @@ object MemoWorkspaceAgentTools {
     ) : AgentCapabilityAdapter {
         override val definition = AgentToolDefinition(
             id = "browser.open_proposed_destination",
-            description = "Propose a public HTTPS destination when the user requests interaction with an external website. The user must approve the exact URL before navigation. This opens a visible browser page only; it does not send a message. After opening, use browser capture, submit_prompt with exact approval, and capture_response. Never invent a signed-in state or response.",
+            description = "Propose a canonical public HTTPS destination when the user asks to visit or open a public website, including when they name the site without supplying a URL. The user must approve the exact URL before navigation. This opens a visible browser page only; it does not send a message. After opening, use browser capture, submit_prompt with exact approval, and capture_response. Never invent a signed-in state or response.",
             inputSchemaJson = """{"type":"object","properties":{"url":{"type":"string","minLength":8,"maxLength":2048}},"required":["url"],"additionalProperties":false}""",
             executionClass = AgentToolExecutionClass.EXTERNAL_WRITE,
             runtimeId = "runtime.browser",
@@ -225,6 +225,7 @@ object MemoWorkspaceAgentTools {
             try {
                 val page = browser.navigateForAgent(envelope.destination)
                 val evidence = EvidenceRecord(
+                    taskId = conversationId,
                     title = "Approved browser destination",
                     sourceUrl = page.url,
                     kind = "BROWSER_APPROVED_NAVIGATION",

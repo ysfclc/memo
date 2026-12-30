@@ -820,4 +820,119 @@ class AgentExecutionEngineTest {
         assertTrue(result.finalMessage.contains("Next action:"))
         assertFalse(events.any { it.type == AgentExecutionEventType.RUN_FINISHED })
     }
+
+    @Test
+    fun namedPublicWebsiteVisitUsesTheSharedBrowserCapabilityAndExactApproval() = runBlocking {
+        val schema = """{"type":"object","properties":{"url":{"type":"string","minLength":8,"maxLength":2048}},"required":["url"],"additionalProperties":false}"""
+        val destination = "https://example.org/"
+        var unapprovedInvocations = 0
+        var approvedInvocations = 0
+        var approvalRequest: AgentApprovalRequest? = null
+        val adapter = object : AgentCapabilityAdapter {
+            override val definition = AgentToolDefinition(
+                id = "browser.open_proposed_destination",
+                description = "Open a proposed public website after exact approval.",
+                inputSchemaJson = schema,
+                executionClass = AgentToolExecutionClass.EXTERNAL_WRITE,
+                requiresUserApproval = true,
+                runtimeId = "runtime.browser"
+            )
+            override fun isAvailable() = true
+            override fun approvalEnvelope(arguments: JSONObject) = AgentApprovalEnvelope(
+                runtimeId = "runtime.browser",
+                capabilityId = "browser.open_proposed_destination",
+                destination = arguments.getString("url"),
+                title = "Open proposed website",
+                payload = arguments.getString("url"),
+                risk = "EXTERNAL_NAVIGATION"
+            )
+            override suspend fun invoke(arguments: JSONObject, invocation: AgentToolInvocation): AgentToolResult {
+                unapprovedInvocations++
+                return AgentToolResult(AgentToolStatus.FAILED, "The unapproved path must not navigate.")
+            }
+            override suspend fun invokeApproved(arguments: JSONObject, invocation: AgentToolInvocation, grant: AgentApprovalGrant): AgentToolResult {
+                assertEquals("approved-action", grant.actionId)
+                assertEquals("approved-url-hash", grant.contentHash)
+                assertEquals(destination, arguments.getString("url"))
+                approvedInvocations++
+                return AgentToolResult(AgentToolStatus.SUCCEEDED, "The visible browser page loaded.", evidenceReference = "evidence:browser-visit")
+            }
+            override suspend fun verifyPostcondition(arguments: JSONObject, invocation: AgentToolInvocation, result: AgentToolResult) =
+                verifiedTestResult(result, "The approved destination and settled visible browser page were read back.")
+        }
+        val responses = ArrayDeque(listOf(
+            """{"type":"tool_call","tool":"browser.open_proposed_destination","arguments":{"url":"$destination"}}""",
+            """{"type":"final","content":"The requested public website is open in Memo's browser."}"""
+        ))
+        val events = mutableListOf<AgentExecutionEvent>()
+        val result = AgentExecutionEngine(
+            AgentModelProvider { systemPrompt, _ ->
+                assertTrue(systemPrompt.contains("visit, open or go to a named public website"))
+                assertTrue(systemPrompt.contains("browser.open_proposed_destination"))
+                assertTrue(systemPrompt.contains("canonical public HTTPS URL"))
+                responses.removeFirst()
+            },
+            listOf(adapter)
+        ).execute(
+            "Visit the Acme public website",
+            onApprovalRequired = { request ->
+                approvalRequest = request
+                AgentApprovalGrant("approved-action", "approved-url-hash")
+            },
+            onEvent = { events += it }
+        )
+
+        assertEquals(AgentRunStatus.FINISHED, result.status)
+        assertEquals(destination, approvalRequest?.envelope?.destination)
+        assertEquals("browser.open_proposed_destination", approvalRequest?.envelope?.capabilityId)
+        assertEquals(0, unapprovedInvocations)
+        assertEquals(1, approvedInvocations)
+        assertEquals(1, result.successfulToolCalls)
+        assertTrue(events.map { it.type }.containsAll(listOf(
+            AgentExecutionEventType.TOOL_APPROVAL_REQUESTED,
+            AgentExecutionEventType.TOOL_APPROVAL_GRANTED,
+            AgentExecutionEventType.TOOL_STARTED,
+            AgentExecutionEventType.TOOL_FINISHED,
+            AgentExecutionEventType.RUN_FINISHED
+        )))
+    }
+
+    @Test
+    fun unavailablePublicWebsiteNavigationReturnsBlockedOutcomeWithoutInvokingAdapter() = runBlocking {
+        val schema = """{"type":"object","properties":{"url":{"type":"string","minLength":8,"maxLength":2048}},"required":["url"],"additionalProperties":false}"""
+        var invocations = 0
+        val adapter = object : AgentCapabilityAdapter {
+            override val definition = AgentToolDefinition(
+                id = "browser.open_proposed_destination",
+                description = "Open a proposed public website after exact approval.",
+                inputSchemaJson = schema,
+                executionClass = AgentToolExecutionClass.EXTERNAL_WRITE,
+                requiresUserApproval = true,
+                runtimeId = "runtime.browser"
+            )
+            override fun isAvailable() = false
+            override suspend fun invoke(arguments: JSONObject, invocation: AgentToolInvocation): AgentToolResult {
+                invocations++
+                return AgentToolResult(AgentToolStatus.SUCCEEDED, "Must never be invoked.")
+            }
+        }
+        val events = mutableListOf<AgentExecutionEvent>()
+        val result = AgentExecutionEngine(
+            AgentModelProvider { systemPrompt, _ ->
+                assertTrue(systemPrompt.contains("REGISTERED BUT CURRENTLY UNAVAILABLE CAPABILITIES"))
+                assertTrue(systemPrompt.contains("browser.open_proposed_destination"))
+                """{"type":"blocked","capability":"browser.open_proposed_destination","reason":"The Memo browser is unavailable.","next_action":"Open Memo's Browser and retry the public destination."}"""
+            },
+            listOf(adapter)
+        ).execute("Visit the Acme public website") { events += it }
+
+        assertEquals(AgentRunStatus.BLOCKED, result.status)
+        assertEquals(0, invocations)
+        assertTrue(result.finalMessage.contains("Not executed:"))
+        assertTrue(result.finalMessage.contains("Next action:"))
+        assertTrue(events.any { it.type == AgentExecutionEventType.RUN_BLOCKED && it.status == "CAPABILITY_UNAVAILABLE" })
+        assertFalse(events.any { it.type == AgentExecutionEventType.TOOL_STARTED })
+        assertFalse(events.any { it.type == AgentExecutionEventType.RUN_FINISHED })
+    }
+
 }
