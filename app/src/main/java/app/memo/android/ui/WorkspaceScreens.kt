@@ -365,7 +365,17 @@ fun ChatsWorkspaceScreen(
     if (selectedConversation == null) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             Column(Modifier.padding(horizontal = MemoTokens.Spacing.pageMargin, vertical = MemoTokens.Spacing.md), verticalArrangement = Arrangement.spacedBy(MemoTokens.Spacing.sm)) {
-                MemoPageHeader(title = "Talk", eyebrow = "MEMO / TALK", description = "A searchable home for ongoing conversations, imported transcripts and the work they produce.")
+                MemoPageHeader(title = "Now", eyebrow = "", description = "")
+                conversations.firstOrNull()?.let { latest ->
+                    MemoPanel {
+                        Text("Pick up where you left off", style = MaterialTheme.typography.titleMedium)
+                        Text(latest.title, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(latest.messages.lastOrNull()?.content.orEmpty().take(140), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        OutlinedButton(onClick = { onSelectConversation(latest.id) }, modifier = Modifier.fillMaxWidth().height(52.dp)) {
+                            Text("Continue conversation")
+                        }
+                    }
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     OutlinedButton(onClick = onOpenCouncil, modifier = Modifier.weight(1f).height(44.dp)) {
                         Icon(Icons.Rounded.Hub, contentDescription = null); Spacer(Modifier.width(7.dp)); Text("Council")
