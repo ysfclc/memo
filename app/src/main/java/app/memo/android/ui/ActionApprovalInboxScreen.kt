@@ -201,21 +201,8 @@ private fun ActionApprovalCard(
                         Text(action.payload, style = MaterialTheme.typography.bodySmall)
                     }
                 }
-                Text("Content hash", style = MaterialTheme.typography.labelLarge)
-                SelectionContainer { Text(action.contentHash, style = MaterialTheme.typography.labelSmall) }
-                Text("Runtime · ${action.runtimeId}", style = MaterialTheme.typography.bodySmall)
-                Text("Capability · ${action.capabilityId}", style = MaterialTheme.typography.bodySmall)
-                Text("Expiry · ${if (action.expiresAt > 0L) formatApprovalDate(action.expiresAt) else "not available"}", style = MaterialTheme.typography.bodySmall)
-                if (action.evidenceRef.isNotBlank()) Text("Evidence · ${action.evidenceRef}", style = MaterialTheme.typography.bodySmall)
+                if (action.expiresAt > 0L) Text("Expires · ${formatApprovalDate(action.expiresAt)}", style = MaterialTheme.typography.bodySmall)
                 if (action.resolution.isNotBlank()) Text(action.resolution, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("Audit events", style = MaterialTheme.typography.labelLarge)
-                if (auditEvents.isEmpty()) Text("No audit events found.", style = MaterialTheme.typography.bodySmall)
-                auditEvents.forEach { event ->
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text("${event.sequence}. ${event.eventType} · ${event.actor}", style = MaterialTheme.typography.labelMedium)
-                        Text("${formatApprovalDate(event.at)} · ${event.details}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
             }
             if (action.status == "COMPLETED" && proof == null) {
                 Text("The outcome has no matching saved proof. Inspect the destination before taking another action.", style = MaterialTheme.typography.bodySmall)
