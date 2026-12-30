@@ -282,9 +282,9 @@ object MemoWorkspaceAgentTools {
                 action.approvalHash == metadata.optString("approvalHash") &&
                 action.contentHash == ActionApprovalLedger.contentHash(definition.runtimeId, definition.id, action.destination, action.payload)
             if (!valid) return AgentToolPostconditionVerification(false, "Navigation evidence or live page did not verify.")
-            val completed = viewModel.completeExternalActionDurably(actionId, result.evidenceReference)
+            val completed = viewModel.completeExternalActionDurably(actionId, "evidence:${result.evidenceReference}")
             val saved = viewModel.snapshot.value.actionApprovals.firstOrNull { it.id == actionId }
-            return AgentToolPostconditionVerification(completed && saved?.status == "COMPLETED" && saved.evidenceRef == result.evidenceReference,
+            return AgentToolPostconditionVerification(completed && saved?.status == "COMPLETED" && saved.evidenceRef == "evidence:${result.evidenceReference}",
                 "Checked approved navigation evidence and action ledger.", result.evidenceReference)
         }
     }
@@ -607,7 +607,7 @@ object MemoWorkspaceAgentTools {
             }
 
             val completed = try {
-                viewModel.completeExternalActionDurably(actionId, id)
+                viewModel.completeExternalActionDurably(actionId, "evidence:$id")
             } catch (cancelled: CancellationException) {
                 withContext(NonCancellable) {
                     viewModel.markExternalActionNeedsReviewDurably(actionId, "Action completion was interrupted after prompt evidence was saved.")
@@ -617,7 +617,7 @@ object MemoWorkspaceAgentTools {
             val completedAction = viewModel.snapshot.value.actionApprovals.firstOrNull { it.id == actionId }
             val verified = completed &&
                 completedAction?.status == "COMPLETED" &&
-                completedAction.evidenceRef == id
+                completedAction.evidenceRef == "evidence:$id"
             if (!verified) {
                 withContext(NonCancellable) {
                     viewModel.markExternalActionNeedsReviewDurably(actionId, "The prompt evidence was saved but the completed action state could not be read back.")
@@ -790,7 +790,7 @@ object MemoWorkspaceAgentTools {
                 submission.kind == "BROWSER_PROMPT_SUBMISSION" &&
                 evidence.kind == "BROWSER_PROMPT_RESPONSE" &&
                 evidence.id == scope.lastPromptResponseEvidenceId &&
-                action.status == "COMPLETED" && action.evidenceRef == submissionId &&
+                action.status == "COMPLETED" && action.evidenceRef == "evidence:$submissionId" &&
                 result.output.contains("EVIDENCE ID: $evidenceId") &&
                 result.output.contains("RESPONSE SHA-256: $responseDigest") &&
                 metadata.optString("promptSubmissionEvidenceId") == submissionId &&
