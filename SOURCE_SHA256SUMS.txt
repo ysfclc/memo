@@ -312,7 +312,7 @@ ad16bca46cb71bb5887c546860d93992aeee35c1fdaf4a242b0a612375d937e0  ./gradle/wrapp
 a1453a88e5bc19e7b20a521b56d36acbaec90fc742b79fb49fca11b7ddda73af  ./remote-runner/tests/test_runner.py
 2ce9a2c82995130affa71c6759aafc78c55ac2e3ebab9d759d9eb14f479e5d65  ./settings.gradle
 af82b8e9bc8cc7166cefb8f5b282aeb7bec2d7dd6db9fbf72d565502953bc642  ./tools/ci/circleci-android.sh
-203c6130c4dfe171b753cee5cfcd0c2b9d7675ba4da331f7e686a189b8ca733d  ./tools/verify_source.py
+d2d973b1154af3271c513f07a4ed432edc26a24cf9721fde3e76c56a3c4fdb74  ./tools/verify_source.py
 11664f9fe65dd3cbe3acf6cceb3486c7f5d855d5ac63a56cde2732653d95ea23  ./app/src/main/java/app/memo/android/ai/BrowserActionRequestRouter.kt
 2bd719b3af4f9cf3ad91a7a9d0952df1761be66f84625a5adcd792efc1643c44  ./app/src/test/java/app/memo/android/ai/BrowserActionRequestRouterTest.kt
 7e397f9b83250d7337d6c80df75f22859efd6a0d8dddd4bf8bc721fb7b5fe116  ./app/src/test/java/app/memo/android/ui/ActionProofTest.kt

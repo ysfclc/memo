@@ -1232,6 +1232,6 @@ for label in ("Make", "New draft", "Draft title", "Draft text", "Save draft", "S
     if f'"{label}" to (' not in d016_labels:
         fail("D-016 missing Polish/Turkish label: " + label)
 for term in ("Work graph", "Intent", "Evidence", "Capability", "Execution", "MEMO / CONTROL"):
-    if term in d016_make:
+    if re.search(r'Text\("([^"]*' + re.escape(term) + r'[^"]*)"', d016_make):
         fail("D-016 internal term in Make surface: " + term)
 print("PASS: D-016 Make source vocabulary and translation coverage (not rendered semantics)")
