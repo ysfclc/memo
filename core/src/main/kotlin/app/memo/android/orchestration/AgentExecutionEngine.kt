@@ -115,6 +115,23 @@ data class AgentExecutionEvent(
     val at: Long = System.currentTimeMillis()
 )
 
+data class AgentPreModelToolCall(val capabilityId: String, val argumentsJson: String) {
+    init {
+        require(capabilityId.matches(Regex("[a-z][a-z0-9_.-]{1,79}")))
+        require(argumentsJson.length in 2..12_500)
+    }
+}
+
+sealed interface AgentPreModelRoute {
+    data class ToolCalls(val calls: List<AgentPreModelToolCall>, val successMessage: String) : AgentPreModelRoute {
+        init {
+            require(calls.isNotEmpty() && calls.size <= 2)
+            require(successMessage.isNotBlank() && successMessage.length <= 800)
+        }
+    }
+    data class Blocked(val capabilityId: String, val reason: String, val nextAction: String) : AgentPreModelRoute
+}
+
 data class AgentExecutionConfig(
     val maxModelCalls: Int = 8,
     val maxToolCalls: Int = 6,
@@ -151,7 +168,8 @@ data class AgentExecutionResult(
 class AgentExecutionEngine(
     private val model: AgentModelProvider,
     adapters: List<AgentCapabilityAdapter>,
-    private val config: AgentExecutionConfig = AgentExecutionConfig()
+    private val config: AgentExecutionConfig = AgentExecutionConfig(),
+    private val preModelRoute: (String) -> AgentPreModelRoute? = { null }
 ) {
     private val capabilityRegistry = AgentCapabilityRegistry(RuntimeRegistry().listRuntimes(), adapters)
 
@@ -178,6 +196,8 @@ class AgentExecutionEngine(
         require(executionRunId.isNotBlank() && executionRunId.length <= 128) { "An execution run ID is required and must be bounded." }
         val cleanGoal = goal.trim().take(6_000)
         require(cleanGoal.isNotBlank()) { "An execution goal is required." }
+        val deterministicRoute = preModelRoute(cleanGoal)
+        val preModelCalls = (deterministicRoute as? AgentPreModelRoute.ToolCalls)?.calls?.toMutableList() ?: mutableListOf()
         val runId = executionRunId
         val startedAt = System.currentTimeMillis()
         val startedNanos = System.nanoTime()
@@ -226,7 +246,12 @@ class AgentExecutionEngine(
 
         try {
             event(AgentExecutionEventType.RUN_STARTED, "Memo started an agent execution.")
-            while (modelCalls < config.maxModelCalls) {
+            if (deterministicRoute is AgentPreModelRoute.Blocked) {
+                val message = blockedOutcomeMessage(deterministicRoute.capabilityId, deterministicRoute.reason, deterministicRoute.nextAction)
+                event(AgentExecutionEventType.RUN_BLOCKED, message, toolId = deterministicRoute.capabilityId, status = "DETERMINISTIC_ROUTE_BLOCKED")
+                return result(AgentRunStatus.BLOCKED, message)
+            }
+            while (modelCalls < config.maxModelCalls || preModelCalls.isNotEmpty()) {
                 if (System.nanoTime() - startedNanos > config.maxDurationMs * 1_000_000L) {
                     val message = "The execution time budget was reached. Completed tool results are preserved; no unfinished action was replayed."
                     event(AgentExecutionEventType.RUN_LIMIT_REACHED, message)
@@ -239,25 +264,31 @@ class AgentExecutionEngine(
                 }
                 val availableAdapters = readinessSnapshot.filter { it.second == AgentCapabilityAvailability.AVAILABLE }.map { it.first }
                 val unavailableCapabilities = readinessSnapshot.filter { it.second != AgentCapabilityAvailability.AVAILABLE }
-                val systemPrompt = buildSystemPrompt(
-                    definitions = availableAdapters.map { it.definition },
-                    unavailable = unavailableCapabilities
-                )
-                val prompt = buildPrompt(cleanGoal, conversationContext, observations)
-                val generated = withTimeoutOrNull(config.modelTimeoutMs) { model.generate(systemPrompt, prompt) }
-                modelCalls++
-                if (generated == null) {
-                    val message = "The selected model did not respond before the execution timeout. No further action was started."
-                    event(AgentExecutionEventType.RUN_FAILED, message, status = "MODEL_TIMEOUT")
-                    return result(AgentRunStatus.FAILED, message)
-                }
-                if (generated.isBlank()) {
-                    val message = "The selected model returned an empty response. No action was executed."
-                    event(AgentExecutionEventType.RUN_FAILED, message, status = "EMPTY_MODEL_RESPONSE")
-                    return result(AgentRunStatus.FAILED, message)
+                val decision = if (preModelCalls.isNotEmpty()) {
+                    val forced = preModelCalls.removeAt(0)
+                    AgentDecision.ToolCall(forced.capabilityId, JSONObject(forced.argumentsJson))
+                } else {
+                    val systemPrompt = buildSystemPrompt(
+                        definitions = availableAdapters.map { it.definition },
+                        unavailable = unavailableCapabilities
+                    )
+                    val prompt = buildPrompt(cleanGoal, conversationContext, observations)
+                    val generated = withTimeoutOrNull(config.modelTimeoutMs) { model.generate(systemPrompt, prompt) }
+                    modelCalls++
+                    if (generated == null) {
+                        val message = "The selected model did not respond before the execution timeout. No further action was started."
+                        event(AgentExecutionEventType.RUN_FAILED, message, status = "MODEL_TIMEOUT")
+                        return result(AgentRunStatus.FAILED, message)
+                    }
+                    if (generated.isBlank()) {
+                        val message = "The selected model returned an empty response. No action was executed."
+                        event(AgentExecutionEventType.RUN_FAILED, message, status = "EMPTY_MODEL_RESPONSE")
+                        return result(AgentRunStatus.FAILED, message)
+                    }
+                    AgentDecisionParser.parse(generated)
                 }
 
-                when (val decision = AgentDecisionParser.parse(generated)) {
+                when (decision) {
                     is AgentDecision.Final -> {
                         val answer = decision.content.trim().ifBlank { "The model finished without returning a response." }
                         event(AgentExecutionEventType.RUN_FINISHED, "Memo finished this execution turn.")
@@ -563,6 +594,12 @@ class AgentExecutionEngine(
                             interruptedWriteToolId = ""
                             interruptedWriteCallId = ""
                             interruptedWriteEvidenceReference = ""
+                        }
+                        if (deterministicRoute is AgentPreModelRoute.ToolCalls &&
+                            preModelCalls.isEmpty() && toolResult.status == AgentToolStatus.SUCCEEDED &&
+                            verifiedPostcondition.isNotBlank()) {
+                            event(AgentExecutionEventType.RUN_FINISHED, deterministicRoute.successMessage)
+                            return result(AgentRunStatus.FINISHED, deterministicRoute.successMessage)
                         }
                         // A blocked read must not be handed back to the model as a successful turn.
                         // A started write may have side effects: require review instead of claiming it did not run.
