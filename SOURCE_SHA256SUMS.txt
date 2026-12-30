@@ -49,7 +49,7 @@ f78be77d6fa771c78d14e15a0e2e1e1bad49d384637546ee596e47941b251472  ./app/src/main
 fa5bd8f42d1349b9794601db776a3e137f933e5eac8caa0d7d9b50ace9979ac0  ./app/src/main/java/app/memo/android/ui/MemoTheme.kt
 275d4e23f04572085a61a7ff6ab8c8bfc11ddc1a2008a89594ad8a957256137e  ./app/src/main/java/app/memo/android/ui/MemoWorkspaceApp.kt
 392d38acf0b6c0b810bef559505777b4d9903928dedd59ef49628bda6822565c  ./app/src/main/java/app/memo/android/ui/TalkRetryPolicy.kt
-04d6ac7636e14ec3319463a0183530f4471bc329b88f2af9680b586dccb02805  ./app/src/main/java/app/memo/android/ui/WorkspaceScreens.kt
+e17cf556429bb565cea3b1616abd38d12358ab50a86ce90a079e650ff155f33e  ./app/src/main/java/app/memo/android/ui/WorkspaceScreens.kt
 128544949e1092389370b43128707cf0c985f5531bd7d6c2dff832ede64e3184  ./app/src/main/java/com/synthos/runtime/ai/JobCompiler.java
 8951a538775e3afaaac1c00396cbaeb2b80593fd235d5be1ef1fcc4686d07851  ./app/src/main/java/com/synthos/runtime/ai/LocalModelRuntime.kt
 6c6f180d831e877d6333c7ca9940b3466e828bc413705bc2e3fa0580e8e19ebb  ./app/src/main/java/com/synthos/runtime/ai/PlanProposalParser.java

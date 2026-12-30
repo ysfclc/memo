@@ -461,7 +461,7 @@ fun ChatsWorkspaceScreen(
                                 }
                                 Column(Modifier.weight(1f).clickable { onSelectConversation(conversation.id) }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     Text(conversation.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                    Text("${conversation.messages.size} messages · ${conversation.sourceType.lowercase().replace('_', ' ')}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text("${conversation.messages.size} messages · ${if (conversation.sourceType == "IMPORTED") "Imported transcript" else "Local conversation"}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     Text(conversation.messages.lastOrNull()?.content.orEmpty().take(110).ifBlank { "No messages yet. Open to begin." }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                     Text(formatWorkspaceDate(conversation.updatedAt), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                                 }
@@ -585,7 +585,7 @@ fun ChatsWorkspaceScreen(
                     MemoMessageBubble(
                         isUser = isUser,
                         isSource = message.role in setOf("SOURCE", "TOOL"),
-                        label = when (message.role) { "USER" -> "YOU"; "ASSISTANT" -> message.modelId.ifBlank { "MEMO AI" }; "SOURCE" -> "IMPORTED SOURCE"; "TOOL" -> "MEMO ACTION"; else -> message.sourceType },
+                        label = when (message.role) { "USER" -> "YOU"; "ASSISTANT" -> message.modelId.ifBlank { "MEMO AI" }; "SOURCE" -> "IMPORTED SOURCE"; "TOOL" -> "MEMO ACTION"; "SYSTEM" -> "MEMO STATUS"; else -> "MEMO" },
                         timestamp = formatWorkspaceDate(message.createdAt),
                         content = message.content
                     ) {
