@@ -13,15 +13,23 @@ import java.util.Locale
  */
 internal object BrowserActionRequestRouter {
     private val actionVerb = Regex(
-        """(?i)(?:\b(?:visit|open|go\s+to|chat\s+with|talk\s+to|ask|message|use)\b|\bile\s+(?:konuş|sohbet\s+et)\b|(?:'ye|'ya|'e|'a)\s*sor\b|(?:'yi|'ı|'i|'u|'ü)\s*aç\b|\b(?:otwórz|porozmawiaj\s+z|zapytaj)\b)"""
+        """(?i)(?:\b(?:visit|open|go\s+to|chat\s+with|talk\s+to|ask|message|use)\b|\bile\s+(?:konuş|sohbet\s+et)\b|(?:'ye|'ya|'e|'a)\s+.+?\s+sor\b|(?:'yi|'ı|'i|'u|'ü)\s*aç\b|\b(?:otwórz|porozmawiaj\s+z|zapytaj)\b)"""
     )
 
     fun resolve(goal: String, providers: List<BrowserModelProvider>): AgentPreModelRoute? {
         val request = goal.trim()
         if (request.isBlank() || !actionVerb.containsMatchIn(request)) return null
 
-        val explicitUrl = Regex("""https://[^\s<>"']+""", RegexOption.IGNORE_CASE)
+        val anyUrl = Regex("""https?://[^\s<>"']+""", RegexOption.IGNORE_CASE)
             .find(request)?.value?.trimEnd('.', ',', ';', ':', '!', '?', ')', ']')
+        if (anyUrl != null && !anyUrl.startsWith("https://", ignoreCase = true)) {
+            return AgentPreModelRoute.Blocked(
+                "browser.open_proposed_destination",
+                "Only explicit public HTTPS destinations are supported.",
+                "Provide the same destination using HTTPS and retry."
+            )
+        }
+        val explicitUrl = anyUrl
         val providerMatches = providers.filter { provider ->
             val candidates = provider.hosts + provider.id + provider.label
             candidates.any { candidate ->
