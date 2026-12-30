@@ -514,8 +514,8 @@ object MemoWorkspaceAgentTools {
                 }
                 return AgentToolResult(
                     AgentToolStatus.NEEDS_REVIEW,
-                    "The destination is open, but the exact prompt was NOT sent. ${notSent.message}",
-                    "Prompt not sent; browser page remains open."
+                    "The destination is open, but the exact prompt was NOT sent. ${notSent.message} Next action: sign in or open a visible chat composer in Memo's browser, then retry.",
+                    "Prompt not sent; browser page remains open. Next action: sign in or open a visible chat composer, then retry."
                 )
             } catch (error: Throwable) {
                 val reason = error.message ?: "The browser prompt outcome is uncertain."
