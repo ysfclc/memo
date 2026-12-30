@@ -66,7 +66,7 @@ class DoingRenderedTest {
             rule.waitForIdle()
         }
         showNow(AppSnapshot(), null)
-        rule.onNodeWithText("Start with Memo").assertExists()
+        rule.onAllNodesWithText("Start with Memo").onFirst().assertExists()
         capture("now-empty")
         rule.onNodeWithText("What do you want Memo to help you accomplish?").performClick()
         rule.waitForIdle()
