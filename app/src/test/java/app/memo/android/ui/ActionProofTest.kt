@@ -77,4 +77,23 @@ class ActionProofTest {
         assertNull(verifiedActionProof(requireNotNull(review.action), review.snapshot))
         assertFalse(ActionApprovalLedger.beginExecution(review.snapshot, a.id, runtime, capability, url, url, now = 1400).accepted)
     }
+
+    @Test fun rejectedPromptIsNeverSent() {
+        val prompt = "Private prompt"
+        val proposal = ActionApprovalLedger.propose(AppSnapshot(), "conversation", "agent-run:run:call",
+            runtime, "browser.submit_prompt", url, "Send", prompt, now = 1000)
+        val a = requireNotNull(proposal.action)
+        val rejected = ActionApprovalLedger.reject(proposal.snapshot, a.id, now = 1100)
+        assertTrue(rejected.accepted)
+        assertFalse(ActionApprovalLedger.beginExecution(rejected.snapshot, a.id, runtime, "browser.submit_prompt", url, prompt, now = 1200).accepted)
+    }
+
+    @Test fun explicitGrantValidationRemainsRequired() {
+        val proposal = ActionApprovalLedger.propose(AppSnapshot(), "conversation", "agent-run:run:call",
+            runtime, capability, url, "Open", url, now = 1000)
+        val a = requireNotNull(proposal.action)
+        assertFalse(ActionApprovalLedger.beginExecution(proposal.snapshot, a.id, runtime, capability, url, url, now = 1100).accepted)
+        val approved = ActionApprovalLedger.approve(proposal.snapshot, a.id, a.contentHash, now = 1100)
+        assertFalse(ActionApprovalLedger.beginExecution(approved.snapshot, a.id, runtime, capability, "https://example.org/", url, now = 1200).accepted)
+    }
 }

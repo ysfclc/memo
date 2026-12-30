@@ -159,4 +159,15 @@ class BrowserActionRequestRouterTest {
         )
         assertTrue(ambiguous is AgentPreModelRoute.Blocked)
     }
+
+    @Test fun ambiguousDestinationBlocks() {
+        val route = BrowserActionRequestRouter.resolve("Visit ChatGPT and Claude", BrowserModelProviders.all)
+        assertTrue(route is AgentPreModelRoute.Blocked)
+    }
+
+    @Test fun invalidUrlBlocksBeforeInference() {
+        listOf("Open http://example.org", "Open https://127.0.0.1/").forEach {
+            assertTrue(it, BrowserActionRequestRouter.resolve(it, BrowserModelProviders.all) is AgentPreModelRoute.Blocked)
+        }
+    }
 }
