@@ -1109,4 +1109,66 @@ class AgentExecutionEngineTest {
         assertFalse(events.any { it.type == AgentExecutionEventType.RUN_FINISHED })
     }
 
+    @Test
+    fun promptCapabilityUnavailableAfterOpenReportsDestinationOpenAndPromptNotSent() = runBlocking {
+        var modelCalls = 0
+        val destination = "https://chatgpt.com/"
+        val openSchema = """{"type":"object","properties":{"url":{"type":"string","minLength":8,"maxLength":2048}},"required":["url"],"additionalProperties":false}"""
+        val promptSchema = """{"type":"object","properties":{"prompt":{"type":"string","minLength":1,"maxLength":12000}},"required":["prompt"],"additionalProperties":false}"""
+        val open = object : AgentCapabilityAdapter {
+            override val definition = AgentToolDefinition(
+                "browser.open_proposed_destination", "Open approved website.", openSchema,
+                AgentToolExecutionClass.EXTERNAL_WRITE, true, runtimeId = "runtime.browser"
+            )
+            override fun isAvailable() = true
+            override fun approvalEnvelope(arguments: JSONObject) = AgentApprovalEnvelope(
+                "runtime.browser", definition.id, arguments.getString("url"), "Open ChatGPT",
+                arguments.getString("url"), "EXTERNAL_NAVIGATION"
+            )
+            override suspend fun invoke(arguments: JSONObject, invocation: AgentToolInvocation) =
+                AgentToolResult(AgentToolStatus.NEEDS_REVIEW, "Approval required.")
+            override suspend fun invokeApproved(
+                arguments: JSONObject,
+                invocation: AgentToolInvocation,
+                grant: AgentApprovalGrant
+            ) = AgentToolResult(AgentToolStatus.SUCCEEDED, "Opened.", evidenceReference = "navigation-evidence")
+            override suspend fun verifyPostcondition(
+                arguments: JSONObject,
+                invocation: AgentToolInvocation,
+                result: AgentToolResult
+            ) = verifiedTestResult(result, "Loaded destination verified.")
+        }
+        val submit = object : AgentCapabilityAdapter {
+            override val definition = AgentToolDefinition(
+                "browser.submit_prompt", "Submit approved prompt.", promptSchema,
+                AgentToolExecutionClass.EXTERNAL_WRITE, true, runtimeId = "runtime.browser"
+            )
+            override fun isAvailable() = false
+            override suspend fun invoke(arguments: JSONObject, invocation: AgentToolInvocation) =
+                AgentToolResult(AgentToolStatus.SUCCEEDED, "Must not run.")
+        }
+        val route = AgentPreModelRoute.ToolCalls(
+            listOf(
+                AgentPreModelToolCall("browser.open_proposed_destination", JSONObject().put("url", destination).toString()),
+                AgentPreModelToolCall("browser.submit_prompt", JSONObject().put("prompt", "Let's discuss the meaning of life.").toString())
+            ),
+            "Opened ChatGPT and sent the approved prompt."
+        )
+        val result = AgentExecutionEngine(
+            model = AgentModelProvider { _, _ -> modelCalls++; error("Model must not be consulted.") },
+            adapters = listOf(open, submit),
+            preModelRoute = { route }
+        ).execute("Can you chat with ChatGPT about the meaning of life?", onApprovalRequired = {
+            AgentApprovalGrant("approved-${it.envelope.capabilityId}", "hash-${it.envelope.capabilityId}")
+        })
+
+        assertEquals(AgentRunStatus.BLOCKED, result.status)
+        assertEquals(0, modelCalls)
+        assertEquals(0, result.modelCalls)
+        assertEquals(1, result.successfulToolCalls)
+        assertTrue(result.finalMessage.contains("Opened: $destination"))
+        assertTrue(result.finalMessage.contains("Not sent:"))
+        assertFalse(result.status == AgentRunStatus.FINISHED)
+    }
+
 }
