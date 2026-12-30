@@ -209,7 +209,7 @@ internal fun TalkPendingApprovalCard(destination: String, prompt: String = "", o
         )
         SelectionContainer { Text(destination, style = MaterialTheme.typography.bodySmall) }
         if (prompt.isNotBlank()) {
-            Text("Exact prompt to send", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+            Text(MemoLocalization.translate("Exact prompt to send", language), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
             SelectionContainer { Text(prompt, style = MaterialTheme.typography.bodySmall) }
         }
         OutlinedButton(onClick = onReview, modifier = Modifier.fillMaxWidth()) {
@@ -617,7 +617,12 @@ fun ChatsWorkspaceScreen(
                 }
                 if (executionDetailMessages.isNotEmpty()) {
                     TextButton(onClick = { showExecutionDetails = !showExecutionDetails }, modifier = Modifier.fillMaxWidth()) {
-                        Text(if (showExecutionDetails) "Hide execution details" else "Advanced · execution details (${executionDetailMessages.size})")
+                        Text(
+                            MemoLocalization.translate(
+                                if (showExecutionDetails) "Hide execution details" else "Advanced execution details",
+                                LocalMemoLanguage.current
+                            ) + " (${executionDetailMessages.size})"
+                        )
                     }
                     if (showExecutionDetails) {
                         executionDetailMessages.forEach { detail ->
