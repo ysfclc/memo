@@ -28,6 +28,13 @@ object MemoLocalization {
     )
 
     private val translations: Map<String, Pair<String, String>> = mapOf(
+        "Doing" to ("W toku" to "Yapılıyor"),
+        "Memory" to ("Pamięć" to "Hafıza"),
+        "Make" to ("Tworzenie" to "Oluştur"),
+        "Needs you" to ("Wymaga uwagi" to "Seni bekliyor"),
+        "Needs attention" to ("Wymaga uwagi" to "İlgilenmen gerekenler"),
+        "Recent runs" to ("Ostatnie działania" to "Son çalışmalar"),
+        "Browser" to ("Przeglądarka" to "Tarayıcı"),
         "Now" to ("Teraz" to "Şimdi"),
         "Pick up where you left off" to ("Wróć do rozmowy" to "Kaldığın yerden devam et"),
         "Continue conversation" to ("Kontynuuj rozmowę" to "Sohbete devam et"),

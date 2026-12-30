@@ -65,9 +65,8 @@ fun LiveWorkspaceScreen(
     ) {
         item {
             MemoPageHeader(
-                title = "Live",
-                eyebrow = "MEMO / LIVE CONTROL",
-                description = "See active work, browser sessions, checkpoints and decisions in one place. Memo only reports completion when it has an observable result."
+                title = "Doing",
+                description = "See what needs you and what is in progress."
             )
         }
         item {
@@ -88,7 +87,7 @@ fun LiveWorkspaceScreen(
         }
         item {
             MemoPanel {
-                MemoSectionHeading("Current browser session", supporting = "Visible frontier-AI and website work")
+                MemoSectionHeading("Browser", supporting = "Current page and activity")
                 Spacer(Modifier.height(8.dp))
                 if (browserState.isActive) {
                     Text(
@@ -116,7 +115,7 @@ fun LiveWorkspaceScreen(
                 }
             }
         }
-        item { MemoSectionHeading("Memo executions", supporting = "Recent Talk runs and their recorded outcome") }
+        item { MemoSectionHeading("Recent runs", supporting = "Open a conversation to inspect its result") }
         if (recentAgentRuns.isEmpty()) {
             item { EmptyState("No Memo executions yet", "Your Talk runs will appear here with their last durable stage and recovery state.") }
         } else {
@@ -130,7 +129,7 @@ fun LiveWorkspaceScreen(
                 )
             }
         }
-        item { MemoSectionHeading("Work in motion", supporting = "Resumable plans and tasks that need attention") }
+        item { MemoSectionHeading("Needs attention", supporting = "Open a task to review its next step") }
         if (activeJobs.isEmpty() && attentionTasks.isEmpty()) {
             item {
                 EmptyState(
@@ -190,7 +189,7 @@ fun LiveWorkspaceScreen(
         }
         item {
             MemoPanel {
-                MemoSectionHeading("Action decisions", supporting = "External actions stay blocked until you approve the exact proposal")
+                MemoSectionHeading("Needs you", supporting = "Review the exact action before allowing it")
                 Spacer(Modifier.height(8.dp))
                 if (reviewActions.isEmpty()) {
                     Text("No external action is waiting for a decision.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -253,7 +252,7 @@ private fun AgentRunSummary(
     val tone = when (run.status) {
         "NEEDS_REVIEW", "WAITING_FOR_APPROVAL" -> MemoStatusTone.WARNING
         "FAILED", "BLOCKED" -> MemoStatusTone.ERROR
-        "COMPLETED" -> MemoStatusTone.SUCCESS
+        "COMPLETED" -> MemoStatusTone.INFO
         else -> MemoStatusTone.INFO
     }
     MemoPanel {
@@ -365,7 +364,7 @@ private fun agentRunStatusLabel(status: String): String = when (status) {
     "WAITING_FOR_APPROVAL" -> "Waiting for approval"
     "TOOL_RUNNING" -> "Using a capability"
     "FINALIZING" -> "Saving result"
-    "COMPLETED" -> "Completed"
+    "COMPLETED" -> "Run ended — review result"
     "BLOCKED" -> "Blocked — action not executed"
     "LIMIT_REACHED" -> "Limit reached"
     "NEEDS_REVIEW" -> "Needs review"
@@ -384,12 +383,11 @@ private fun ActionSummary(action: ActionApprovalRecord, onOpen: () -> Unit) {
             tone = when (action.status) {
                 "PENDING", "NEEDS_REVIEW" -> MemoStatusTone.WARNING
                 "FAILED", "BLOCKED" -> MemoStatusTone.ERROR
-                "COMPLETED", "SUCCEEDED" -> MemoStatusTone.SUCCESS
+                "COMPLETED", "SUCCEEDED" -> MemoStatusTone.WARNING
                 else -> MemoStatusTone.INFO
             }
         )
-        Text("${action.runtimeId} · ${action.capabilityId}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        TextButton(onClick = onOpen) { Text("Review exact action") }
+                TextButton(onClick = onOpen) { Text("Review exact action") }
     }
 }
 

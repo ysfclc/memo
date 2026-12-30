@@ -532,10 +532,10 @@ fun MemoWorkspaceApp(
                     windowInsets = WindowInsets.navigationBars
                 ) {
                     val items = listOf(
-                        Triple(AppTab.HOME, Icons.Rounded.ChatBubbleOutline, "Talk"),
-                        Triple(AppTab.LIVE, Icons.Rounded.Bolt, "Live"),
-                        Triple(AppTab.WORK, Icons.Rounded.Hub, "Work"),
-                        Triple(AppTab.STUDIO, Icons.Rounded.Article, "Studio")
+                        Triple(AppTab.HOME, Icons.Rounded.ChatBubbleOutline, "Now"),
+                        Triple(AppTab.LIVE, Icons.Rounded.Bolt, "Doing"),
+                        Triple(AppTab.WORK, Icons.Rounded.Hub, "Memory"),
+                        Triple(AppTab.STUDIO, Icons.Rounded.Article, "Make")
                     )
                     items.forEach { (dest, icon, label) ->
                         val selected = when (dest) {
@@ -547,7 +547,7 @@ fun MemoWorkspaceApp(
                         }
                         NavigationBarItem(
                             selected = selected,
-                            onClick = { tab = dest },
+                            onClick = { if (dest == AppTab.WORK) workSectionRequest = "ENTITIES"; tab = dest },
                             icon = { Icon(icon, contentDescription = label, modifier = Modifier.size(22.dp)) },
                             label = {
                                 Text(
@@ -581,10 +581,10 @@ fun MemoWorkspaceApp(
                     }
                 ) {
                     val destinations = listOf(
-                        Triple(AppTab.HOME, Icons.Rounded.ChatBubbleOutline, "Talk"),
-                        Triple(AppTab.LIVE, Icons.Rounded.Bolt, "Live"),
-                        Triple(AppTab.WORK, Icons.Rounded.Hub, "Work"),
-                        Triple(AppTab.STUDIO, Icons.Rounded.Article, "Studio")
+                        Triple(AppTab.HOME, Icons.Rounded.ChatBubbleOutline, "Now"),
+                        Triple(AppTab.LIVE, Icons.Rounded.Bolt, "Doing"),
+                        Triple(AppTab.WORK, Icons.Rounded.Hub, "Memory"),
+                        Triple(AppTab.STUDIO, Icons.Rounded.Article, "Make")
                     )
                     destinations.forEach { (dest, icon, label) ->
                         val selected = when (dest) {
