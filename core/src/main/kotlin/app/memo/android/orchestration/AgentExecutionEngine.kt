@@ -422,7 +422,11 @@ class AgentExecutionEngine(
                                 onApprovalRequired(AgentApprovalRequest(runId, callId, definition.version, envelope!!))
                             }
                             if (approved == null || approved.actionId.isBlank() || approved.contentHash.isBlank()) {
-                                val message = "The external action was not approved. Memo did not start it."
+                                val message = when (definition.id) {
+                                    "browser.open_proposed_destination" -> "The destination was not opened because exact approval was declined or expired. Nothing was sent."
+                                    "browser.submit_prompt" -> "The destination remains open, but the exact prompt was not sent because submission approval was declined or expired."
+                                    else -> "The external action was not approved. Memo did not start it."
+                                }
                                 event(
                                     AgentExecutionEventType.TOOL_APPROVAL_REJECTED,
                                     "User approval was declined, expired or could not be persisted. No external action was started.",
