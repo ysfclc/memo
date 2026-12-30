@@ -14,7 +14,8 @@
 
 - `WorkspaceScreens.kt`: `useWorkspaceContext` defaulted to `true`; Talk assembled other conversations, entities, jobs and evidence, retrieved up to six excerpts and inserted them in the request prompt. The selected request controls were expanded by default and the UI printed the matching record type/title/excerpt directly.
 - The conversation destination split its content among a fixed header/control block, a separately scrolling `LazyColumn`, a browser panel and a separate bottom action/composer surface. The action pair shared a narrow horizontal row. This violated `docs/UI_REGRESSION_CONTRACT.md`'s page-level scroll rule and could leave the latest result below the visible region.
-- The shared engine already registered the real `runtime.browser / browser.open_proposed_destination` adapter. It validates a public HTTPS destination, requires exact approval, opens the visible Memo WebView only after the one-use grant, and verifies the settled page. Its system prompt did not clearly teach the generic site-visit outcome, including a named site without a user-supplied URL.
+- The shared engine already registered the real `runtime.browser / browser.open_proposed_destination` adapter. The direct no-approval root cause was an approval-envelope allowlist mismatch: `AgentExecutionEngine.execute` accepted only `EXTERNAL_WRITE` and `DESTRUCTIVE`, while this adapter constructs a valid `EXTERNAL_NAVIGATION` envelope. The engine therefore rejected the envelope before calling `onApprovalRequired`; no durable `ActionApprovalRecord` was created and the inbox had nothing actionable to show. The correction admits this already-defined browser-navigation risk label while retaining all exact runtime/capability/destination/title/payload checks, human approval and postcondition verification.
+- The same shared adapter validates a public HTTPS destination, opens the visible Memo WebView only after the one-use grant, and verifies the settled page. Separately, the shared engine prompt did not clearly teach the generic site-visit outcome for a named public site without a user-supplied URL; the new instruction covers that generic outcome without a domain list or special-case route.
 - The durable approval broker and global approval inbox already existed; Talk did not expose a pending website approval card or direct inbox action in the active conversation.
 
 ## Change made
@@ -23,7 +24,8 @@
 - Keep request controls collapsed. Saved context is off by default, candidates are not assembled until the user opts in, raw source excerpts are removed from the request screen, and context consent resets after each launched request.
 - Show a pending exact browser destination and a button to the existing approval inbox in the originating Talk conversation.
 - Replace the split conversation list/footer with one vertical page-level scroll surface, return focus to the latest messages/outcome, and stack the two page actions at full width.
-- Extend the shared-engine tests and Android Compose regression coverage; preserve the UI contract and signing identity.
+- Admit the adapter's existing `EXTERNAL_NAVIGATION` risk in the shared approval-envelope contract; add engine tests for approved navigation and unavailable-capability blocked outcomes.
+- Extend Android Compose regression coverage and a static guard for collapsed controls, page-level scrolling, actionable approval and no raw source-type labels; preserve the UI contract and signing identity.
 
 ## Verification ledger
 

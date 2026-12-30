@@ -178,7 +178,7 @@ dcde97556b6b130448c7f0c44236f7b021f09e97bfec1cf8596f015c074181af  ./docs/checkpo
 0228d8e59f5de2ed56016053b94c4de60a64ef61db5b804087ab6509b09e8964  ./docs/checkpoints/2026-11-27-unified-work-step-execution.md
 3098386302184cba9d255442e41f7fff219dea957c72e94461422ae65aa22b26  ./docs/checkpoints/2026-11-28-durable-work-dag-execution.md
 5cfdcf4238a965e1ecafcec3b229895111d6317cb6d51cdf7fbd046d850e4152  ./docs/checkpoints/2026-12-19-phase0-ci-verification.md
-24f2ddcc924cff998a757a790ba23c5f3b7bf74b4ac261401d7eeb194d16a1b5  ./docs/checkpoints/2026-12-30-talk-visit-scroll-fix.md
+ae9d26680d8d6b60d332273aeeba484dabd370c94dbfaa1692736f19a97ce1d5  ./docs/checkpoints/2026-12-30-talk-visit-scroll-fix.md
 1ea6e0f100642a2ed382466f2fa04d4fea670cd06b95adcd5949c3f809ca27fe  ./docs/checkpoints/D-010-release-discipline.md
 cbe1afa32d47f7b98208613a5f6491fcf26894fa4f770994060b8f19e115b3a3  ./docs/ci/CIRCLECI_SETUP.md
 d6fcb82e864d0082a21a19aa0ed1ba4e7773b4d6803626501e968493323f86e5  ./docs/D-005-performance-budget.md
@@ -312,4 +312,4 @@ c2c8e3487e2c3d4c64ac7e0b79e3e262854cd4b164e68d11f9cd7889c4de8c3c  ./ROADMAP.md
 2ce9a2c82995130affa71c6759aafc78c55ac2e3ebab9d759d9eb14f479e5d65  ./settings.gradle
 5acdc88ff9cd891dc2b3981fe037338f79698974286a292c727fed301f59a5ef  ./TASKS.md
 af82b8e9bc8cc7166cefb8f5b282aeb7bec2d7dd6db9fbf72d565502953bc642  ./tools/ci/circleci-android.sh
-5fe437033665100e731b32560e50d7034cda311e139312f1801b6896e763cd82  ./tools/verify_source.py
+f4db2d05de5ef4ad3667aff0e4ddb6dad59f496b1d5629390c2c89d9910f1914  ./tools/verify_source.py
