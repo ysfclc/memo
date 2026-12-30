@@ -572,9 +572,6 @@ fun ChatsWorkspaceScreen(
                     it.status == "PENDING" &&
                     it.capabilityId == "browser.open_proposed_destination"
             }
-            if (pendingBrowserApproval != null) {
-                TalkPendingApprovalCard(destination = pendingBrowserApproval.destination, onReview = onOpenApprovals)
-            }
 
             Column(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = MemoTokens.Spacing.pageMargin, vertical = MemoTokens.Spacing.sm),
@@ -606,6 +603,9 @@ fun ChatsWorkspaceScreen(
                             }
                         }
                     }
+                }
+                if (pendingBrowserApproval != null) {
+                    TalkPendingApprovalCard(destination = pendingBrowserApproval.destination, onReview = onOpenApprovals)
                 }
                 if (runtimeState.running || agentRunning) {
                     val executionBelongsToThisConversation = !agentRunning || agentConversationId == selectedConversationId
