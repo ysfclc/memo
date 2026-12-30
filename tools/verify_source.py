@@ -524,10 +524,10 @@ if "MainActivity.notifyRuntimeChanged" in (ROOT / "app/src/main/java/com/synthos
 if "var tab by rememberSaveable { mutableStateOf(AppTab.HOME) }" not in home:
     fail("Memo must open on the universal Talk intent entry point")
 for marker in (
-    'Triple(AppTab.HOME, Icons.Rounded.ChatBubbleOutline, "Talk")',
-    'Triple(AppTab.LIVE, Icons.Rounded.Bolt, "Live")',
-    'Triple(AppTab.WORK, Icons.Rounded.Hub, "Work")',
-    'Triple(AppTab.STUDIO, Icons.Rounded.Article, "Studio")',
+    'Triple(AppTab.HOME, Icons.Rounded.ChatBubbleOutline, "Now")',
+    'Triple(AppTab.LIVE, Icons.Rounded.Bolt, "Doing")',
+    'Triple(AppTab.WORK, Icons.Rounded.Hub, "Memory")',
+    'Triple(AppTab.STUDIO, Icons.Rounded.Article, "Make")',
     "AppTab.LIVE -> LiveWorkspaceScreen(",
     "AppTab.STUDIO -> SelfModelStudioScreen(",
 ):

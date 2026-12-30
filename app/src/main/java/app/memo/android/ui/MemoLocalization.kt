@@ -28,6 +28,8 @@ object MemoLocalization {
     )
 
     private val translations: Map<String, Pair<String, String>> = mapOf(
+        "Inspect browser" to ("Sprawdź przeglądarkę" to "Tarayıcıyı incele"),
+        "The outcome has no matching saved proof. Inspect the destination before taking another action." to ("Brak pasującego zapisanego dowodu wyniku. Sprawdź cel przed kolejnym działaniem." to "Sonuç için eşleşen kayıtlı kanıt yok. Yeni bir işlemden önce hedefi incele."),
         "Doing" to ("W toku" to "Yapılıyor"),
         "Memory" to ("Pamięć" to "Hafıza"),
         "Make" to ("Tworzenie" to "Oluştur"),
