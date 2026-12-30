@@ -2989,12 +2989,12 @@ fun MoreWorkspaceScreen(
     onOpenApps: () -> Unit,
     onOpenApprovals: () -> Unit
 ) {
+    var showDiagnostics by rememberSaveable { mutableStateOf(false) }
     val registry = remember { RuntimeRegistry() }
     val runtimes = registry.listRuntimes()
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(MemoTokens.Spacing.pageMargin), verticalArrangement = Arrangement.spacedBy(MemoTokens.Spacing.md)) {
         item {
-            DotLabel("MEMO / SYSTEM")
-            Text("More", style = MaterialTheme.typography.headlineLarge)
+            Text("Memo details", style = MaterialTheme.typography.headlineLarge)
             Text("Model management, multi-model workflows, workspace security and the actual capabilities exposed to Memo jobs.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         item {
@@ -3008,6 +3008,11 @@ fun MoreWorkspaceScreen(
             }
         }
         item {
+            OutlinedButton(onClick = { showDiagnostics = !showDiagnostics }, modifier = Modifier.fillMaxWidth().height(52.dp)) {
+                Text(if (showDiagnostics) "Hide diagnostics" else "Diagnostics")
+            }
+        }
+        if (showDiagnostics) item {
             SurfaceCard {
                 Text("Runtime registry", style = MaterialTheme.typography.titleLarge)
                 Text("App and browser capabilities are deliberately registered separately. A capability is available only to the runtime that declares it.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

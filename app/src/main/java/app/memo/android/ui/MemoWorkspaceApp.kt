@@ -1075,10 +1075,10 @@ private fun AppHeader(onLock: () -> Unit, onStop: () -> Unit, onMore: () -> Unit
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
-                modifier = Modifier.size(42.dp).clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.primaryContainer),
+                modifier = Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.primaryContainer).clickable(onClick = onMore),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.Rounded.Bolt, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(23.dp))
+                Icon(Icons.Rounded.Bolt, contentDescription = MemoLocalization.translate("Memo details", language), tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(23.dp))
             }
             Spacer(Modifier.width(MemoTokens.Spacing.sm))
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {

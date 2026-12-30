@@ -28,6 +28,9 @@ object MemoLocalization {
     )
 
     private val translations: Map<String, Pair<String, String>> = mapOf(
+        "Memo details" to ("Szczegóły Memo" to "Memo ayrıntıları"),
+        "Diagnostics" to ("Diagnostyka" to "Tanılama"),
+        "Hide diagnostics" to ("Ukryj diagnostykę" to "Tanılamayı gizle"),
         "Things you have saved in Memo." to ("Rzeczy zapisane w Memo." to "Memo’da kaydettiklerin."),
         "Browse saved items" to ("Przeglądaj zapisane elementy" to "Kayıtlı öğelere göz at"),
         "Open saved item" to ("Otwórz zapisany element" to "Kayıtlı öğeyi aç"),

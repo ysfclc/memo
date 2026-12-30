@@ -60,12 +60,12 @@ f608bddf49f49c35679c84ac52d1fef8e66363af0ab6f00005adaccc87a36363  ./app/src/main
 36f69a25fe5dfb84b70f9f7ac570388114088db17a4e559c865daa42fa0e590d  ./app/src/main/java/app/memo/android/ui/AppsWorkspaceScreen.kt
 c102ca57cb754144cff529727d134a1925b49aa66dd59fdb7bfeb3f30bceb2dd  ./app/src/main/java/app/memo/android/ui/BrowserWorkflowScreen.kt
 a2f154bcc5f084262ad69da1392784efd8e51119c896c59dfb66080b370bd64c  ./app/src/main/java/app/memo/android/ui/LiveWorkspaceScreen.kt
-7bdc7bfbf135c4b4062024be0ff881a8865d79d630be0647b66b55c93ce2559c  ./app/src/main/java/app/memo/android/ui/MemoLocalization.kt
+60048c03df3b93cd9bf2340ba534244ef6d52dee555ab9c51e73a7a2d1c9c8fa  ./app/src/main/java/app/memo/android/ui/MemoLocalization.kt
 7233cd4ac760ec24636c103294097c17e5a59d3772dda297a1034ba4f4941598  ./app/src/main/java/app/memo/android/ui/MemoPrimitives.kt
 fa5bd8f42d1349b9794601db776a3e137f933e5eac8caa0d7d9b50ace9979ac0  ./app/src/main/java/app/memo/android/ui/MemoTheme.kt
-87a1731c64f33f6bbfe8cfe4e4fb4acf72ca1ae62bcdafdf837a05f9d7b11231  ./app/src/main/java/app/memo/android/ui/MemoWorkspaceApp.kt
+b36e4a3cbd606e233d9b561d09ee7e65fb7826fbf7d22741c8960ae77b0dd230  ./app/src/main/java/app/memo/android/ui/MemoWorkspaceApp.kt
 392d38acf0b6c0b810bef559505777b4d9903928dedd59ef49628bda6822565c  ./app/src/main/java/app/memo/android/ui/TalkRetryPolicy.kt
-2575114e10b48388e785116cb723dfe5df38d1077f34ffff8d7f20154d554c8e  ./app/src/main/java/app/memo/android/ui/WorkspaceScreens.kt
+1b0cfd2ae8c16ca88ac9e6178ae1a265351181450402182c2eca137fbbd4e118  ./app/src/main/java/app/memo/android/ui/WorkspaceScreens.kt
 f78be77d6fa771c78d14e15a0e2e1e1bad49d384637546ee596e47941b251472  ./app/src/main/java/app/memo/android/ui/components/Primitives.kt
 128544949e1092389370b43128707cf0c985f5531bd7d6c2dff832ede64e3184  ./app/src/main/java/com/synthos/runtime/ai/JobCompiler.java
 8951a538775e3afaaac1c00396cbaeb2b80593fd235d5be1ef1fcc4686d07851  ./app/src/main/java/com/synthos/runtime/ai/LocalModelRuntime.kt
