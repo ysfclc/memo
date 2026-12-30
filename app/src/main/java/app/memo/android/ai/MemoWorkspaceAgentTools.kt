@@ -234,6 +234,7 @@ object MemoWorkspaceAgentTools {
                     summary = "Visible browser navigation after exact URL approval.",
                     metadata = JSONObject().put("actionId", grant.actionId)
                         .put("approvalHash", grant.contentHash).put("destination", envelope.destination)
+                        .put("runtimeId", envelope.runtimeId).put("capabilityId", envelope.capabilityId)
                         .put("sourceConversationId", conversationId).put("sourceMessageId", messageId)
                         .put("runId", invocation.runId).put("callId", invocation.callId)
                         .put("observedUrl", page.url).put("observedTitle", page.title)
