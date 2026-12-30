@@ -68,7 +68,7 @@ internal object BrowserActionRequestRouter {
             else -> return null
         }
 
-        val prompt = extractPrompt(request)
+        val prompt = extractPrompt(request, providerMatches.singleOrNull())
         val calls = buildList {
             add(AgentPreModelToolCall(
                 "browser.open_proposed_destination",
@@ -90,7 +90,7 @@ internal object BrowserActionRequestRouter {
         return AgentPreModelRoute.ToolCalls(calls, success)
     }
 
-    private fun extractPrompt(request: String): String? {
+    private fun extractPrompt(request: String, provider: BrowserModelProvider?): String? {
         val patterns = listOf(
             Regex("""(?i)\b(?:about|regarding|on the topic of|to discuss)\s+(.+?)[?.!]*$"""),
             Regex("""(?i)\b(?:hakkında|konusunda)\s+(.+?)[?.!]*$"""),
@@ -99,9 +99,21 @@ internal object BrowserActionRequestRouter {
             Regex("""(?i)\b(?:ask|zapytaj)\b[^:]{0,100}:\s*(.+?)[?.!]*$""")
         )
         val raw = patterns.firstNotNullOfOrNull { it.find(request)?.groupValues?.getOrNull(1) }
+            ?: provider?.let { known ->
+                (known.hosts + known.id + known.label).sortedByDescending { it.length }
+                    .firstNotNullOfOrNull { alias ->
+                        Regex(
+                            """(?i)\\b(?:ask|message|use|chat\\s+with|talk\\s+to|porozmawiaj\\s+z|zapytaj)\\s+${Regex.escape(alias)}\\s+(.+?)[?.!]*$"""
+                        ).find(request)?.groupValues?.getOrNull(1)
+                    }
+            }
             ?: return null
         val topic = raw.trim().trim('"', '\'', '“', '”').trimEnd('?', '!', '.', ' ', ',')
-        return topic.takeIf { it.isNotBlank() && it.length <= 11_970 }
-            ?.let { "Let's discuss $it." }
+        if (topic.isBlank() || topic.length > 11_970) return null
+        return if (Regex("""(?i)^(what|who|where|when|why|how|is|are|can|could|would|ne|nasıl|neden|niçin|co|jak|dlaczego)\\b""").containsMatchIn(topic)) {
+            topic.trimEnd('?') + "?"
+        } else {
+            "Let's discuss $topic."
+        }
     }
 }
