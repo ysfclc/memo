@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -96,160 +97,28 @@ fun LiveWorkspaceScreen(
                 }
             }
         }
-        item {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = onOpenBrowser, modifier = Modifier.weight(1f).height(MemoTokens.Spacing.minimumTouch)) { Text("Browser session") }
-                OutlinedButton(onClick = onOpenApps, modifier = Modifier.weight(1f).height(MemoTokens.Spacing.minimumTouch)) { Text("Phone apps") }
-            }
-            OutlinedButton(onClick = onOpenApprovals, modifier = Modifier.fillMaxWidth().height(MemoTokens.Spacing.minimumTouch)) {
-                if (reviewActions.isEmpty()) {
-                    Text("Approval inbox")
-                } else {
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Review action(s)")
-                        Text(reviewActions.size.toString(), style = MaterialTheme.typography.labelLarge)
-                    }
-                }
-            }
-        }
-        item {
+        items(activeJobs, key = { "job-" + it.id }) { job ->
             MemoPanel {
-                MemoSectionHeading("Browser", supporting = "Current page and activity")
-                Spacer(Modifier.height(8.dp))
-                if (browserState.isActive) {
-                    Text(
-                        browserState.title.ifBlank { browserState.currentProviderName.ifBlank { "Browser workflow" } },
-                        style = MaterialTheme.typography.titleMedium
-                    )
-                    Text(
-                        "${browserState.status.name.replace('_', ' ')} · ${browserState.currentStep.coerceAtLeast(0)}/${browserState.totalSteps}",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    if (browserState.currentProviderName.isNotBlank()) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text("Current participant", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(browserState.currentProviderName, style = MaterialTheme.typography.bodySmall)
-                        }
-                    }
-                    Text(browserState.message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    TextButton(onClick = onOpenBrowser) { Text("Inspect live browser") }
-                } else {
-                    EmptyState(
-                        title = "No active browser workflow",
-                        body = "When a website or frontier-AI workflow is running, its real session and approval checkpoint will appear here."
-                    )
+                Text(job.title, style = MaterialTheme.typography.titleMedium)
+                Text(job.goal.substringBefore("\n\nMemo route:").take(180), style = MaterialTheme.typography.bodyMedium)
+                OutlinedButton(onClick = onOpenWork, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+                    Text("Open")
                 }
             }
         }
-        item { MemoSectionHeading("Recent runs", supporting = "Open a conversation to inspect its result") }
-        if (recentAgentRuns.isEmpty()) {
-            item { EmptyState("No Memo executions yet", "Your Talk runs will appear here with their last durable stage and recovery state.") }
-        } else {
-            items(recentAgentRuns, key = { "agent-run-${it.id}" }) { run ->
-                AgentRunSummary(
-                    run,
-                    eventMessages = agentRunTimelineMessages(snapshot, run),
-                    onOpenConversation = { onOpenTalk(run.conversationId) },
-                    onOpenApprovals = onOpenApprovals,
-                    onContinueRun = { onContinueRun(run) }
-                )
-            }
-        }
-        item { MemoSectionHeading("Needs attention", supporting = "Open a task to review its next step") }
-        if (activeJobs.isEmpty() && attentionTasks.isEmpty()) {
-            item {
-                EmptyState(
-                    title = "Nothing needs attention right now",
-                    body = "New work will appear here with its current state, next checkpoint and evidence."
-                )
-            }
-        } else {
-            items(activeJobs.take(6), key = { "job-${it.id}" }) { job ->
-                MemoPanel(modifier = Modifier.clickable(onClick = onOpenWork)) {
-                    Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(job.title, style = MaterialTheme.typography.titleMedium)
-                            Text(job.goal.substringBefore("\n\nMemo route:").take(180), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(
-                                "${job.status.lowercase().replace('_', ' ')} · ${job.steps.count { it.status == "COMPLETED" }}/${job.steps.size} checkpoints",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                        TextButton(onClick = onOpenWork) { Text("Open") }
-                    }
-                    val activeStep = job.steps.firstOrNull { it.status in setOf("RUNNING", "NEEDS_REVIEW") }
-                    if (activeStep != null) {
-                        Text("Next checkpoint", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(activeStep.title, style = MaterialTheme.typography.bodySmall)
-                        if (activeStep.detail.isNotBlank()) Text(activeStep.detail, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    if (job.sourceConversationId.isNotBlank()) {
-                        TextButton(onClick = { onOpenTalk(job.sourceConversationId) }) { Text("Open originating conversation") }
-                    }
-                }
-            }
-            items(attentionTasks.take(6), key = { "task-${it.id}" }) { task ->
-                MemoPanel {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(task.title, style = MaterialTheme.typography.titleSmall)
-                            Text(task.lastMessage, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
-                        }
-                        MemoStatusTag(
-                            label = task.status.name.replace('_', ' '),
-                            tone = when (task.status) {
-                                TaskStatus.NEEDS_REVIEW -> MemoStatusTone.WARNING
-                                TaskStatus.FAILED, TaskStatus.BLOCKED -> MemoStatusTone.ERROR
-                                else -> MemoStatusTone.INFO
-                            }
-                        )
-                    }
-                    if (task.status in setOf(TaskStatus.QUEUED, TaskStatus.NEEDS_REVIEW, TaskStatus.FAILED, TaskStatus.BLOCKED)) {
-                        OutlinedButton(onClick = { onResumeTask(task) }, modifier = Modifier.fillMaxWidth()) {
-                            Text(if (task.status == TaskStatus.NEEDS_REVIEW) "Inspect before resuming" else "Open task")
-                        }
-                    }
-                }
-            }
-        }
-        item {
+        items(attentionTasks, key = { "task-" + it.id }) { task ->
             MemoPanel {
-                MemoSectionHeading("Needs you", supporting = "Review the exact action before allowing it")
-                Spacer(Modifier.height(8.dp))
-                if (reviewActions.isEmpty()) {
-                    Text("No external action is waiting for a decision.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                } else {
-                    reviewActions.take(4).forEach { action -> ActionSummary(action, onOpenApprovals) }
-                    TextButton(onClick = onOpenApprovals) { Text("Open approval inbox") }
+                Text(task.title, style = MaterialTheme.typography.titleMedium)
+                if (task.lastMessage.isNotBlank()) Text(task.lastMessage, style = MaterialTheme.typography.bodySmall, maxLines = 2)
+                OutlinedButton(onClick = { onResumeTask(task) }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+                    Text(if (task.status == TaskStatus.NEEDS_REVIEW || task.status == TaskStatus.FAILED || task.status == TaskStatus.BLOCKED) "Inspect before resuming" else "Open task")
                 }
             }
         }
-        item { MemoSectionHeading("Recent activity", supporting = "Recorded events from this workspace") }
-        if (recentActivity.isEmpty()) {
-            item { EmptyState("No activity recorded yet", "Memo will record meaningful workflow, capture and review events here.") }
-        } else {
-            items(recentActivity, key = { it.id }) { event ->
-                MemoPanel {
-                    Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                        MemoStatusTag(
-                            label = event.level,
-                            tone = when (event.level) {
-                                "ERROR" -> MemoStatusTone.ERROR
-                                "WARN" -> MemoStatusTone.WARNING
-                                else -> MemoStatusTone.INFO
-                            }
-                        )
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text(event.message, style = MaterialTheme.typography.bodySmall)
-                            Text(formatLiveTime(event.at), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    }
-                }
-            }
+        if (snapshot.actionApprovals.isEmpty() && activeJobs.isEmpty() && attentionTasks.isEmpty()) {
+            item { Text("Nothing needs your attention right now.", style = MaterialTheme.typography.bodyMedium) }
         }
-    }
+
 }
 
 
