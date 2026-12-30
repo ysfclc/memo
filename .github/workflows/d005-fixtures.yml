@@ -119,6 +119,17 @@ jobs:
           adb shell settings put global animator_duration_scale 0
           adb devices -l
 
+          echo 'Run D-016 Doing semantic checks at two viewport sizes.'
+          adb shell wm density 160
+          for size in 360x800 390x844; do
+            adb shell wm size "$size"
+            gradle --no-daemon :app:connectedReleaseAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=app.memo.android.ui.DoingRenderedTest
+            mkdir -p "d016-rendered/$size"
+            adb pull /sdcard/Android/data/app.memo.android/files/d016-rendered/. "d016-rendered/$size/"
+          done
+          adb shell wm size reset
+          adb shell wm density reset
+
           echo 'Running deterministic fixture integrity instrumentation.'
           gradle --no-daemon :app:connectedReleaseAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=app.memo.android.performance.PerformanceFixtureTest
 
@@ -163,6 +174,7 @@ jobs:
             app/build/outputs/androidTest-results/**
             benchmark/build/outputs/**
             benchmark/build/reports/**
+            d016-rendered/**
             d005-emulator.log
             d005-logcat.txt
             d005-package-diagnostics.txt

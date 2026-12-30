@@ -1,0 +1,75 @@
+package app.memo.android.ui
+
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import app.memo.android.MainActivity
+import app.memo.android.browser.BrowserWorkflowUiState
+import app.memo.android.data.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+
+@RunWith(AndroidJUnit4::class)
+class DoingRenderedTest {
+    @get:Rule val rule = createAndroidComposeRule<MainActivity>()
+
+    private fun show(snapshot: AppSnapshot) {
+        rule.runOnUiThread {
+            rule.activity.setContentView(ComposeView(rule.activity).apply {
+                setContent {
+                    MemoTheme(themeMode = "DARK") {
+                        LiveWorkspaceScreen(snapshot, BrowserWorkflowUiState(), {}, {}, {}, {}, {}, {}, {})
+                    }
+                }
+            })
+        }
+        rule.waitForIdle()
+    }
+
+    private fun capture(name: String) {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val bitmap = requireNotNull(instrumentation.uiAutomation.takeScreenshot())
+        val dir = File(instrumentation.targetContext.getExternalFilesDir(null), "d016-rendered")
+        check(dir.mkdirs() || dir.isDirectory)
+        File(dir, "$name.png").outputStream().use { check(bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)) }
+        bitmap.recycle()
+    }
+
+    @Test fun approvalAndStuckAreNotDone() {
+        val proposed = ActionApprovalLedger.propose(AppSnapshot(), "conversation", "agent-run:run:call",
+            "runtime.browser", "browser.open_proposed_destination", "https://chatgpt.com/", "Open ChatGPT", "https://chatgpt.com/", now = 1000)
+        val action = requireNotNull(proposed.action)
+        show(proposed.snapshot)
+        rule.onNodeWithText("Needs you").assertExists()
+        capture("doing-approval")
+        show(proposed.snapshot.copy(actionApprovals = listOf(action.copy(status = "COMPLETED"))))
+        rule.onNodeWithText("Stuck").assertExists()
+        capture("doing-stuck")
+    }
+
+    @Test fun proofBackedDone() {
+        val url = "https://chatgpt.com/"
+        val runtime = "runtime.browser"
+        val capability = "browser.open_proposed_destination"
+        val proposal = ActionApprovalLedger.propose(AppSnapshot(), "conversation", "agent-run:run:call",
+            runtime, capability, url, "Open ChatGPT", url, now = 1000)
+        val a = requireNotNull(proposal.action)
+        val approved = ActionApprovalLedger.approve(proposal.snapshot, a.id, a.contentHash, now = 1100)
+        val started = ActionApprovalLedger.beginExecution(approved.snapshot, a.id, runtime, capability, url, url, now = 1200)
+        val meta = org.json.JSONObject().put("actionId", a.id).put("approvalHash", a.contentHash)
+            .put("destination", url).put("runtimeId", runtime).put("capabilityId", capability)
+            .put("sourceConversationId", "conversation").put("sourceMessageId", "message").put("runId", "run").put("callId", "call")
+            .put("observedUrl", url).put("observedTitle", "ChatGPT").put("observedAt", 1300)
+        val evidence = EvidenceRecord(id = "proof", taskId = "conversation", title = "Navigation",
+            sourceUrl = url, kind = "BROWSER_APPROVED_NAVIGATION", content = url, summary = "", capturedAt = 1300, metadata = meta.toString())
+        val done = ActionApprovalLedger.completeVerified(started.snapshot.copy(evidence = listOf(evidence)), a.id, "evidence:proof", now = 1400)
+        show(done.snapshot)
+        rule.onNodeWithText("Done with proof").assertExists()
+        rule.onNodeWithText(url).assertExists()
+        capture("doing-done")
+    }
+}
