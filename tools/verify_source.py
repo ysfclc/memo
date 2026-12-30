@@ -529,7 +529,7 @@ for marker in (
     'Triple(AppTab.WORK, Icons.Rounded.Hub, "Memory")',
     'Triple(AppTab.STUDIO, Icons.Rounded.Article, "Make")',
     "AppTab.LIVE -> LiveWorkspaceScreen(",
-    "AppTab.STUDIO -> SelfModelStudioScreen(",
+    "AppTab.STUDIO -> MakeWorkspaceScreen(",
 ):
     if marker not in home:
         fail(f"Memo four-surface shell is missing: {marker}")

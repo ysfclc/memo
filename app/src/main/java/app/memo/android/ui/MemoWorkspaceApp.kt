@@ -170,7 +170,7 @@ import java.util.Date
 import java.util.Locale
 
 private enum class AppTab(val label: String) {
-    HOME("Talk"), LIVE("Live"), WORK("Work"), STUDIO("Studio"), BROWSER("Browser"), MORE("More"), APPS("Apps"), APPROVALS("Approvals"), COUNCIL("Council"), MODELS("Models"), SETTINGS("Settings")
+    HOME("Talk"), LIVE("Live"), WORK("Work"), STUDIO("Studio"), PROFILE("Profile"), BROWSER("Browser"), MORE("More"), APPS("Apps"), APPROVALS("Approvals"), COUNCIL("Council"), MODELS("Models"), SETTINGS("Settings")
 }
 
 private enum class ToolSection(val label: String) { BROWSER("Browser"), WORKFLOWS("Workflows"), TASKS("Tasks"), EVIDENCE("Evidence") }
@@ -688,7 +688,13 @@ fun MemoWorkspaceApp(
                         },
                         onResumeTask = { task -> runTask(task, browser, callbacks, onOpenBrowser = { tab = AppTab.BROWSER; toolSection = ToolSection.BROWSER }) }
                     )
-                    AppTab.STUDIO -> SelfModelStudioScreen(
+                    AppTab.STUDIO -> MakeWorkspaceScreen(
+                        snapshot = snapshot,
+                        viewModel = viewModel,
+                        onOpenEvidence = { id -> evidenceDetail = viewModel.snapshot.value.evidence.firstOrNull { it.id == id } },
+                        onShowMessage = ::snack
+                    )
+                    AppTab.PROFILE -> SelfModelStudioScreen(
                         snapshot = snapshot,
                         viewModel = viewModel,
                         runtime = aiRuntime,

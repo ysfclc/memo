@@ -28,6 +28,18 @@ object MemoLocalization {
     )
 
     private val translations: Map<String, Pair<String, String>> = mapOf(
+        "Draft could not be saved." to ("Nie udało się zapisać szkicu." to "Taslak kaydedilemedi."),
+        "Open draft" to ("Otwórz szkic" to "Taslağı aç"),
+        "Make" to ("Tworzenie" to "Oluştur"),
+        "New draft" to ("Nowy szkic" to "Yeni taslak"),
+        "Draft title" to ("Tytuł szkicu" to "Taslak başlığı"),
+        "Draft text" to ("Treść szkicu" to "Taslak metni"),
+        "Save draft" to ("Zapisz szkic" to "Taslağı kaydet"),
+        "Saved drafts" to ("Zapisane szkice" to "Kayıtlı taslaklar"),
+        "No drafts yet" to ("Brak szkiców" to "Henüz taslak yok"),
+        "Drafts stay here until you approve an action to send them." to ("Szkice pozostają tutaj do czasu zatwierdzenia wysłania." to "Taslaklar gönderme işlemini onaylayana kadar burada kalır."),
+        "Profile tools" to ("Narzędzia profilu" to "Profil araçları"),
+        "Back to drafts" to ("Wróć do szkiców" to "Taslaklara dön"),
         "Done with proof" to ("Zakończone z dowodem" to "Kanıtla tamamlandı"),
         "Stuck" to ("Zablokowane" to "Takıldı"),
         "Parked" to ("Odłożone" to "Ertelendi"),
