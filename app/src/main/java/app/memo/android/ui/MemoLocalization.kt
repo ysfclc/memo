@@ -125,6 +125,7 @@ object MemoLocalization {
         "Talk" to ("Rozmowa" to "Sohbet"),
         "Live" to ("Na żywo" to "Canlı"),
         "Studio" to ("Studio" to "Stüdyo"),
+        "Start" to ("Zacznij" to "Başla"),
         "Start with Memo" to ("Zacznij z Memo" to "Memo ile başla"),
         "Start with a thought, question or task. Memo keeps the conversation and its related work together." to ("Zacznij od pomysłu, pytania lub zadania. Memo łączy rozmowę z powiązaną pracą." to "Bir fikir, soru veya görevle başla. Memo sohbeti ve ilgili işleri birlikte tutar."),
         "What do you want Memo to help you accomplish?" to ("Co chcesz osiągnąć z pomocą Memo?" to "Memo'nun neyi başarmana yardım etmesini istiyorsun?"),
