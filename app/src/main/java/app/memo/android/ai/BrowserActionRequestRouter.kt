@@ -100,7 +100,8 @@ internal object BrowserActionRequestRouter {
         )
         val raw = patterns.firstNotNullOfOrNull { it.find(request)?.groupValues?.getOrNull(1) }
             ?: return null
-        return raw.trim().trim('"', '\'', '“', '”').trimEnd('?', '!', '.', ' ', ',')
-            .takeIf { it.isNotBlank() && it.length <= 12_000 }
+        val topic = raw.trim().trim('"', '\'', '“', '”').trimEnd('?', '!', '.', ' ', ',')
+        return topic.takeIf { it.isNotBlank() && it.length <= 11_970 }
+            ?.let { "Let's discuss $it." }
     }
 }
