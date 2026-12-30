@@ -1,0 +1,88 @@
+package app.memo.android.ai
+
+import app.memo.android.browser.BrowserModelProvider
+import app.memo.android.orchestration.AgentPreModelRoute
+import app.memo.android.orchestration.AgentPreModelToolCall
+import app.memo.android.runtime.BrowserUrlPolicy
+import java.net.URI
+import java.util.Locale
+
+/**
+ * Deterministic Talk-only resolver for explicit browser interaction requests.
+ * The provider catalogue is injected from BrowserModelProviders; this class owns no provider list.
+ */
+internal object BrowserActionRequestRouter {
+    private val actionVerb = Regex(
+        """(?i)(?:\\b(?:visit|open|go\\s+to|chat\\s+with|talk\\s+to|ask|message|use)\\b|\\bile\\s+(?:konuş|sohbet\\s+et)\\b|(?:'ye|'ya|'e|'a)\\s*sor\\b|(?:'yi|'ı|'i|'u|'ü)\\s*aç\\b|\\b(?:otwórz|porozmawiaj\\s+z|zapytaj)\\b)"""
+    )
+
+    fun resolve(goal: String, providers: List<BrowserModelProvider>): AgentPreModelRoute? {
+        val request = goal.trim()
+        if (request.isBlank() || !actionVerb.containsMatchIn(request)) return null
+
+        val explicitUrl = Regex("""https://[^\\s<>"']+""", RegexOption.IGNORE_CASE)
+            .find(request)?.value?.trimEnd('.', ',', ';', ':', '!', '?', ')', ']')
+        val providerMatches = providers.filter { provider ->
+            val candidates = provider.hosts + provider.id + provider.label
+            candidates.any { candidate ->
+                val token = Regex.escape(candidate.lowercase(Locale.ROOT))
+                Regex("""(?<![\\p{L}\\p{N}])$token(?![\\p{L}\\p{N}])""", RegexOption.IGNORE_CASE)
+                    .containsMatchIn(request)
+            }
+        }.distinctBy { it.id }
+
+        val destination = when {
+            explicitUrl != null -> {
+                val normalized = BrowserUrlPolicy.normalizeHttpsUrl(explicitUrl)
+                if (normalized == null) return AgentPreModelRoute.Blocked(
+                    "browser.open_proposed_destination",
+                    "The supplied HTTPS destination is invalid or not permitted.",
+                    "Provide one valid public HTTPS URL and retry."
+                )
+                normalized
+            }
+            providerMatches.size == 1 -> providerMatches.single().startUrl
+            providerMatches.size > 1 -> return AgentPreModelRoute.Blocked(
+                "browser.open_proposed_destination",
+                "The request names more than one supported browser service, so the destination is ambiguous.",
+                "Name one destination and retry."
+            )
+            else -> return null
+        }
+
+        val prompt = extractPrompt(request)
+        val calls = buildList {
+            add(AgentPreModelToolCall(
+                "browser.open_proposed_destination",
+                org.json.JSONObject().put("url", destination).toString()
+            ))
+            if (!prompt.isNullOrBlank()) {
+                add(AgentPreModelToolCall(
+                    "browser.submit_prompt",
+                    org.json.JSONObject().put("prompt", prompt).toString()
+                ))
+            }
+        }
+        val host = runCatching { URI(destination).host.orEmpty() }.getOrDefault(destination)
+        val success = if (prompt.isNullOrBlank()) {
+            "Opened $host in Memo's visible browser after exact destination approval."
+        } else {
+            "Opened $host and sent the exact prompt after separate destination and prompt approvals."
+        }
+        return AgentPreModelRoute.ToolCalls(calls, success)
+    }
+
+    private fun extractPrompt(request: String): String? {
+        val patterns = listOf(
+            Regex("""(?i)\\b(?:about|regarding|on the topic of|to discuss)\\s+(.+?)[?.!]*$"""),
+            Regex("""(?i)\\b(?:hakkında|konusunda)\\s+(.+?)[?.!]*$"""),
+            Regex("""(?i)(?:'ye|'ya|'e|'a)\\s+(.+?)\\s+sor[?.!]*$"""),
+            Regex("""(?i)\\b(?:o|na temat)\\s+(.+?)[?.!]*$"""),
+            Regex("""(?i)\\b(?:ask|zapytaj)\\b[^:]{0,100}:\\s*(.+?)[?.!]*$""")
+        )
+        val raw = patterns.firstNotNullOfOrNull { it.find(request)?.groupValues?.getOrNull(1) }
+            ?: return null
+        return raw.trim().trim('"', '\'', '“', '”').trimEnd('?', '!', '.', ' ', ',')
+            .takeIf { it.isNotBlank() && it.length <= 12_000 }
+    }
+}
