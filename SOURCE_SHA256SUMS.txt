@@ -17,7 +17,7 @@ b6c0959e45ca69445d081e24264398000168876bcc3f5e4047cdf29bb7001c76  ./app/src/andr
 65b7d6b647b5ef935b491116b5d956fcfcd29d57483b21d72b00327c27c26dc9  ./app/src/androidTest/java/app/memo/android/performance/PerformanceFixtureTest.kt
 fa71c848d10c2ba49c17e93f54461d1289f779ac928ac45e9953d40834d6c015  ./app/src/androidTest/java/app/memo/android/performance/SeedBenchmarkWorkspaceTest.kt
 b73c1a784978160e930b8829a943976216b20d481a22981a04bd82f6f451241d  ./app/src/androidTest/java/app/memo/android/ui/LiveContinuationUiTest.kt
-c60798761b1a1bc7dca7f3ea9f9f6715d6d33f4f295f2ee8c216a0011e460025  ./app/src/androidTest/java/app/memo/android/ui/TalkPageRegressionTest.kt
+344978c5a6d54b99cc5dd096d98c764867a87d882ec38965848ccb794b1578e8  ./app/src/androidTest/java/app/memo/android/ui/TalkPageRegressionTest.kt
 61367020e565418e27031adbf3419980d1e3cc9ea4815bcf9f0807c2ce9e4c00  ./app/src/benchmark/AndroidManifest.xml
 a5e79842ebe67ebc05c611b64e1a48a8a7e18f96dbd86bdaf40227dc68ba7413  ./app/src/main/AndroidManifest.xml
 d1cfd901f19e8f4fadc7a6c726110b380e93f959788504b39f15433dd375c556  ./app/src/main/java/app/memo/android/ai/AiRuntimeViewModel.kt

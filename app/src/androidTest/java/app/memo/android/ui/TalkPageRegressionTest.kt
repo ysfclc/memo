@@ -73,6 +73,7 @@ class TalkPageRegressionTest {
         composeRule.onNodeWithText("Saved context internals must stay hidden.").assertIsDisplayed()
         composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Work graph"))
         composeRule.onNodeWithText("Work graph").assertIsDisplayed()
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Extract outcomes"))
         composeRule.onNodeWithText("Extract outcomes").assertIsDisplayed()
     }
 
