@@ -37,6 +37,8 @@ import java.util.Locale
 
 data class BrowserNavigationResult(val url: String, val title: String)
 
+class BrowserPromptNotSentException(message: String) : IllegalStateException(message)
+
 data class BrowserPageLink(val label: String, val url: String)
 
 data class BrowserPageCapture(
@@ -380,28 +382,39 @@ class BrowserSession(
             }
             val target = BrowserUrlPolicy.normalizeHttpsUrl(expectedUrl)
                 ?: throw IllegalArgumentException("Prompt submission requires the exact public HTTPS page shown for approval.")
-            check(canCaptureForAgent) { "The visible browser session is busy or unavailable for an approved prompt." }
-            check(sameAgentPageTarget(target, currentUrl) && sameAgentPageTarget(target, webView.url.orEmpty())) {
-                "The visible browser page changed after approval. The prompt was not sent."
+            if (!canCaptureForAgent) {
+                throw BrowserPromptNotSentException("The visible browser session is busy or unavailable. The prompt was not sent.")
+            }
+            if (!sameAgentPageTarget(target, currentUrl) || !sameAgentPageTarget(target, webView.url.orEmpty())) {
+                throw BrowserPromptNotSentException("The visible browser page changed after approval. The prompt was not sent.")
             }
 
             isSendingPrompt = true
             sendMessage = "Submitting the approved prompt…"
             try {
                 val prepared = evaluateAgentScript(BrowserScripts.preparePrompt(cleanPrompt))
-                check(prepared.optBoolean("ok")) {
-                    prepared.optString("content").ifBlank {
-                        prepared.optString("reason").ifBlank { "Memo could not identify a visible text composer. Nothing was sent." }
-                    }
+                if (!prepared.optBoolean("ok")) {
+                    throw BrowserPromptNotSentException(
+                        prepared.optString("content").ifBlank {
+                            prepared.optString("reason").ifBlank { "Memo could not identify a visible text composer. The prompt was not sent." }
+                        }
+                    )
                 }
-                check(sameAgentPageTarget(target, currentUrl) && sameAgentPageTarget(target, webView.url.orEmpty())) {
-                    "The browser page changed while preparing the approved prompt. Nothing was sent."
+                if (!sameAgentPageTarget(target, currentUrl) || !sameAgentPageTarget(target, webView.url.orEmpty())) {
+                    throw BrowserPromptNotSentException("The browser page changed while preparing the approved prompt. The prompt was not sent.")
                 }
 
                 val sent = evaluateAgentScript(BrowserScripts.sendPreparedPrompt(cleanPrompt))
-                check(sent.optBoolean("ok") && sent.optBoolean("clicked")) {
+                if (!sent.optBoolean("clicked")) {
+                    throw BrowserPromptNotSentException(
+                        sent.optString("content").ifBlank {
+                            sent.optString("reason").ifBlank { "Memo could not verify a send control. The prompt was not sent." }
+                        }
+                    )
+                }
+                check(sent.optBoolean("ok")) {
                     sent.optString("content").ifBlank {
-                        sent.optString("reason").ifBlank { "Memo could not verify a send control. The submission outcome is uncertain." }
+                        sent.optString("reason").ifBlank { "The send control was activated, but the submission outcome is uncertain." }
                     }
                 }
 
