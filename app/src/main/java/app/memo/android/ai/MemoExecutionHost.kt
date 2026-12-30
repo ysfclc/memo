@@ -1,6 +1,7 @@
 package app.memo.android.ai
 
 import app.memo.android.browser.BrowserSession
+import app.memo.android.browser.BrowserModelProviders
 import app.memo.android.context.ContextCandidate
 import app.memo.android.data.MemoWorkspaceViewModel
 import app.memo.android.orchestration.AgentExecutionConfig
@@ -8,6 +9,7 @@ import app.memo.android.orchestration.AgentExecutionEngine
 import app.memo.android.orchestration.AgentExecutionEvent
 import app.memo.android.orchestration.AgentExecutionResult
 import app.memo.android.orchestration.AgentModelProvider
+import app.memo.android.orchestration.AgentPreModelRoute
 import app.memo.android.orchestration.WorkflowCapabilityRef
 import app.memo.android.orchestration.WorkGraphBudgetPolicy
 
@@ -110,7 +112,14 @@ class MemoExecutionHost(
                 )
             },
             adapters = tools,
-            config = config
+            config = config,
+            preModelRoute = { goal ->
+                if (request.profile is MemoExecutionProfile.Talk) {
+                    BrowserActionRequestRouter.resolve(goal, BrowserModelProviders.all)
+                } else {
+                    null
+                }
+            }
         )
         return engine.executeWithRunId(
             executionRunId = request.runId,
