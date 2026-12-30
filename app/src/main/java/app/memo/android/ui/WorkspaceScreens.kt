@@ -491,7 +491,7 @@ fun ChatsWorkspaceScreen(
                             enabled = draft.isNotBlank(),
                             modifier = Modifier.weight(1f).height(MemoTokens.Spacing.minimumTouch)
                         ) {
-                            Icon(Icons.AutoMirrored.Rounded.Send, contentDescription = null); Spacer(Modifier.width(7.dp)); Text("Start with Memo")
+                            Icon(Icons.AutoMirrored.Rounded.Send, contentDescription = null); Spacer(Modifier.width(7.dp)); Text("Start", maxLines = 1)
                         }
                     }
                 }
