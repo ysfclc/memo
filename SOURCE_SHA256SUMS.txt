@@ -63,7 +63,7 @@ a2f154bcc5f084262ad69da1392784efd8e51119c896c59dfb66080b370bd64c  ./app/src/main
 503345d70b6020aeb3f5d4b7e2bfc67e5afd1095237811aedde10919ae8b4010  ./app/src/main/java/app/memo/android/ui/MemoLocalization.kt
 7233cd4ac760ec24636c103294097c17e5a59d3772dda297a1034ba4f4941598  ./app/src/main/java/app/memo/android/ui/MemoPrimitives.kt
 fa5bd8f42d1349b9794601db776a3e137f933e5eac8caa0d7d9b50ace9979ac0  ./app/src/main/java/app/memo/android/ui/MemoTheme.kt
-b2ab8bb44dbe234c6adf21bef04108e06e0879abeac6984e2105a975b94ee47f  ./app/src/main/java/app/memo/android/ui/MemoWorkspaceApp.kt
+d86b35c67ca2b0b3fae3a9f7d41a5768d7b3c5b5dcc9724cc52e18c663a935b4  ./app/src/main/java/app/memo/android/ui/MemoWorkspaceApp.kt
 392d38acf0b6c0b810bef559505777b4d9903928dedd59ef49628bda6822565c  ./app/src/main/java/app/memo/android/ui/TalkRetryPolicy.kt
 c146bec9b77d237ca180751764f2ae345958f3f1bc70a9f6a67db055470fe334  ./app/src/main/java/app/memo/android/ui/WorkspaceScreens.kt
 f78be77d6fa771c78d14e15a0e2e1e1bad49d384637546ee596e47941b251472  ./app/src/main/java/app/memo/android/ui/components/Primitives.kt
@@ -312,8 +312,8 @@ ad16bca46cb71bb5887c546860d93992aeee35c1fdaf4a242b0a612375d937e0  ./gradle/wrapp
 a1453a88e5bc19e7b20a521b56d36acbaec90fc742b79fb49fca11b7ddda73af  ./remote-runner/tests/test_runner.py
 2ce9a2c82995130affa71c6759aafc78c55ac2e3ebab9d759d9eb14f479e5d65  ./settings.gradle
 af82b8e9bc8cc7166cefb8f5b282aeb7bec2d7dd6db9fbf72d565502953bc642  ./tools/ci/circleci-android.sh
-12655505e818a39eba17409b3c484084dc98db6adfccc994efc9dbb8dabab1f0  ./tools/verify_source.py
+a60e1c6c60da96b447b8044131662ed42392cad918a16af2e5236e5eb195539e  ./tools/verify_source.py
 aa6ae4711417ffc1409010ecf0a4c1c4ee3e41cfa1ce482c3b79dd046fec0a12  ./app/src/main/java/app/memo/android/ai/BrowserActionRequestRouter.kt
 ebfe92b2040587762b0ea8d5dae8dbb2588e9d7a67767cb2a2ec7014ea4b99a8  ./app/src/test/java/app/memo/android/ai/BrowserActionRequestRouterTest.kt
 096cff26314b0348c570d53b64283a52461b1809e6c66476b11abcf9e41738aa  ./app/src/test/java/app/memo/android/ui/ActionProofTest.kt
-3763ba6cc1d19cf55d0ad6c2d544a31a8218bf668eea48690b612ccdf9c3da64  ./app/src/main/java/app/memo/android/ui/MakeWorkspaceScreen.kt
+b0a6982c0e3fcc711142f085f9f4c3afaee5be34eaea147d9a49ed82cfa575ca  ./app/src/main/java/app/memo/android/ui/MakeWorkspaceScreen.kt

@@ -19,6 +19,7 @@ fun MakeWorkspaceScreen(
     snapshot: AppSnapshot,
     viewModel: MemoWorkspaceViewModel,
     onOpenEvidence: (String) -> Unit,
+    onOpenProfile: () -> Unit,
     onShowMessage: (String) -> Unit
 ) {
     var editing by rememberSaveable { mutableStateOf(false) }
@@ -31,6 +32,7 @@ fun MakeWorkspaceScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item { MemoPageHeader("Make") }
+        item { TextButton(onClick = onOpenProfile) { Text("Profile tools") } }
         item { Text("Drafts stay here until you approve an action to send them.", style = MaterialTheme.typography.bodyMedium) }
         if (editing) {
             item {

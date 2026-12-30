@@ -542,7 +542,7 @@ fun MemoWorkspaceApp(
                             AppTab.HOME -> tab in setOf(AppTab.HOME, AppTab.COUNCIL)
                             AppTab.LIVE -> tab in setOf(AppTab.LIVE, AppTab.BROWSER, AppTab.APPS, AppTab.APPROVALS)
                             AppTab.WORK -> tab == AppTab.WORK
-                            AppTab.STUDIO -> tab == AppTab.STUDIO
+                            AppTab.STUDIO -> tab in setOf(AppTab.STUDIO, AppTab.PROFILE)
                             else -> false
                         }
                         NavigationBarItem(
@@ -591,7 +591,7 @@ fun MemoWorkspaceApp(
                             AppTab.HOME -> tab in setOf(AppTab.HOME, AppTab.COUNCIL)
                             AppTab.LIVE -> tab in setOf(AppTab.LIVE, AppTab.BROWSER, AppTab.APPS, AppTab.APPROVALS)
                             AppTab.WORK -> tab == AppTab.WORK
-                            AppTab.STUDIO -> tab == AppTab.STUDIO
+                            AppTab.STUDIO -> tab in setOf(AppTab.STUDIO, AppTab.PROFILE)
                             else -> false
                         }
                         NavigationRailItem(
@@ -692,9 +692,12 @@ fun MemoWorkspaceApp(
                         snapshot = snapshot,
                         viewModel = viewModel,
                         onOpenEvidence = { id -> evidenceDetail = viewModel.snapshot.value.evidence.firstOrNull { it.id == id } },
+                        onOpenProfile = { tab = AppTab.PROFILE },
                         onShowMessage = ::snack
                     )
-                    AppTab.PROFILE -> SelfModelStudioScreen(
+                    AppTab.PROFILE -> Column {
+                        TextButton(onClick = { tab = AppTab.STUDIO }) { Text("Back to drafts") }
+                        SelfModelStudioScreen(
                         snapshot = snapshot,
                         viewModel = viewModel,
                         runtime = aiRuntime,
@@ -703,6 +706,7 @@ fun MemoWorkspaceApp(
                         onOpenModels = { tab = AppTab.MODELS },
                         onShowMessage = ::snack
                     )
+                    }
                     AppTab.WORK -> WorkWorkspaceScreen(
                         snapshot = snapshot,
                         viewModel = viewModel,
