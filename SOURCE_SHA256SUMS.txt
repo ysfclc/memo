@@ -42,7 +42,7 @@ d1cfd901f19e8f4fadc7a6c726110b380e93f959788504b39f15433dd375c556  ./app/src/main
 a330e300b15c7d2166d057836ebe2bee26cedfdaea45f30fb33a186bd75cad1f  ./app/src/main/java/app/memo/android/ai/LocalModelRunner.kt
 b3205da1a0f27e72852b007b2d3352eb1495b5bbd89cdb712b342fa75948d374  ./app/src/main/java/app/memo/android/ai/MemoExecutionHost.kt
 088813c485b44cda2b5d5dd9132ecf0be9ef905cad9dd73f5b657278ee452dfe  ./app/src/main/java/app/memo/android/ai/MemoWorkGraphExecution.kt
-8afb1a26c5093f0690bea5980bf5fd3b99630f15c1382d3a651df8cbde31a929  ./app/src/main/java/app/memo/android/ai/MemoWorkspaceAgentTools.kt
+1b275eacf00c065b6a82e8eb4829a43f89b86d240666dec5a70bccb2d9cff3b6  ./app/src/main/java/app/memo/android/ai/MemoWorkspaceAgentTools.kt
 22c9f3b3fcb065ea21f130ef2a1e26de990fdc7750f9e7b85dfa44dac27f8898  ./app/src/main/java/app/memo/android/ai/ModelCatalog.kt
 2565d94c8e202cbad9f9674c68097974b81402e444e0abcc3f3e98383e09690e  ./app/src/main/java/app/memo/android/ai/ModelWorkPlanComposer.kt
 8c97925163148116d0965ee8dc65ae7d8478bdcb8659088b5c7846299d3875d4  ./app/src/main/java/app/memo/android/ai/OpenAiCompatibleClient.kt
@@ -313,5 +313,5 @@ a1453a88e5bc19e7b20a521b56d36acbaec90fc742b79fb49fca11b7ddda73af  ./remote-runne
 2ce9a2c82995130affa71c6759aafc78c55ac2e3ebab9d759d9eb14f479e5d65  ./settings.gradle
 af82b8e9bc8cc7166cefb8f5b282aeb7bec2d7dd6db9fbf72d565502953bc642  ./tools/ci/circleci-android.sh
 067b55935f63cd332c5b58934fdb8d45a60004c4a590e7808564be1e90e299bb  ./tools/verify_source.py
-3aecdfcddc0bf56d3e30c45bf13e35947842b914edccf1761f201c2823a6d5b5  ./app/src/main/java/app/memo/android/ai/BrowserActionRequestRouter.kt
-b76731ea0de3e0c7589c3f78daace37e808b258a848636873d4e819072441995  ./app/src/test/java/app/memo/android/ai/BrowserActionRequestRouterTest.kt
+73761ea8505729a70dc35a9dad53e5426def07d85a89a26eebd02701c41ff783  ./app/src/main/java/app/memo/android/ai/BrowserActionRequestRouter.kt
+42078be29a44ccaea97c0611829d028b0bf2cabfb44fd13c7c6fc8247a132271  ./app/src/test/java/app/memo/android/ai/BrowserActionRequestRouterTest.kt
