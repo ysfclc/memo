@@ -363,7 +363,8 @@ fun ChatsWorkspaceScreen(
     }
 
     if (selectedConversation == null) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        Column(Modifier.fillMaxSize()) {
+          Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             Column(Modifier.padding(horizontal = MemoTokens.Spacing.pageMargin, vertical = MemoTokens.Spacing.md), verticalArrangement = Arrangement.spacedBy(MemoTokens.Spacing.sm)) {
                 MemoPageHeader(title = "Now", eyebrow = "", description = "")
                 conversations.firstOrNull()?.let { latest ->
@@ -384,6 +385,55 @@ fun ChatsWorkspaceScreen(
                         Icon(Icons.Rounded.ImportExport, contentDescription = null); Spacer(Modifier.width(7.dp)); Text("Import")
                     }
                 }
+                OutlinedTextField(
+                    value = search, onValueChange = { search = it }, modifier = Modifier.fillMaxWidth(),
+                    placeholder = { Text("Search conversations and messages") }, leadingIcon = { Icon(Icons.Rounded.Search, null) },
+                    singleLine = true, shape = RoundedCornerShape(MemoTokens.Radius.medium)
+                )
+            }
+            val filtered = conversations.filter { conversation ->
+                search.isBlank() || conversation.title.contains(search, true) || conversation.messages.any { it.content.contains(search, true) }
+            }
+            if (filtered.isEmpty()) {
+                EmptyState(
+                    title = if (conversations.isEmpty()) "Your work starts with a conversation" else "No conversations found",
+                    body = if (conversations.isEmpty()) "Create a chat with an available model or import a transcript from an external AI service. Imported content stays labelled with its source." else "Try another search term, or create a new conversation."
+                )
+                if (conversations.isEmpty()) {
+                    Button(onClick = onOpenModels, modifier = Modifier.fillMaxWidth().padding(horizontal = MemoTokens.Spacing.pageMargin)) { Icon(Icons.Rounded.Tune, null); Spacer(Modifier.width(8.dp)); Text("Configure a model") }
+                }
+            } else {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = MemoTokens.Spacing.pageMargin, vertical = MemoTokens.Spacing.xs),
+                    verticalArrangement = Arrangement.spacedBy(MemoTokens.Spacing.sm)
+                ) {
+
+                        MemoSectionHeading(
+                            title = "Conversations",
+                            supporting = "${filtered.size} saved"
+                        )
+
+                    filtered.forEach { conversation ->
+                        MemoPanel {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = RoundedCornerShape(12.dp), modifier = Modifier.size(44.dp)) {
+                                    Box(contentAlignment = Alignment.Center) { Icon(Icons.Rounded.ChatBubbleOutline, null, tint = MaterialTheme.colorScheme.onPrimaryContainer) }
+                                }
+                                Column(Modifier.weight(1f).clickable { onSelectConversation(conversation.id) }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text(conversation.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    Text("${conversation.messages.size} messages · ${if (conversation.sourceType == "IMPORTED") "Imported transcript" else "Local conversation"}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(conversation.messages.lastOrNull()?.content.orEmpty().take(110).ifBlank { "No messages yet. Open to begin." }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    Text(formatWorkspaceDate(conversation.updatedAt), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                                }
+                                IconButton(onClick = { renameTarget = conversation; renameText = conversation.title }) { Icon(Icons.Rounded.Edit, contentDescription = "Rename conversation") }
+                                IconButton(onClick = { conversationDeleteTarget = conversation }) { Icon(Icons.Rounded.Delete, contentDescription = "Delete conversation") }
+                            }
+                        }
+                    }
+                }
+            }
+          }
+            Column(Modifier.fillMaxWidth().padding(horizontal = MemoTokens.Spacing.pageMargin, vertical = MemoTokens.Spacing.xs)) {
                 MemoPanel {
                     MemoSectionHeading(
                         title = "Start with Memo",
@@ -441,52 +491,6 @@ fun ChatsWorkspaceScreen(
                             modifier = Modifier.weight(1f).height(MemoTokens.Spacing.minimumTouch)
                         ) {
                             Icon(Icons.AutoMirrored.Rounded.Send, contentDescription = null); Spacer(Modifier.width(7.dp)); Text("Start with Memo")
-                        }
-                    }
-                }
-                OutlinedTextField(
-                    value = search, onValueChange = { search = it }, modifier = Modifier.fillMaxWidth(),
-                    placeholder = { Text("Search conversations and messages") }, leadingIcon = { Icon(Icons.Rounded.Search, null) },
-                    singleLine = true, shape = RoundedCornerShape(MemoTokens.Radius.medium)
-                )
-            }
-            val filtered = conversations.filter { conversation ->
-                search.isBlank() || conversation.title.contains(search, true) || conversation.messages.any { it.content.contains(search, true) }
-            }
-            if (filtered.isEmpty()) {
-                EmptyState(
-                    title = if (conversations.isEmpty()) "Your work starts with a conversation" else "No conversations found",
-                    body = if (conversations.isEmpty()) "Create a chat with an available model or import a transcript from an external AI service. Imported content stays labelled with its source." else "Try another search term, or create a new conversation."
-                )
-                if (conversations.isEmpty()) {
-                    Button(onClick = onOpenModels, modifier = Modifier.fillMaxWidth().padding(horizontal = MemoTokens.Spacing.pageMargin)) { Icon(Icons.Rounded.Tune, null); Spacer(Modifier.width(8.dp)); Text("Configure a model") }
-                }
-            } else {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = MemoTokens.Spacing.pageMargin, vertical = MemoTokens.Spacing.xs),
-                    verticalArrangement = Arrangement.spacedBy(MemoTokens.Spacing.sm)
-                ) {
-
-                        MemoSectionHeading(
-                            title = "Conversations",
-                            supporting = "${filtered.size} saved"
-                        )
-
-                    filtered.forEach { conversation ->
-                        MemoPanel {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = RoundedCornerShape(12.dp), modifier = Modifier.size(44.dp)) {
-                                    Box(contentAlignment = Alignment.Center) { Icon(Icons.Rounded.ChatBubbleOutline, null, tint = MaterialTheme.colorScheme.onPrimaryContainer) }
-                                }
-                                Column(Modifier.weight(1f).clickable { onSelectConversation(conversation.id) }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Text(conversation.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                    Text("${conversation.messages.size} messages · ${if (conversation.sourceType == "IMPORTED") "Imported transcript" else "Local conversation"}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    Text(conversation.messages.lastOrNull()?.content.orEmpty().take(110).ifBlank { "No messages yet. Open to begin." }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                    Text(formatWorkspaceDate(conversation.updatedAt), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-                                }
-                                IconButton(onClick = { renameTarget = conversation; renameText = conversation.title }) { Icon(Icons.Rounded.Edit, contentDescription = "Rename conversation") }
-                                IconButton(onClick = { conversationDeleteTarget = conversation }) { Icon(Icons.Rounded.Delete, contentDescription = "Delete conversation") }
-                            }
                         }
                     }
                 }
