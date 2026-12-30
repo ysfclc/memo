@@ -101,6 +101,9 @@ class MemoExecutionHost(
             }
         }
 
+        val browserRoute = if (request.profile is MemoExecutionProfile.Talk) {
+            BrowserActionRequestRouter.resolve(request.goal, BrowserModelProviders.all)
+        } else null
         val engine = AgentExecutionEngine(
             model = AgentModelProvider { systemPrompt, agentPrompt ->
                 runtime.generateAgentTurn(
@@ -112,18 +115,12 @@ class MemoExecutionHost(
             },
             adapters = tools,
             config = config,
-            preModelRoute = { goal ->
-                if (request.profile is MemoExecutionProfile.Talk) {
-                    BrowserActionRequestRouter.resolve(goal, BrowserModelProviders.all)
-                } else {
-                    null
-                }
-            }
+            preModelRoute = { browserRoute }
         )
         return engine.executeWithRunId(
             executionRunId = request.runId,
             goal = request.goal,
-            conversationContext = request.conversationContext,
+            conversationContext = if (browserRoute != null) "" else request.conversationContext,
             onApprovalRequired = { approval -> viewModel.awaitAgentApproval(request.conversationId, approval) },
             onEvent = { event ->
                 viewModel.updateAgentExecutionStage(event.summary)
