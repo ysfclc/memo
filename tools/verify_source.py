@@ -779,6 +779,15 @@ for marker in ("canNavigateForAgent", "canCaptureForAgent", "navigateForAgent", 
 for marker in ('id = "browser.navigate_https"', 'id = "browser.capture_evidence"', "BrowserUrlPolicy.explicitlySuppliedUrls", "BROWSER_PAGE_CAPTURE", "saveWorkArtifactDurably", 'runtimeId = "runtime.browser"'):
     if marker not in agent_tools:
         fail(f"real Memo browser evidence adapter is incomplete: {marker}")
+proposed_browser_adapter = agent_tools[
+    agent_tools.index("private class BrowserProposedDestinationAdapter("):
+    agent_tools.index("private class BrowserNavigateAdapter(")
+]
+if "taskId = conversationId" not in proposed_browser_adapter:
+    fail("approved browser navigation evidence must use the conversation ID that owns its action-ledger jobId")
+navigation_ledger_tests = (ROOT / "core/src/test/kotlin/app/memo/android/data/ActionApprovalLedgerTest.kt").read_text()
+if "evidenceFromAnotherConversationCannotCompleteApprovedNavigation" not in navigation_ledger_tests:
+    fail("approved navigation must prove that evidence from a different conversation cannot complete the action")
 for marker in ("capabilitiesAreRediscoveredAfterEachSuccessfulStep", "browser.navigate_https", "browser.capture_evidence"):
     if marker not in agent_engine_tests:
         fail(f"dynamic sequential browser capability test is missing: {marker}")

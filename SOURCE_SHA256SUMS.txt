@@ -24,7 +24,7 @@ d1cfd901f19e8f4fadc7a6c726110b380e93f959788504b39f15433dd375c556  ./app/src/main
 a330e300b15c7d2166d057836ebe2bee26cedfdaea45f30fb33a186bd75cad1f  ./app/src/main/java/app/memo/android/ai/LocalModelRunner.kt
 e4acb1ec7e2c7dc4abc7067fed6afe1f46fcaea5306cba823d13478e2f03d1ab  ./app/src/main/java/app/memo/android/ai/MemoExecutionHost.kt
 088813c485b44cda2b5d5dd9132ecf0be9ef905cad9dd73f5b657278ee452dfe  ./app/src/main/java/app/memo/android/ai/MemoWorkGraphExecution.kt
-ba0492a1412ccdfe51904efcea60648b64e13bcc534bbbe4f02a5d922d90903e  ./app/src/main/java/app/memo/android/ai/MemoWorkspaceAgentTools.kt
+29a2acc0624933611df1f71348eee6662092e45c7fce1f855f938e680e0e2b58  ./app/src/main/java/app/memo/android/ai/MemoWorkspaceAgentTools.kt
 22c9f3b3fcb065ea21f130ef2a1e26de990fdc7750f9e7b85dfa44dac27f8898  ./app/src/main/java/app/memo/android/ai/ModelCatalog.kt
 2565d94c8e202cbad9f9674c68097974b81402e444e0abcc3f3e98383e09690e  ./app/src/main/java/app/memo/android/ai/ModelWorkPlanComposer.kt
 8c97925163148116d0965ee8dc65ae7d8478bdcb8659088b5c7846299d3875d4  ./app/src/main/java/app/memo/android/ai/OpenAiCompatibleClient.kt
@@ -125,7 +125,7 @@ a75a38aa02a69fd926bf346f4ccf89b7bf5219983c1eec9b7ea36284ffc902a9  ./core/src/mai
 3f4508c62a971ff19642f8d402b6085b242f5f2717a56f5c4082049011645489  ./core/src/test/kotlin/app/memo/android/automation/TaskRulesTest.kt
 bba2c2a4e5760e31fcf4fc1f675be0d1ac8f20c42fb8f0bb2f03b9fafa938eca  ./core/src/test/kotlin/app/memo/android/context/WorkspaceContextRetrieverTest.kt
 d397bd82c30b1836d64f7cc1ad3597ed9c1cf0f2845ca4d1f14d01b09ce01c48  ./core/src/test/kotlin/app/memo/android/data/AccessibilityCapturePolicyTest.kt
-9e364d60991c3f60b032e8f54a5d49ef306f831c20e61e459b35f93b50c99b8b  ./core/src/test/kotlin/app/memo/android/data/ActionApprovalLedgerTest.kt
+f5fbd44ff197f81985c332aa2379c5b3e3ffad164a53601e5c71cf8736908319  ./core/src/test/kotlin/app/memo/android/data/ActionApprovalLedgerTest.kt
 b6a76328ef788968f3482ff2d99efc4eb22e3f5ffa1f1888c12d163e1d49b7c6  ./core/src/test/kotlin/app/memo/android/data/AgentRunContinuationPolicyTest.kt
 51d57de35fb913840823c827d0988cab1a24a85a4928b84c1c703b90c7086921  ./core/src/test/kotlin/app/memo/android/data/AgentRunLifecycleTest.kt
 cada5da5dd5bdf21724cc4fa2e0ad70a5d648a2ca6356faa0e9a98f5dede943b  ./core/src/test/kotlin/app/memo/android/data/AgentRunStartTransactionTest.kt
@@ -178,7 +178,7 @@ dcde97556b6b130448c7f0c44236f7b021f09e97bfec1cf8596f015c074181af  ./docs/checkpo
 0228d8e59f5de2ed56016053b94c4de60a64ef61db5b804087ab6509b09e8964  ./docs/checkpoints/2026-11-27-unified-work-step-execution.md
 3098386302184cba9d255442e41f7fff219dea957c72e94461422ae65aa22b26  ./docs/checkpoints/2026-11-28-durable-work-dag-execution.md
 5cfdcf4238a965e1ecafcec3b229895111d6317cb6d51cdf7fbd046d850e4152  ./docs/checkpoints/2026-12-19-phase0-ci-verification.md
-ae9d26680d8d6b60d332273aeeba484dabd370c94dbfaa1692736f19a97ce1d5  ./docs/checkpoints/2026-12-30-talk-visit-scroll-fix.md
+d784a502b37f5b98b3e913a31627e03ba054d175cafa0cfefa4ec75a1e550973  ./docs/checkpoints/2026-12-30-talk-visit-scroll-fix.md
 1ea6e0f100642a2ed382466f2fa04d4fea670cd06b95adcd5949c3f809ca27fe  ./docs/checkpoints/D-010-release-discipline.md
 cbe1afa32d47f7b98208613a5f6491fcf26894fa4f770994060b8f19e115b3a3  ./docs/ci/CIRCLECI_SETUP.md
 d6fcb82e864d0082a21a19aa0ed1ba4e7773b4d6803626501e968493323f86e5  ./docs/D-005-performance-budget.md
@@ -312,4 +312,4 @@ c2c8e3487e2c3d4c64ac7e0b79e3e262854cd4b164e68d11f9cd7889c4de8c3c  ./ROADMAP.md
 2ce9a2c82995130affa71c6759aafc78c55ac2e3ebab9d759d9eb14f479e5d65  ./settings.gradle
 5acdc88ff9cd891dc2b3981fe037338f79698974286a292c727fed301f59a5ef  ./TASKS.md
 af82b8e9bc8cc7166cefb8f5b282aeb7bec2d7dd6db9fbf72d565502953bc642  ./tools/ci/circleci-android.sh
-f4db2d05de5ef4ad3667aff0e4ddb6dad59f496b1d5629390c2c89d9910f1914  ./tools/verify_source.py
+067b55935f63cd332c5b58934fdb8d45a60004c4a590e7808564be1e90e299bb  ./tools/verify_source.py

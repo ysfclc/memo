@@ -225,6 +225,7 @@ object MemoWorkspaceAgentTools {
             try {
                 val page = browser.navigateForAgent(envelope.destination)
                 val evidence = EvidenceRecord(
+                    taskId = conversationId,
                     title = "Approved browser destination",
                     sourceUrl = page.url,
                     kind = "BROWSER_APPROVED_NAVIGATION",

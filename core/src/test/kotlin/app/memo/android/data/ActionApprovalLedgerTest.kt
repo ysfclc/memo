@@ -73,6 +73,27 @@ class ActionApprovalLedgerTest {
         assertTrue(ActionApprovalLedger.verifyAuditChain(verified.snapshot.actionAuditEvents))
     }
 
+
+    @Test fun evidenceFromAnotherConversationCannotCompleteApprovedNavigation() {
+        val proposal = proposed()
+        val action = assertNotNullAndReturn(proposal.action)
+        val approved = ActionApprovalLedger.approve(proposal.snapshot, action.id, action.contentHash, now = 1_100L)
+        val started = ActionApprovalLedger.beginExecution(
+            approved.snapshot, action.id, runtime, capability, destination, payload, now = 1_200L
+        )
+        val mismatchedEvidence = started.snapshot.copy(evidence = listOf(EvidenceRecord(
+            id = "foreign-evidence", taskId = "another-conversation", title = "Browser navigation",
+            sourceUrl = destination, kind = "BROWSER_APPROVED_NAVIGATION", content = destination,
+            summary = "Visible navigation was observed."
+        )))
+        val rejected = ActionApprovalLedger.completeVerified(
+            mismatchedEvidence, action.id, "evidence:foreign-evidence", now = 1_300L
+        )
+        assertTrue(rejected.accepted)
+        assertEquals("NEEDS_REVIEW", rejected.action?.status)
+        assertFalse(rejected.action?.status == "COMPLETED")
+    }
+
     @Test fun changedPayloadOrDestinationCannotReuseApproval() {
         val proposal = proposed()
         val action = assertNotNullAndReturn(proposal.action)
