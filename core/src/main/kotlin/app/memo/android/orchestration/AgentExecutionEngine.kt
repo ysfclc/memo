@@ -205,6 +205,7 @@ class AgentExecutionEngine(
         var modelCalls = 0
         var toolCalls = 0
         var successfulToolCalls = 0
+        var preModelOpenedDestination = ""
         // A started write is review-only until its verified completion event is durably recorded.
         var writeOutcomeUncertainOnCancellation = false
         var interruptedWriteToolId = ""
@@ -374,7 +375,14 @@ class AgentExecutionEngine(
                                     "app.models" -> "Open Models, refresh the installed model list, and choose a ready local model."
                                     else -> "Open the owning runtime, make it ready, and retry."
                                 }
-                                val message = blockedOutcomeMessage(decision.toolId, reason, nextAction)
+                                val message = if (
+                                    definition.id == "browser.submit_prompt" &&
+                                    preModelOpenedDestination.isNotBlank()
+                                ) {
+                                    "Opened: $preModelOpenedDestination. Not sent: the visible browser page is not ready for the approved prompt. Next action: wait for the page or sign-in composer to become ready in Memo's Browser, then retry."
+                                } else {
+                                    blockedOutcomeMessage(decision.toolId, reason, nextAction)
+                                }
                                 event(AgentExecutionEventType.RUN_BLOCKED, message, toolId = decision.toolId, status = "CAPABILITY_UNAVAILABLE")
                                 return result(AgentRunStatus.BLOCKED, message)
                             }
@@ -571,6 +579,10 @@ class AgentExecutionEngine(
 
 
                         if (toolResult.status == AgentToolStatus.SUCCEEDED) successfulToolCalls++
+                        if (definition.id == "browser.open_proposed_destination" &&
+                            verifiedPostcondition.isNotBlank()) {
+                            preModelOpenedDestination = decision.arguments.optString("url")
+                        }
                         val safeOutput = toolResult.output.take(config.maxObservationChars)
                         val observation = buildString {
                             append("CAPABILITY RESULT: ").append(definition.id)
