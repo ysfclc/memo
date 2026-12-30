@@ -115,6 +115,7 @@ fun ActionApprovalInboxScreen(
                 action.capabilityId == "browser.submit_prompt"
             ActionApprovalCard(
                 action = action,
+                snapshot = snapshot,
                 expanded = expandedId == action.id,
                 liveApproval = liveApproval,
                 agentApproval = action.status == "PENDING" &&
@@ -157,6 +158,7 @@ private fun CountPanel(label: String, count: Int, modifier: Modifier = Modifier)
 @Composable
 private fun ActionApprovalCard(
     action: ActionApprovalRecord,
+    snapshot: AppSnapshot,
     expanded: Boolean,
     liveApproval: Boolean,
     agentApproval: Boolean,
@@ -168,6 +170,8 @@ private fun ActionApprovalCard(
     onReject: () -> Unit,
     onMarkNeedsReview: () -> Unit
 ) {
+    val proof = verifiedActionProof(action, snapshot)
+    val displayStatus = if (action.status == "COMPLETED" && proof == null) "NEEDS_REVIEW" else action.status
     var agentApprovalReviewed by remember(action.id, action.contentHash) { mutableStateOf(false) }
     LaunchedEffect(expanded, action.id, action.contentHash) {
         if (!expanded) agentApprovalReviewed = false
@@ -178,10 +182,10 @@ private fun ActionApprovalCard(
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Text(action.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     Text(action.destination, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text("${statusLabel(action.status)} · ${formatApprovalDate(action.createdAt)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("${statusLabel(displayStatus)} · ${formatApprovalDate(action.createdAt)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                Surface(shape = RoundedCornerShape(100.dp), color = statusContainer(action.status)) {
-                    Text(statusLabel(action.status), modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp), style = MaterialTheme.typography.labelSmall)
+                Surface(shape = RoundedCornerShape(100.dp), color = statusContainer(displayStatus)) {
+                    Text(statusLabel(displayStatus), modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp), style = MaterialTheme.typography.labelSmall)
                 }
             }
             Text(if (expanded) "Exact content" else action.payload.take(260) + if (action.payload.length > 260) "…" else "", style = MaterialTheme.typography.bodySmall, maxLines = if (expanded) Int.MAX_VALUE else 5, overflow = TextOverflow.Ellipsis)
@@ -213,6 +217,13 @@ private fun ActionApprovalCard(
                         Text("${formatApprovalDate(event.at)} · ${event.details}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
+            }
+            if (action.status == "COMPLETED" && proof == null) {
+                Text("The outcome has no matching saved proof. Inspect the destination before taking another action.", style = MaterialTheme.typography.bodySmall)
+                OutlinedButton(onClick = onOpenBrowser, modifier = Modifier.fillMaxWidth()) { Text("Inspect browser") }
+            }
+            if (proof != null) {
+                Text("Verified: ${proof.sourceUrl} · ${proof.title} · ${formatApprovalDate(proof.capturedAt)}", style = MaterialTheme.typography.bodySmall)
             }
             if (action.status == "PENDING") {
                 if (agentApproval) {
@@ -262,3 +273,35 @@ private fun statusContainer(status: String) = when (status) {
 private fun formatApprovalDate(timestamp: Long): String = runCatching {
     SimpleDateFormat("yyyy-MM-dd · HH:mm", Locale.getDefault()).format(Date(timestamp))
 }.getOrDefault("Unknown time")
+
+
+/** Only a persisted, bound browser result can support a completed action label. */
+private fun verifiedActionProof(action: ActionApprovalRecord, snapshot: AppSnapshot): app.memo.android.data.EvidenceRecord? {
+    if (action.status != "COMPLETED" || action.evidenceRef.isBlank() ||
+        action.approvedAt <= 0 || action.startedAt < action.approvedAt ||
+        action.completedAt < action.startedAt || action.approvalHash != action.contentHash ||
+        action.contentHash != app.memo.android.data.ActionApprovalLedger.contentHash(
+            action.runtimeId, action.capabilityId, action.destination, action.payload
+        ) || !app.memo.android.data.ActionApprovalLedger.verifyLedger(snapshot)) return null
+    val evidence = snapshot.evidence.firstOrNull { it.id == action.evidenceRef } ?: return null
+    val meta = runCatching { org.json.JSONObject(evidence.metadata) }.getOrNull() ?: return null
+    if (meta.optString("actionId") != action.id || meta.optString("approvalHash") != action.contentHash ||
+        meta.optString("destination") != action.destination || meta.optString("sourceConversationId") != action.jobId ||
+        meta.optString("runtimeId") != action.runtimeId || meta.optString("capabilityId") != action.capabilityId) return null
+    return when (action.capabilityId) {
+        "browser.open_proposed_destination" -> evidence.takeIf {
+            it.kind == "BROWSER_APPROVED_NAVIGATION" && it.taskId == action.jobId &&
+                it.sourceUrl == action.destination && meta.optString("observedUrl") == it.sourceUrl &&
+                meta.optString("observedTitle").isNotBlank() && meta.optLong("observedAt") >= action.startedAt &&
+                meta.optString("runId").isNotBlank() && meta.optString("callId").isNotBlank() &&
+                action.payload == action.destination
+        }
+        "browser.submit_prompt" -> evidence.takeIf {
+            it.kind == "BROWSER_PROMPT_SUBMISSION" && it.taskId == action.jobId &&
+                it.sourceUrl == action.destination && it.content == action.payload &&
+                meta.optBoolean("submissionVerified") && meta.optString("pageUrlAfter").isNotBlank() &&
+                meta.optString("pageTitleAfter").isNotBlank() && meta.optLong("capturedAt") >= action.startedAt
+        }
+        else -> null
+    }
+}
