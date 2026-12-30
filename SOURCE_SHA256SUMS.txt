@@ -159,7 +159,7 @@ e269d6b46b92c2f78f9cbdc7d7329f0442b442e3ce9d5b6a8d7f58ab6f14a6f9  ./core/src/tes
 aedc3bd3a19380620cc12a3af98aebaa26184254303301fe6f2b8a12dda01823  ./core/src/test/kotlin/app/memo/android/data/WorkGraphExecutionJournalTest.kt
 55aca1a9953f490b7785abc038c62f05a65cac446630f9e1756cb706c50c5f2e  ./core/src/test/kotlin/app/memo/android/data/WorkspaceSchemaV3Test.kt
 c0fa0eb249637d2f86744d349bfd45fadff5fda0c49578659a95dbd0a01c5a1d  ./core/src/test/kotlin/app/memo/android/orchestration/AgentCapabilityRegistryTest.kt
-250d8ece9f64a195cbbcc1f0085aea53ae51d269a3c632c1e3bf7362ebe4db07  ./core/src/test/kotlin/app/memo/android/orchestration/AgentExecutionEngineTest.kt
+eea33ef611aa521140efc605a9fff91ba6780f39d1e0ea9f55a71ecbd553ee87  ./core/src/test/kotlin/app/memo/android/orchestration/AgentExecutionEngineTest.kt
 b61d5aab55081638cd454883265bf73bcd0bf2939565ba4a914111025c41a1ff  ./core/src/test/kotlin/app/memo/android/orchestration/CapabilityCompilerTest.kt
 d28235ee1c82efda83a1ca7fabac75bd727a58b3685c4e561f4bcd3c62d5da86  ./core/src/test/kotlin/app/memo/android/orchestration/WorkGraphBudgetPolicyTest.kt
 f2ebf2f543434a7858cb9ee8fc2138214356a485b0e4da0aa0a4262b619026cb  ./core/src/test/kotlin/app/memo/android/orchestration/WorkGraphExecutorTest.kt

@@ -968,6 +968,7 @@ class AgentExecutionEngineTest {
                 invocation: AgentToolInvocation,
                 grant: AgentApprovalGrant
             ): AgentToolResult {
+                assertFalse(arguments.toString().contains("PRIVATE_CONTEXT_SENTINEL"))
                 if (isOpen) {
                     assertEquals(destination, arguments.getString("url"))
                     opened++
@@ -1005,6 +1006,7 @@ class AgentExecutionEngineTest {
             preModelRoute = { route }
         ).execute(
             "Can you chat with ChatGPT about the meaning of life?",
+            conversationContext = "PRIVATE_CONTEXT_SENTINEL",
             onApprovalRequired = { request ->
                 approvals += request.envelope
                 AgentApprovalGrant("approved-${request.envelope.capabilityId}", "hash-${request.envelope.capabilityId}")
