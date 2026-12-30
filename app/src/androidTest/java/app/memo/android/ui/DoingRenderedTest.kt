@@ -39,6 +39,42 @@ class DoingRenderedTest {
         bitmap.recycle()
     }
 
+    @Test fun nowEmptyThreadAndKeyboard() {
+        val application = rule.activity.application
+        val vm = app.memo.android.data.MemoWorkspaceViewModel(application)
+        val runtime = app.memo.android.ai.AiRuntimeViewModel(application)
+        lateinit var browser: app.memo.android.browser.BrowserSession
+        rule.runOnUiThread { browser = app.memo.android.browser.BrowserSession(rule.activity, { _, _ -> }, {}) }
+        val host = app.memo.android.ai.MemoExecutionHost(vm, runtime, browser)
+        val conversation = ConversationRecord(id = "thread", title = "A continuing thought",
+            messages = listOf(ChatMessageRecord(role = "USER", content = "A question")))
+        fun showNow(snapshot: AppSnapshot, selected: String?) {
+            rule.runOnUiThread {
+                rule.activity.setContentView(ComposeView(rule.activity).apply {
+                    setContent {
+                        MemoTheme(themeMode = "DARK") {
+                            ChatsWorkspaceScreen(snapshot = snapshot, runtime = runtime,
+                                runtimeState = app.memo.android.ai.ModelRuntimeUiState(), viewModel = vm,
+                                browser = browser, executionHost = host, selectedConversationId = selected,
+                                onSelectConversation = {}, onOpenModels = {}, onOpenWork = {}, onOpenCouncil = {},
+                                onOpenBrowser = {}, onOpenApprovals = {}, onStartConversation = { false }, onShowMessage = {})
+                        }
+                    }
+                })
+            }
+            rule.waitForIdle()
+        }
+        showNow(AppSnapshot(), null)
+        rule.onNodeWithText("Start with Memo").assertExists()
+        capture("now-empty")
+        rule.onNodeWithText("What do you want Memo to help you accomplish?").performClick()
+        rule.waitForIdle()
+        capture("now-keyboard")
+        showNow(AppSnapshot(conversations = listOf(conversation)), conversation.id)
+        rule.onNodeWithText("A continuing thought").assertExists()
+        capture("now-thread")
+    }
+
     @Test fun memoryEmptyAndPopulated() {
         fun showMemory(snapshot: AppSnapshot) {
             rule.runOnUiThread {
