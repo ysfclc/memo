@@ -55,8 +55,14 @@ class WorkspaceBenchmark {
     @Test fun talkSearch() = journey("talkSearch") {
         val search = device.wait(Until.findObject(By.text("Search conversations and messages")), 5000)
             ?: error("Talk search not found")
-        search.click()
-        search.text = "Synthetic"
+        // Focusing the field can recompose it and invalidate the UiObject2.
+        val bounds = search.visibleBounds
+        check(device.click(bounds.centerX(), bounds.centerY())) { "Could not focus search" }
+        device.waitForIdle()
+        val focused = device.wait(Until.findObject(By.text("Search conversations and messages").focused(true)), 5000)
+            ?: device.wait(Until.findObject(By.focused(true)), 5000)
+            ?: error("Search field did not receive focus")
+        focused.text = "Synthetic"
         device.waitForIdle()
     }
     @Test fun workOpenScroll() = journey("workOpenScroll") {
