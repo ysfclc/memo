@@ -80,11 +80,23 @@ class BrowserActionRequestRouterTest {
         ) as AgentPreModelRoute.ToolCalls
         assertEquals("https://example.org/research", JSONObject(route.calls.first().argumentsJson).getString("url"))
 
+        val bareDomain = BrowserActionRequestRouter.resolve(
+            "Visit example.org/research",
+            BrowserModelProviders.all
+        ) as AgentPreModelRoute.ToolCalls
+        assertEquals("https://example.org/research", JSONObject(bareDomain.calls.first().argumentsJson).getString("url"))
+
         val blocked = BrowserActionRequestRouter.resolve(
             "Open http://example.org",
             BrowserModelProviders.all
         )
-        assertTrue(blocked == null || blocked is AgentPreModelRoute.Blocked)
+        assertTrue(blocked is AgentPreModelRoute.Blocked)
         assertFalse(blocked is AgentPreModelRoute.ToolCalls)
+
+        val ambiguous = BrowserActionRequestRouter.resolve(
+            "Open https://example.org and https://example.net",
+            BrowserModelProviders.all
+        )
+        assertTrue(ambiguous is AgentPreModelRoute.Blocked)
     }
 }
