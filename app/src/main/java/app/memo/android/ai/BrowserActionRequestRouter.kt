@@ -20,6 +20,12 @@ internal object BrowserActionRequestRouter {
         val request = goal.trim()
         if (request.isBlank() || !actionVerb.containsMatchIn(request)) return null
 
+        // Mentions and past events are not instructions to act.
+        val affirmative = Regex(
+            """(?i)^(?:(?:can|could|would|will)\s+you\s+|please\s+)?(?:visit|open|go\s+to|chat\s+with|talk\s+to|ask|message|use|otwórz|porozmawiaj\s+z|zapytaj)\b|^[\p{L}\p{N}]+(?:'ye|'ya|'e|'a)\s+.+?\s+sor\b|^[\p{L}\p{N}]+\s+ile\s+(?:konuş|sohbet\s+et)\b"""
+        ).containsMatchIn(request)
+        if (!affirmative) return null
+
         val suppliedUrls = Regex("""[a-z][a-z0-9+.-]*://[^\s<>"']+""", RegexOption.IGNORE_CASE)
             .findAll(request).map { it.value.trimEnd('.', ',', ';', ':', '!', '?', ')', ']') }.toList()
         if (suppliedUrls.size > 1) {
@@ -65,7 +71,11 @@ internal object BrowserActionRequestRouter {
                 "The request names more than one supported browser service, so the destination is ambiguous.",
                 "Name one destination and retry."
             )
-            else -> return null
+            else -> return AgentPreModelRoute.Blocked(
+                "browser.open_proposed_destination",
+                "I don't know which website you mean.",
+                "Paste its address and I'll open it."
+            )
         }
 
         val prompt = extractPrompt(request, providerMatches.singleOrNull())
