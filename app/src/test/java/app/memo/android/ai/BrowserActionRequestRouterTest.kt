@@ -43,6 +43,12 @@ class BrowserActionRequestRouterTest {
             assertEquals(providerId, BrowserModelProviders.all.single { it.id == providerId }.id)
             assertEquals(BrowserModelProviders.get(providerId)!!.startUrl, url)
         }
+
+        val directAsk = BrowserActionRequestRouter.resolve(
+            "Ask ChatGPT what is the meaning of life?",
+            BrowserModelProviders.all
+        ) as AgentPreModelRoute.ToolCalls
+        assertEquals("what is the meaning of life?", JSONObject(directAsk.calls[1].argumentsJson).getString("prompt"))
     }
 
     @Test
