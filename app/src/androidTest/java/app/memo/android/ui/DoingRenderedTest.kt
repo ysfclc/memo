@@ -31,7 +31,15 @@ class DoingRenderedTest {
         rule.waitForIdle()
     }
 
+    private fun assertVisibleDictionary() {
+        for (word in listOf("Work graph", "Capability", "Execution", "MEMO / CONTROL",
+            "Graf pracy", "Zdolność", "Wykonanie", "İş grafiği", "Yetenek", "Yürütme")) {
+            rule.onNodeWithText(word, substring = true, ignoreCase = true).assertDoesNotExist()
+        }
+    }
+
     private fun capture(name: String) {
+        assertVisibleDictionary()
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val bitmap = requireNotNull(instrumentation.uiAutomation.takeScreenshot())
         val dir = File(instrumentation.targetContext.getExternalFilesDir(null), "d016-rendered")
@@ -96,6 +104,7 @@ class DoingRenderedTest {
                 })
             }
             rule.waitForIdle()
+            assertVisibleDictionary()
             rule.onNodeWithText(MemoLocalization.translate("Memory", language)).assertExists()
             rule.onNodeWithText(MemoLocalization.translate("No saved items yet", language)).assertExists()
             for (word in listOf("Work graph", "Capability", "Execution", "MEMO / CONTROL", "Graf pracy", "İş grafiği")) {
