@@ -63,7 +63,7 @@ object AgentRunContinuationPolicy {
         ) {
             return AgentRunContinuationAssessment(
                 allowed = false,
-                reason = "A capability may have started without a verified completion. Inspect its destination before continuing."
+                reason = "An action may have started without a confirmed result. Inspect its destination before continuing."
             )
         }
         return AgentRunContinuationAssessment(

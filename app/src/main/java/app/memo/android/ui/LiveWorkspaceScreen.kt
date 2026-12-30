@@ -97,6 +97,18 @@ fun LiveWorkspaceScreen(
                 }
             }
         }
+        items(recentAgentRuns.filter { it.status == "NEEDS_REVIEW" }, key = { "run-" + it.id }) { run ->
+            val continuation = AgentRunContinuationPolicy.assess(run)
+            MemoPanel {
+                Text(run.goal, style = MaterialTheme.typography.titleMedium)
+                Text(continuation.reason, style = MaterialTheme.typography.bodyMedium)
+                if (continuation.allowed) {
+                    OutlinedButton(onClick = { onContinueRun(run) }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+                        Text("Continue in Talk")
+                    }
+                }
+            }
+        }
         items(activeJobs, key = { "job-" + it.id }) { job ->
             MemoPanel {
                 Text(job.title, style = MaterialTheme.typography.titleMedium)
