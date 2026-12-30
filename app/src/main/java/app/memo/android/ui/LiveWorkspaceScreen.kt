@@ -93,7 +93,9 @@ fun LiveWorkspaceScreen(
                         Text(proof.sourceUrl, style = MaterialTheme.typography.bodySmall)
                         Text(formatLiveTime(proof.capturedAt), style = MaterialTheme.typography.labelSmall)
                     }
-                    TextButton(onClick = onOpenApprovals) { Text("Review action") }
+                    if (proof == null) {
+                        TextButton(onClick = onOpenApprovals) { Text("Review action") }
+                    }
                 }
             }
         }
