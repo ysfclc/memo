@@ -120,12 +120,28 @@ jobs:
           adb devices -l
 
           echo 'Run D-016 Doing semantic checks at two viewport sizes.'
+          adb shell settings put secure show_ime_with_hard_keyboard 1
           adb shell wm density 160
           for size in 360x800 390x844; do
             adb shell wm size "$size"
+            adb shell rm -rf /sdcard/Android/data/app.memo.android/files/d016-rendered
+            sleep 2
             gradle --no-daemon :app:connectedReleaseAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=app.memo.android.ui.DoingRenderedTest
             mkdir -p "d016-rendered/$size"
             adb pull /sdcard/Android/data/app.memo.android/files/d016-rendered/. "d016-rendered/$size/"
+            python3 - "$size" <<'PY'
+          import pathlib, struct, sys
+          size = sys.argv[1]
+          expected = tuple(map(int, size.split("x")))
+          names = ("now-empty", "now-thread", "now-keyboard", "memory-empty", "memory-populated",
+                   "doing-approval", "doing-stuck", "doing-done", "make-empty", "make-draft")
+          for name in names:
+              path = pathlib.Path("d016-rendered") / size / (name + ".png")
+              data = path.read_bytes()
+              if data[:8] != b"\x89PNG\r\n\x1a\n" or struct.unpack(">II", data[16:24]) != expected:
+                  raise SystemExit(f"Wrong screenshot dimensions or format: {path}")
+          print(f"PASS: ten screenshots at {size}")
+          PY
           done
           adb shell wm size reset
           adb shell wm density reset
