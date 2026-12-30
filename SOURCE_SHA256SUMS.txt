@@ -10,7 +10,7 @@ e174d8879b87bbd959385f12f13bcfab21b09ede50b0633647a18ff980ae32aa  ./.github/work
 35d51b623486a63a825aeffa712fe00e73c069ff4db4cb783affe14783203641  ./.gitignore
 9e90374820273fbe8dae31941a1f964ca83fd5584fd9e7a1196fdef06d95a782  ./AGENTS.md
 ff7fc74495584a0cef527932aa39870c5ac40c186cc9a3a91d5dd915d465fe47  ./BUILD.md
-e06b4917cd06b15cd71c6b7925add69a83c152b31fa724b2ff13929911498893  ./BUILD_STATUS.md
+0ac925faac0c037c01dff12a3f8b088ef63bffa1af7595bc0d03ee1cd4662bfb  ./BUILD_STATUS.md
 1ae90a5ae93a4e3097362950e52e944386eaf89c1be4803a51f506afc8c38555  ./CHANGELOG.md
 21badff8547f655e9d6e121bdb39666b3e65527177a0b9db7d6e1a5b4c66fc38  ./CONTRIBUTING.md
 2aee5ab8aa8c837fab1d8597ae6d13bc61d2dffb0ac2ad8a969c397a8aace1f3  ./DEVELOPMENT_GOVERNANCE.md
@@ -39,6 +39,7 @@ b73c1a784978160e930b8829a943976216b20d481a22981a04bd82f6f451241d  ./app/src/andr
 a5e79842ebe67ebc05c611b64e1a48a8a7e18f96dbd86bdaf40227dc68ba7413  ./app/src/main/AndroidManifest.xml
 c8ebea8075c5d288e39435d6404bd012f4236cdd011d90137b32d1a45b92c3d8  ./app/src/main/java/app/memo/android/MainActivity.kt
 d1cfd901f19e8f4fadc7a6c726110b380e93f959788504b39f15433dd375c556  ./app/src/main/java/app/memo/android/ai/AiRuntimeViewModel.kt
+73761ea8505729a70dc35a9dad53e5426def07d85a89a26eebd02701c41ff783  ./app/src/main/java/app/memo/android/ai/BrowserActionRequestRouter.kt
 a330e300b15c7d2166d057836ebe2bee26cedfdaea45f30fb33a186bd75cad1f  ./app/src/main/java/app/memo/android/ai/LocalModelRunner.kt
 b3205da1a0f27e72852b007b2d3352eb1495b5bbd89cdb712b342fa75948d374  ./app/src/main/java/app/memo/android/ai/MemoExecutionHost.kt
 088813c485b44cda2b5d5dd9132ecf0be9ef905cad9dd73f5b657278ee452dfe  ./app/src/main/java/app/memo/android/ai/MemoWorkGraphExecution.kt
@@ -94,6 +95,7 @@ f9a0a9f8e8c6ca249b255ce1f9f9f658ad297ce4b59f920976687a995035c9d3  ./app/src/main
 e4926a3e06cfe3df0f92d657d0b193d12c75856dcc1192d731bb0ee344d36ff7  ./app/src/main/res/values/styles.xml
 7dd1174c75e4afdbc5cd772d95a43f5638d3ebb7c6d870cd8871fbe874000f8f  ./app/src/main/res/xml/accessibility_service_config.xml
 5ad57e493e75dc52057329d72cfb3c00c0e03e9a2c380c8ba3671d4fdd25cd99  ./app/src/main/res/xml/data_extraction_rules.xml
+42078be29a44ccaea97c0611829d028b0bf2cabfb44fd13c7c6fc8247a132271  ./app/src/test/java/app/memo/android/ai/BrowserActionRequestRouterTest.kt
 adddd48e8ca2f57537048ddf442513b8f1bfa17363b1ce4b6d488f328beafdb0  ./app/src/test/java/app/memo/android/ai/MemoWorkspaceAgentToolsTest.kt
 906f413fbbd6bb47a36c7c71565c1f43f3e90662d32c37a67854871dc0d0c495  ./app/src/test/java/app/memo/android/ai/ModelCatalogTest.kt
 e284410e3432e3897bd3185abf06cc9f12e2dfc2ec8627782f0c7723aedd7309  ./app/src/test/java/app/memo/android/browser/BrowserPromptSubmissionSafetyTest.kt
@@ -313,5 +315,3 @@ a1453a88e5bc19e7b20a521b56d36acbaec90fc742b79fb49fca11b7ddda73af  ./remote-runne
 2ce9a2c82995130affa71c6759aafc78c55ac2e3ebab9d759d9eb14f479e5d65  ./settings.gradle
 af82b8e9bc8cc7166cefb8f5b282aeb7bec2d7dd6db9fbf72d565502953bc642  ./tools/ci/circleci-android.sh
 067b55935f63cd332c5b58934fdb8d45a60004c4a590e7808564be1e90e299bb  ./tools/verify_source.py
-73761ea8505729a70dc35a9dad53e5426def07d85a89a26eebd02701c41ff783  ./app/src/main/java/app/memo/android/ai/BrowserActionRequestRouter.kt
-42078be29a44ccaea97c0611829d028b0bf2cabfb44fd13c7c6fc8247a132271  ./app/src/test/java/app/memo/android/ai/BrowserActionRequestRouterTest.kt
