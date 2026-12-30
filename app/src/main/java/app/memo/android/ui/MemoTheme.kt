@@ -1,6 +1,7 @@
 package app.memo.android.ui
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
@@ -210,5 +211,12 @@ fun MemoTheme(themeMode: String = "SYSTEM", content: @Composable () -> Unit) {
         "LIGHT" -> false
         else -> isSystemInDarkTheme()
     }
-    MaterialTheme(colorScheme = MemoTokens.colors(dark), typography = MemoTokens.typography, shapes = MemoTokens.shapes, content = content)
+    MaterialTheme(colorScheme = MemoTokens.colors(dark), typography = MemoTokens.typography, shapes = MemoTokens.shapes) {
+        androidx.compose.material3.Surface(
+            modifier = androidx.compose.ui.Modifier.fillMaxSize(),
+            color = MaterialTheme.colorScheme.background,
+            contentColor = MaterialTheme.colorScheme.onBackground,
+            content = content
+        )
+    }
 }
