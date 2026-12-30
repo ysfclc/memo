@@ -39,6 +39,26 @@ class DoingRenderedTest {
         bitmap.recycle()
     }
 
+    @Test fun memoryEmptyAndPopulated() {
+        fun showMemory(snapshot: AppSnapshot) {
+            rule.runOnUiThread {
+                rule.activity.setContentView(ComposeView(rule.activity).apply {
+                    setContent { MemoTheme(themeMode = "DARK") { MemoryWorkspaceScreen(snapshot, {}, {}) } }
+                })
+            }
+            rule.waitForIdle()
+        }
+        showMemory(AppSnapshot())
+        rule.onNodeWithText("No saved items yet").assertExists()
+        capture("memory-empty")
+        val item = EvidenceRecord(id = "saved", title = "A saved note", sourceUrl = "",
+            kind = "NOTE", content = "A note", summary = "A note", capturedAt = 1000)
+        showMemory(AppSnapshot(evidence = listOf(item)))
+        rule.onNodeWithText("A saved note").assertExists()
+        rule.onNodeWithText("Open saved item").assertExists()
+        capture("memory-populated")
+    }
+
     @Test fun makeEmptyAndDraft() {
         val vm = app.memo.android.data.MemoWorkspaceViewModel(rule.activity.application)
         rule.runOnUiThread {
