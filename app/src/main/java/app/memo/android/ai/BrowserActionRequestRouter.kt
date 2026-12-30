@@ -93,6 +93,7 @@ internal object BrowserActionRequestRouter {
     private fun extractPrompt(request: String, provider: BrowserModelProvider?): String? {
         val patterns = listOf(
             Regex("""(?i)\b(?:about|regarding|on the topic of|to discuss)\s+(.+?)[?.!]*$"""),
+            Regex("""(?i)\bile\s+(?:konuş|sohbet\s+et)[, ]+(.+?)\s+(?:hakkında|konusunda)[?.!]*$"""),
             Regex("""(?i)\b(?:hakkında|konusunda)\s+(.+?)[?.!]*$"""),
             Regex("""(?i)(?:'ye|'ya|'e|'a)\s+(.+?)\s+sor[?.!]*$"""),
             Regex("""(?i)\b(?:o|na temat)\s+(.+?)[?.!]*$"""),
