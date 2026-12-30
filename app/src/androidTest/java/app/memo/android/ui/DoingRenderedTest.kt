@@ -1,6 +1,7 @@
 package app.memo.android.ui
 
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -73,6 +74,26 @@ class DoingRenderedTest {
         showNow(AppSnapshot(conversations = listOf(conversation)), conversation.id)
         rule.onNodeWithText("A continuing thought").assertExists()
         capture("now-thread")
+    }
+
+    @Test fun localizedLandingVocabulary() {
+        for (language in listOf("EN", "PL", "TR")) {
+            rule.runOnUiThread {
+                rule.activity.setContentView(ComposeView(rule.activity).apply {
+                    setContent {
+                        CompositionLocalProvider(LocalMemoLanguage provides language) {
+                            MemoTheme(themeMode = "DARK") { MemoryWorkspaceScreen(AppSnapshot(), {}, {}) }
+                        }
+                    }
+                })
+            }
+            rule.waitForIdle()
+            rule.onNodeWithText(MemoLocalization.translate("Memory", language)).assertExists()
+            rule.onNodeWithText(MemoLocalization.translate("No saved items yet", language)).assertExists()
+            for (word in listOf("Work graph", "Capability", "Execution", "MEMO / CONTROL", "Graf pracy", "İş grafiği")) {
+                rule.onNodeWithText(word, substring = true, ignoreCase = true).assertDoesNotExist()
+            }
+        }
     }
 
     @Test fun memoryEmptyAndPopulated() {
