@@ -69,6 +69,33 @@ fun LiveWorkspaceScreen(
                 description = "See what needs you and what is in progress."
             )
         }
+        val actionGroups = listOf(
+            "Needs you" to snapshot.actionApprovals.filter { it.status == "PENDING" },
+            "Doing" to snapshot.actionApprovals.filter { it.status in setOf("APPROVED", "IN_PROGRESS") },
+            "Done with proof" to snapshot.actionApprovals.filter { verifiedActionProof(it, snapshot) != null },
+            "Stuck" to snapshot.actionApprovals.filter {
+                it.status in setOf("NEEDS_REVIEW", "FAILED") ||
+                    (it.status == "COMPLETED" && verifiedActionProof(it, snapshot) == null)
+            },
+            "Parked" to snapshot.actionApprovals.filter { it.status in setOf("REJECTED", "EXPIRED", "CANCELLED", "INVALIDATED") }
+        )
+        actionGroups.forEach { (label, actions) ->
+            item {
+                MemoSectionHeading(label, supporting = "${actions.size}")
+            }
+            items(actions, key = { "action-group-${it.id}" }) { action ->
+                MemoPanel {
+                    Text(action.title, style = MaterialTheme.typography.titleMedium)
+                    Text(action.destination, style = MaterialTheme.typography.bodySmall)
+                    val proof = verifiedActionProof(action, snapshot)
+                    if (proof != null) {
+                        Text(proof.sourceUrl, style = MaterialTheme.typography.bodySmall)
+                        Text(formatLiveTime(proof.capturedAt), style = MaterialTheme.typography.labelSmall)
+                    }
+                    TextButton(onClick = onOpenApprovals) { Text("Review action") }
+                }
+            }
+        }
         item {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = onOpenBrowser, modifier = Modifier.weight(1f).height(MemoTokens.Spacing.minimumTouch)) { Text("Browser session") }

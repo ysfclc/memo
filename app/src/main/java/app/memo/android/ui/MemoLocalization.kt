@@ -28,6 +28,10 @@ object MemoLocalization {
     )
 
     private val translations: Map<String, Pair<String, String>> = mapOf(
+        "Done with proof" to ("Zakończone z dowodem" to "Kanıtla tamamlandı"),
+        "Stuck" to ("Zablokowane" to "Takıldı"),
+        "Parked" to ("Odłożone" to "Ertelendi"),
+        "Review action" to ("Sprawdź działanie" to "İşlemi incele"),
         "Find archived items" to ("Szukaj w archiwum" to "Arşivde ara"),
         "Find saved items" to ("Szukaj zapisanych elementów" to "Kayıtlı öğelerde ara"),
         "No saved items yet" to ("Brak zapisanych elementów" to "Henüz kayıtlı öğe yok"),
