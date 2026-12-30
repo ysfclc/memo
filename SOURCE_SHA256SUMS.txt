@@ -40,7 +40,7 @@ a5e79842ebe67ebc05c611b64e1a48a8a7e18f96dbd86bdaf40227dc68ba7413  ./app/src/main
 c8ebea8075c5d288e39435d6404bd012f4236cdd011d90137b32d1a45b92c3d8  ./app/src/main/java/app/memo/android/MainActivity.kt
 d1cfd901f19e8f4fadc7a6c726110b380e93f959788504b39f15433dd375c556  ./app/src/main/java/app/memo/android/ai/AiRuntimeViewModel.kt
 a330e300b15c7d2166d057836ebe2bee26cedfdaea45f30fb33a186bd75cad1f  ./app/src/main/java/app/memo/android/ai/LocalModelRunner.kt
-2c184792d0a0e2c9174b379cfd138b12418672b9c9ecaee84d29af608c659485  ./app/src/main/java/app/memo/android/ai/MemoExecutionHost.kt
+59cff9e6b9c4c228851b438f8e065bfdc0527cb5767a0a104296446d54561e16  ./app/src/main/java/app/memo/android/ai/MemoExecutionHost.kt
 088813c485b44cda2b5d5dd9132ecf0be9ef905cad9dd73f5b657278ee452dfe  ./app/src/main/java/app/memo/android/ai/MemoWorkGraphExecution.kt
 5523e8ef84598badd9b64f468933221203fc751edc24efb9be9890eb2e340c66  ./app/src/main/java/app/memo/android/ai/MemoWorkspaceAgentTools.kt
 22c9f3b3fcb065ea21f130ef2a1e26de990fdc7750f9e7b85dfa44dac27f8898  ./app/src/main/java/app/memo/android/ai/ModelCatalog.kt
@@ -317,3 +317,5 @@ aa6ae4711417ffc1409010ecf0a4c1c4ee3e41cfa1ce482c3b79dd046fec0a12  ./app/src/main
 ebfe92b2040587762b0ea8d5dae8dbb2588e9d7a67767cb2a2ec7014ea4b99a8  ./app/src/test/java/app/memo/android/ai/BrowserActionRequestRouterTest.kt
 7e397f9b83250d7337d6c80df75f22859efd6a0d8dddd4bf8bc721fb7b5fe116  ./app/src/test/java/app/memo/android/ui/ActionProofTest.kt
 b0a6982c0e3fcc711142f085f9f4c3afaee5be34eaea147d9a49ed82cfa575ca  ./app/src/main/java/app/memo/android/ui/MakeWorkspaceScreen.kt
+
+cad86a67a6e672415586cc9ebb01a33ae909a34d388d62f9eaf2e05dad8043f4  ./app/src/test/java/app/memo/android/ai/BrowserContextIsolationTest.kt

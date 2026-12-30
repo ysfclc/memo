@@ -8,6 +8,7 @@ import app.memo.android.orchestration.AgentExecutionConfig
 import app.memo.android.orchestration.AgentExecutionEngine
 import app.memo.android.orchestration.AgentExecutionEvent
 import app.memo.android.orchestration.AgentExecutionResult
+import app.memo.android.orchestration.AgentPreModelRoute
 import app.memo.android.orchestration.AgentModelProvider
 import app.memo.android.orchestration.WorkflowCapabilityRef
 import app.memo.android.orchestration.WorkGraphBudgetPolicy
@@ -38,6 +39,20 @@ data class MemoExecutionRequest(
     val profile: MemoExecutionProfile
 )
 
+/** A deterministic browser request must not inherit private workspace context. */
+internal fun isolateBrowserRequest(request: MemoExecutionRequest): Pair<MemoExecutionRequest, AgentPreModelRoute?> {
+    val route = if (request.profile is MemoExecutionProfile.Talk)
+        BrowserActionRequestRouter.resolve(request.goal, BrowserModelProviders.all) else null
+    if (route == null) return request to null
+    val profile = request.profile as MemoExecutionProfile.Talk
+    return request.copy(
+        conversationContext = "",
+        contextCandidates = emptyList(),
+        sourceExcerpt = request.goal,
+        profile = profile.copy(includeWorkspaceSearch = false, includeBrowserPageContent = false)
+    ) to route
+}
+
 /**
  * One application-owned composition boundary for every Talk/Work model-directed run.
  * It creates the shared engine, resolves real adapters and durably journals every event.
@@ -60,15 +75,16 @@ class MemoExecutionHost(
         }
         require(request.selectedModelId.isNotBlank()) { "Select an available intelligence provider before execution." }
 
-        val (tools, config, allowRemote) = when (val profile = request.profile) {
+        val (safeRequest, browserRoute) = isolateBrowserRequest(request)
+        val (tools, config, allowRemote) = when (val profile = safeRequest.profile) {
             is MemoExecutionProfile.Talk -> Triple(
                 MemoWorkspaceAgentTools.build(
                     viewModel = viewModel,
-                    contextCandidates = request.contextCandidates,
+                    contextCandidates = safeRequest.contextCandidates,
                     includeWorkspaceSearch = profile.includeWorkspaceSearch,
                     sourceConversationId = request.conversationId,
                     sourceMessageId = request.sourceMessageId,
-                    sourceExcerpt = request.sourceExcerpt,
+                    sourceExcerpt = safeRequest.sourceExcerpt,
                     browser = browser,
                     includeBrowserPageContent = profile.includeBrowserPageContent
                 ),
@@ -82,10 +98,10 @@ class MemoExecutionHost(
                 Triple(
                     MemoWorkspaceAgentTools.buildWorkStep(
                         viewModel = viewModel,
-                        contextCandidates = request.contextCandidates,
+                        contextCandidates = safeRequest.contextCandidates,
                         sourceConversationId = request.conversationId,
                         sourceMessageId = request.sourceMessageId,
-                        sourceExcerpt = request.sourceExcerpt,
+                        sourceExcerpt = safeRequest.sourceExcerpt,
                         toolCapabilities = profile.toolCapabilities,
                         browser = browser
                     ),
@@ -101,9 +117,6 @@ class MemoExecutionHost(
             }
         }
 
-        val browserRoute = if (request.profile is MemoExecutionProfile.Talk) {
-            BrowserActionRequestRouter.resolve(request.goal, BrowserModelProviders.all)
-        } else null
         val engine = AgentExecutionEngine(
             model = AgentModelProvider { systemPrompt, agentPrompt ->
                 runtime.generateAgentTurn(
@@ -120,7 +133,7 @@ class MemoExecutionHost(
         return engine.executeWithRunId(
             executionRunId = request.runId,
             goal = request.goal,
-            conversationContext = if (browserRoute != null) "" else request.conversationContext,
+            conversationContext = safeRequest.conversationContext,
             onApprovalRequired = { approval -> viewModel.awaitAgentApproval(request.conversationId, approval) },
             onEvent = { event ->
                 viewModel.updateAgentExecutionStage(event.summary)

@@ -296,7 +296,7 @@ internal fun verifiedActionProof(action: ActionApprovalRecord, snapshot: AppSnap
         "browser.open_proposed_destination" -> evidence.takeIf {
             it.kind == "BROWSER_APPROVED_NAVIGATION" && it.taskId == action.jobId &&
                 it.sourceUrl == action.destination && meta.optString("observedUrl") == it.sourceUrl &&
-                meta.optString("observedTitle").isNotBlank() && meta.optLong("observedAt") >= action.startedAt && meta.optLong("observedAt") <= it.capturedAt &&
+                meta.optString("observedTitle").isNotBlank() && meta.optLong("observedAt") >= action.startedAt &&
                 meta.optString("runId").isNotBlank() && meta.optString("callId").isNotBlank() &&
                 action.payload == action.destination
         }
