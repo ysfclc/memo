@@ -20,7 +20,7 @@ internal object BrowserActionRequestRouter {
         val request = goal.trim()
         if (request.isBlank() || !actionVerb.containsMatchIn(request)) return null
 
-        val suppliedUrls = Regex("""https?://[^\s<>"']+""", RegexOption.IGNORE_CASE)
+        val suppliedUrls = Regex("""[a-z][a-z0-9+.-]*://[^\s<>"']+""", RegexOption.IGNORE_CASE)
             .findAll(request).map { it.value.trimEnd('.', ',', ';', ':', '!', '?', ')', ']') }.toList()
         if (suppliedUrls.size > 1) {
             return AgentPreModelRoute.Blocked(
