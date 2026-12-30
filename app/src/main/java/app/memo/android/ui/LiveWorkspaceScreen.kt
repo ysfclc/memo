@@ -119,6 +119,7 @@ fun LiveWorkspaceScreen(
             item { Text("Nothing needs your attention right now.", style = MaterialTheme.typography.bodyMedium) }
         }
 
+    }
 }
 
 

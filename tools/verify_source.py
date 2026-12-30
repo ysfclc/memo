@@ -231,7 +231,7 @@ for marker in (
 for marker in ("engine.executeWithRunId(", "viewModel.appendAgentEventDurably("):
     if marker not in execution_host:
         fail(f"The app-owned execution host is not bound to the durable run journal: {marker}")
-for marker in ("Memo executions", "AgentRunSummary(", "run.recoveryReason", "Open conversation", "FINALIZING", "Saving result"):
+for marker in ("Needs you", "Doing", "Done with proof", "Stuck", "Parked", "verifiedActionProof("):
     if marker not in live_screen:
         fail(f"Live does not expose persisted Memo run state: {marker}")
 for marker in ("eventsRecordApprovalToolAndTerminalLifecycle", "rejectedOrUncertainToolOutcomesRequireReview", "eventsFromAnotherRunAreRejected"):
