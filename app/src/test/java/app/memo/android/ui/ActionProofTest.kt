@@ -63,4 +63,18 @@ class ActionProofTest {
         assertNull(verifiedActionProof(a.copy(status = "APPROVED"), s))
         assertNull(verifiedActionProof(a.copy(status = "IN_PROGRESS"), s))
     }
+
+    @Test fun uncertainOutcomeDoesNotRetry() {
+        val proposal = ActionApprovalLedger.propose(AppSnapshot(), "conversation", "agent-run:run:call",
+            runtime, capability, url, "Open", url, now = 1000)
+        val a = requireNotNull(proposal.action)
+        val approved = ActionApprovalLedger.approve(proposal.snapshot, a.id, a.contentHash, now = 1100)
+        val started = ActionApprovalLedger.beginExecution(approved.snapshot, a.id, runtime, capability, url, url, now = 1200)
+        assertTrue(started.accepted)
+        val review = ActionApprovalLedger.markNeedsReview(started.snapshot, a.id, "Outcome unknown", now = 1300)
+        assertTrue(review.accepted)
+        assertEquals("NEEDS_REVIEW", review.action?.status)
+        assertNull(verifiedActionProof(requireNotNull(review.action), review.snapshot))
+        assertFalse(ActionApprovalLedger.beginExecution(review.snapshot, a.id, runtime, capability, url, url, now = 1400).accepted)
+    }
 }
