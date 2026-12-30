@@ -1245,6 +1245,6 @@ for filename, end in (("MemoryWorkspaceScreen.kt", None), ("MakeWorkspaceScreen.
     if end:
         source = source.split(end, 1)[0]
     for term in ("Work graph", "Capability", "Execution", "MEMO / CONTROL", "Graf pracy", "İş grafiği"):
-        if re.search(r'Text\\("([^"]*' + re.escape(term) + r'[^"]*)"', source, re.IGNORECASE):
+        if re.search(re.escape('Text("') + r'[^"]*' + re.escape(term) + r'[^"]*"', source, re.IGNORECASE):
             fail(f"D-016 internal vocabulary on {filename}: {term}")
 print("PASS: D-016 primary-surface source vocabulary")

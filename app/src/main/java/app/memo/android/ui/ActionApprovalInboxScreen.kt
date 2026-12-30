@@ -214,7 +214,7 @@ private fun ActionApprovalCard(
             if (action.status == "PENDING") {
                 if (agentApproval) {
                     if (expanded) {
-                        Text("This action is waiting for the matching Talk execution. Review the destination and full exact payload above. Approval is one-use and tied to the displayed content hash.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Review the destination and full text above. This approval can be used only once.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                             Checkbox(checked = agentApprovalReviewed, onCheckedChange = { agentApprovalReviewed = it })
                             Text("I confirm that I reviewed the full destination and exact payload.", style = MaterialTheme.typography.bodySmall)

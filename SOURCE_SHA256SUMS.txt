@@ -55,7 +55,7 @@ fad8242ba56ecd05d90646c7ced2ca6a8cb487447ed2eb99da0e472a67194935  ./app/src/main
 87dc5d0d4cace0ba12d7c6e6cc20ce836d4af0849947d1d34406c58eb3922955  ./app/src/main/java/app/memo/android/data/MemoWorkspaceViewModel.kt
 f608bddf49f49c35679c84ac52d1fef8e66363af0ab6f00005adaccc87a36363  ./app/src/main/java/app/memo/android/notifications/MemoNotificationCenter.kt
 13d967969ac6ed97a850de8e132f9c16364d0bb595cc0dd96327e9e7ce646adb  ./app/src/main/java/app/memo/android/runtime/MemoRuntimeBridge.java
-7064b7a8d1f477e0ed825bcd5b02d878718aab93206dc6a923a8a0a090841f20  ./app/src/main/java/app/memo/android/ui/ActionApprovalInboxScreen.kt
+d4c2b519826dd7c1a5f7590fd53b5aadf46bc4fea418f6ff3793ff2f4e401f05  ./app/src/main/java/app/memo/android/ui/ActionApprovalInboxScreen.kt
 9315b38df39077cdda58aa86f6b9e77b9de5aec20e56e6fb2fb6fdaa82e6b514  ./app/src/main/java/app/memo/android/ui/AiScreens.kt
 36f69a25fe5dfb84b70f9f7ac570388114088db17a4e559c865daa42fa0e590d  ./app/src/main/java/app/memo/android/ui/AppsWorkspaceScreen.kt
 c102ca57cb754144cff529727d134a1925b49aa66dd59fdb7bfeb3f30bceb2dd  ./app/src/main/java/app/memo/android/ui/BrowserWorkflowScreen.kt
@@ -312,7 +312,7 @@ ad16bca46cb71bb5887c546860d93992aeee35c1fdaf4a242b0a612375d937e0  ./gradle/wrapp
 a1453a88e5bc19e7b20a521b56d36acbaec90fc742b79fb49fca11b7ddda73af  ./remote-runner/tests/test_runner.py
 2ce9a2c82995130affa71c6759aafc78c55ac2e3ebab9d759d9eb14f479e5d65  ./settings.gradle
 af82b8e9bc8cc7166cefb8f5b282aeb7bec2d7dd6db9fbf72d565502953bc642  ./tools/ci/circleci-android.sh
-580d41a348751f0e7596b82a7151066c00280c99b76c7002db9fdd7613bb86a2  ./tools/verify_source.py
+eaabb4aa8f869113bd655bd5c6da29bc6b54b1c5e573eefbd9051ce4963a6872  ./tools/verify_source.py
 11664f9fe65dd3cbe3acf6cceb3486c7f5d855d5ac63a56cde2732653d95ea23  ./app/src/main/java/app/memo/android/ai/BrowserActionRequestRouter.kt
 77c354010c96f1b2ff88e9d2c012a6611c27be460c47ffc2c6a5c5a5fce56abc  ./app/src/test/java/app/memo/android/ai/BrowserActionRequestRouterTest.kt
 1f308ff1ebd06f7e578086a3119c19f8b3497414f7b30cf7c5025a34238422ae  ./app/src/test/java/app/memo/android/ui/ActionProofTest.kt
