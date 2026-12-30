@@ -39,7 +39,8 @@ The active shell is Talk / Live / Work / Studio. Talk has one text/voice compose
 
 ### P1 — Restore the intended product shell
 - [~] Replace Home / Chats / Work / Browser / More as primary navigation with **Talk / Live / Work / Studio**. First four-surface navigation is in source and CI #99 passed; the old Home composable still exists as legacy code and physical-device UX acceptance is open.
-- [~] Put one universal composer/intent entry point at the centre; Talk now has a single text/voice composer, but attachments, selected context and dynamic intent-to-workflow routing remain open.
+- [~] Put one universal composer/intent entry point at the centre; Talk now has a single text/voice composer, but attachments and dynamic intent-to-workflow routing remain open.
+- [~] Keep Talk request controls collapsed, make saved context opt-in per request, expose the existing exact-URL approval from the active conversation, and preserve one page-level scroll surface; site-name resolution and physical-device acceptance remain unverified.
 - [~] Move browser and native-app sessions into Live as task-bound runtime panes; Browser, Apps and Approvals are now reached from Live, but still open as secondary screens rather than inline panes.
 - [~] Integrate Council into Talk conversations; Talk now exposes Council entry points, but shared conversation context and one Live execution timeline are not integrated yet.
 - [~] Give Studio its own artifact workspace; Studio is a primary destination, but currently remains mostly Self Model and local artifact generation.

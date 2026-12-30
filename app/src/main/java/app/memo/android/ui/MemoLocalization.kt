@@ -28,6 +28,16 @@ object MemoLocalization {
     )
 
     private val translations: Map<String, Pair<String, String>> = mapOf(
+        "Saved context enabled for this request" to ("Zapisany kontekst włączony dla tego żądania" to "Bu istek için kayıtlı bağlam açık"),
+        "Saved context off" to ("Zapisany kontekst wyłączony" to "Kayıtlı bağlam kapalı"),
+        "Request controls" to ("Ustawienia żądania" to "İstek ayarları"),
+        "Hide controls" to ("Ukryj ustawienia" to "Ayarları gizle"),
+        "Approval required" to ("Wymagane zatwierdzenie" to "Onay gerekiyor"),
+        "Memo has not opened this page yet. Review the exact destination before allowing navigation." to ("Memo nie otworzyło jeszcze tej strony. Sprawdź dokładny adres przed zezwoleniem na nawigację." to "Memo bu sayfayı henüz açmadı. Gezinmeye izin vermeden önce tam hedefi inceleyin."),
+        "Review exact destination" to ("Sprawdź dokładny adres" to "Tam hedefi incele"),
+        "Off for this request. Nothing from other saved records will be added." to ("Wyłączone dla tego żądania. Inne zapisane dane nie zostaną dodane." to "Bu istek için kapalı. Diğer kayıtlı bilgiler eklenmeyecek."),
+        "No matching local records are available." to ("Brak pasujących lokalnych zapisów." to "Eşleşen yerel kayıt bulunamadı."),
+        "This applies to this request only." to ("Dotyczy tylko tego żądania." to "Yalnızca bu istek için geçerlidir."),
         "The model proposes a reviewable plan. External actions remain manual; saving does not execute them." to ("Model proponuje plan do sprawdzenia. Działania zewnętrzne pozostają ręczne; zapis nie uruchamia ich." to "Model incelenebilir bir plan önerir. Harici işlemler manuel kalır; kaydetmek bunları çalıştırmaz."),
 
 

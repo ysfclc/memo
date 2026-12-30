@@ -659,6 +659,7 @@ fun MemoWorkspaceApp(
                         onOpenWork = { tab = AppTab.WORK },
                         onOpenCouncil = { tab = AppTab.COUNCIL },
                         onOpenBrowser = { tab = AppTab.BROWSER; toolSection = ToolSection.BROWSER },
+                        onOpenApprovals = { tab = AppTab.APPROVALS },
                         onStartConversation = ::startTalkIntent,
                         onShowMessage = ::snack
                     )

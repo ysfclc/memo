@@ -12,9 +12,11 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -81,6 +83,7 @@ import app.memo.android.ui.MemoText as Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -148,6 +151,68 @@ import java.util.Date
 import java.util.Locale
 
 @Composable
+internal fun TalkPageScrollColumn(
+    scrollState: ScrollState,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Column(modifier = modifier.fillMaxSize().verticalScroll(scrollState), content = content)
+}
+
+@Composable
+internal fun TalkRequestControls(
+    modelLabel: String,
+    workspaceContextEnabled: Boolean,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val language = LocalMemoLanguage.current
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(modelLabel, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    MemoLocalization.translate(if (workspaceContextEnabled) "Saved context enabled for this request" else "Saved context off", language),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            TextButton(onClick = onToggle) {
+                Icon(Icons.Rounded.Tune, contentDescription = null)
+                Spacer(Modifier.width(5.dp))
+                Text(MemoLocalization.translate(if (expanded) "Hide controls" else "Request controls", language))
+            }
+        }
+        if (expanded) MemoPanel { content() }
+    }
+}
+
+@Composable
+internal fun TalkConversationActions(content: @Composable ColumnScope.() -> Unit) {
+    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
+}
+
+@Composable
+internal fun TalkPendingApprovalCard(destination: String, onReview: () -> Unit) {
+    val language = LocalMemoLanguage.current
+    MemoPanel {
+        Text(MemoLocalization.translate("Approval required", language), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+        Text(
+            MemoLocalization.translate("Memo has not opened this page yet. Review the exact destination before allowing navigation.", language),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        SelectionContainer { Text(destination, style = MaterialTheme.typography.bodySmall) }
+        OutlinedButton(onClick = onReview, modifier = Modifier.fillMaxWidth()) {
+            Icon(Icons.Rounded.Security, contentDescription = null)
+            Spacer(Modifier.width(7.dp))
+            Text(MemoLocalization.translate("Review exact destination", language))
+        }
+    }
+}
+
+@Composable
 fun ChatsWorkspaceScreen(
     snapshot: AppSnapshot,
     runtime: AiRuntimeViewModel,
@@ -166,6 +231,7 @@ fun ChatsWorkspaceScreen(
     onOpenWork: () -> Unit,
     onOpenCouncil: () -> Unit,
     onOpenBrowser: () -> Unit,
+    onOpenApprovals: () -> Unit,
     onStartConversation: (String) -> Boolean,
     onShowMessage: (String) -> Unit
 ) {
@@ -202,11 +268,12 @@ fun ChatsWorkspaceScreen(
     }
     var selectedModelId by rememberSaveable { mutableStateOf("") }
     var allowRemote by remember(selectedConversationId) { mutableStateOf(false) }
-    var useWorkspaceContext by remember(selectedConversationId) { mutableStateOf(true) }
+    var useWorkspaceContext by remember(selectedConversationId) { mutableStateOf(false) }
+    var showRequestControls by rememberSaveable(selectedConversationId) { mutableStateOf(false) }
     var shareWorkspaceContextRemotely by remember(selectedConversationId) { mutableStateOf(false) }
     val retrievalQuery = draft.ifBlank { selectedConversation?.messages?.lastOrNull { it.role == "USER" }?.content.orEmpty() }
-    val contextCandidates = remember(snapshot, selectedConversationId) {
-        buildList {
+    val contextCandidates = remember(snapshot, selectedConversationId, useWorkspaceContext) {
+        if (!useWorkspaceContext) emptyList() else buildList {
             snapshot.conversations.filter { it.id != selectedConversationId }.forEach { conversation ->
                 val text = conversation.messages.takeLast(5).joinToString("\n") { "${it.role}: ${it.content}" }.take(2_400)
                 if (text.isNotBlank()) add(ContextCandidate(conversation.id, "CONVERSATION", conversation.title, text, conversation.updatedAt, "Conversation · ${conversation.sourceType.lowercase().replace('_', ' ')}"))
@@ -229,7 +296,6 @@ fun ChatsWorkspaceScreen(
     val localContextSelection = remember(retrievalQuery, contextCandidates) {
         WorkspaceContextRetriever.select(retrievalQuery, contextCandidates, maxHits = 6, maxCharacters = 4_500)
     }
-    val contextForThisRequest = useWorkspaceContext && (selectedModelId != REMOTE_MODEL_ID || shareWorkspaceContextRemotely)
     val context = LocalContext.current
     val uiLanguage = LocalMemoLanguage.current
 
@@ -277,6 +343,14 @@ fun ChatsWorkspaceScreen(
     }
     LaunchedEffect(modelOptions.map { it.first }.joinToString("|")) {
         if (selectedModelId !in modelOptions.map { it.first }) selectedModelId = modelOptions.firstOrNull()?.first.orEmpty()
+    }
+    val selectedModelLabel = modelOptions.firstOrNull { it.first == selectedModelId }?.second ?: "No model selected"
+    val talkPageScrollState = rememberScrollState()
+    LaunchedEffect(selectedConversationId, selectedConversation?.messages?.size, snapshot.actionApprovals.size) {
+        if (selectedConversation != null && selectedConversation.messages.isNotEmpty()) {
+            withFrameNanos { }
+            talkPageScrollState.animateScrollTo(talkPageScrollState.maxValue)
+        }
     }
 
     if (selectedConversation == null) {
@@ -400,7 +474,7 @@ fun ChatsWorkspaceScreen(
             }
         }
     } else {
-        Column(Modifier.fillMaxSize()) {
+        TalkPageScrollColumn(scrollState = talkPageScrollState) {
             Column(Modifier.fillMaxWidth().padding(horizontal = MemoTokens.Spacing.pageMargin, vertical = MemoTokens.Spacing.xs), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = { onSelectConversation(null) }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "All conversations") }
@@ -424,11 +498,13 @@ fun ChatsWorkspaceScreen(
                         }
                     }
                 } else {
-                    MemoPanel {
-                        MemoSectionHeading(
-                            title = "Request controls",
-                            supporting = "Choose the model and decide what information may be shared."
-                        )
+                    TalkRequestControls(
+                        modelLabel = selectedModelLabel,
+                        workspaceContextEnabled = useWorkspaceContext,
+                        expanded = showRequestControls,
+                        onToggle = { showRequestControls = !showRequestControls }
+                    ) {
+                        MemoSectionHeading(title = "Request controls", supporting = "Choose the model and decide what information may be shared.")
                         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(MemoTokens.Spacing.xs)) {
                             modelOptions.forEach { (id, label) -> FilterChip(
                                 selected = selectedModelId == id,
@@ -445,23 +521,15 @@ fun ChatsWorkspaceScreen(
                         }
                         if (selectedModelId == REMOTE_MODEL_ID) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Checkbox(
-                                    checked = allowRemote,
-                                    onCheckedChange = {
-                                        allowRemote = it
-                                        if (!it) shareBrowserPageRemotely = false
-                                    },
-                                    enabled = !runtimeState.running && !agentRunning
-                                )
+                                Checkbox(checked = allowRemote, onCheckedChange = {
+                                    allowRemote = it
+                                    if (!it) shareBrowserPageRemotely = false
+                                }, enabled = !runtimeState.running && !agentRunning)
                                 Text("Allow this request to leave this device", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             if (allowRemote) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Checkbox(
-                                        checked = shareBrowserPageRemotely,
-                                        onCheckedChange = { shareBrowserPageRemotely = it },
-                                        enabled = !runtimeState.running && !agentRunning
-                                    )
+                                    Checkbox(checked = shareBrowserPageRemotely, onCheckedChange = { shareBrowserPageRemotely = it }, enabled = !runtimeState.running && !agentRunning)
                                     Column(Modifier.weight(1f)) {
                                         Text("Also share captured webpage content with the remote provider", style = MaterialTheme.typography.bodySmall)
                                         Text(
@@ -474,30 +542,23 @@ fun ChatsWorkspaceScreen(
                             }
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Checkbox(checked = useWorkspaceContext, onCheckedChange = { useWorkspaceContext = it }, enabled = !runtimeState.running)
+                            Checkbox(checked = useWorkspaceContext, onCheckedChange = { useWorkspaceContext = it }, enabled = !runtimeState.running && !agentRunning)
                             Column(Modifier.weight(1f)) {
                                 Text("Use relevant saved context", style = MaterialTheme.typography.bodySmall)
-                                Text(if (localContextSelection.isEmpty) "No matching local records for this prompt yet." else "${localContextSelection.hits.size} local record(s) matched; sources are shown below.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                val contextSummary = when {
+                                    !useWorkspaceContext -> "Off for this request. Nothing from other saved records will be added."
+                                    localContextSelection.isEmpty -> "No matching local records are available."
+                                    else -> "${localContextSelection.hits.size} local record(s) will be available for this request; source excerpts are not shown here."
+                                }
+                                Text(MemoLocalization.translate(contextSummary, uiLanguage), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
                         if (selectedModelId == REMOTE_MODEL_ID && useWorkspaceContext && !localContextSelection.isEmpty) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Checkbox(checked = shareWorkspaceContextRemotely, onCheckedChange = { shareWorkspaceContextRemotely = it }, enabled = !runtimeState.running)
+                                Checkbox(checked = shareWorkspaceContextRemotely, onCheckedChange = { shareWorkspaceContextRemotely = it }, enabled = !runtimeState.running && !agentRunning)
                                 Column(Modifier.weight(1f)) {
                                     Text("Also send these local records to the remote provider", style = MaterialTheme.typography.bodySmall)
-                                    Text("Off by default. Review the source list before enabling.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                            }
-                        }
-                        if (useWorkspaceContext && !localContextSelection.isEmpty) {
-                            Surface(color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.52f), shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
-                                Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                    Text(if (contextForThisRequest) "Context preview · included in this request" else "Context preview · stays on this device", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-                                    localContextSelection.hits.take(4).forEach { hit ->
-                                        Text("${hit.type} · ${hit.title}", style = MaterialTheme.typography.labelMedium)
-                                        Text(hit.excerpt.take(150), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                    }
-                                    if (localContextSelection.hits.size > 4) Text("+ ${localContextSelection.hits.size - 4} more source(s)", style = MaterialTheme.typography.labelSmall)
+                                    Text(MemoLocalization.translate("This applies to this request only.", uiLanguage), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
                         }
@@ -505,15 +566,24 @@ fun ChatsWorkspaceScreen(
                 }
             }
 
-            LazyColumn(
-                modifier = Modifier.weight(1f).fillMaxWidth(),
-                contentPadding = PaddingValues(horizontal = MemoTokens.Spacing.pageMargin, vertical = MemoTokens.Spacing.sm),
+            val pendingBrowserApproval = snapshot.actionApprovals.firstOrNull {
+                it.jobId == selectedConversation.id &&
+                    it.stepId.startsWith("agent-run:") &&
+                    it.status == "PENDING" &&
+                    it.capabilityId == "browser.open_proposed_destination"
+            }
+            if (pendingBrowserApproval != null) {
+                TalkPendingApprovalCard(destination = pendingBrowserApproval.destination, onReview = onOpenApprovals)
+            }
+
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = MemoTokens.Spacing.pageMargin, vertical = MemoTokens.Spacing.sm),
                 verticalArrangement = Arrangement.spacedBy(MemoTokens.Spacing.sm)
             ) {
                 if (selectedConversation.messages.isEmpty()) {
-                    item { EmptyState("Start anywhere", "Ask a question, bring in some context, or ask Memo to extract source-grounded project outcomes from the conversation.") }
+                    EmptyState("Start anywhere", "Ask a question, bring in some context, or ask Memo to extract source-grounded project outcomes from the conversation.")
                 }
-                items(selectedConversation.messages, key = { it.id }) { message ->
+                selectedConversation.messages.forEach { message ->
                     val isUser = message.role == "USER"
                     MemoMessageBubble(
                         isUser = isUser,
@@ -530,10 +600,7 @@ fun ChatsWorkspaceScreen(
                                 Icon(Icons.Rounded.Delete, contentDescription = "Delete message", modifier = Modifier.size(17.dp))
                             }
                             if (message.role == "ASSISTANT") {
-                                IconButton(
-                                    onClick = { promoteMessageTarget = message; promoteIntent = message.content },
-                                    modifier = Modifier.size(30.dp)
-                                ) {
+                                IconButton(onClick = { promoteMessageTarget = message; promoteIntent = message.content }, modifier = Modifier.size(30.dp)) {
                                     Icon(Icons.Rounded.TaskAlt, contentDescription = "Promote this response to Work", modifier = Modifier.size(17.dp))
                                 }
                             }
@@ -541,35 +608,28 @@ fun ChatsWorkspaceScreen(
                     }
                 }
                 if (runtimeState.running || agentRunning) {
-                    item {
-                        val executionBelongsToThisConversation =
-                            !agentRunning || agentConversationId == selectedConversationId
-                        MemoPanel {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-                                Column(Modifier.weight(1f)) {
-                                    if (executionBelongsToThisConversation) {
-                                        Text("Working on your request", style = MaterialTheme.typography.titleSmall)
-                                        Text(agentStage.ifBlank { runtimeState.stage }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    } else {
-                                        Text(
-                                            "Memo is still executing in another conversation. Switch back there to see its activity and result.",
-                                            style = MaterialTheme.typography.titleSmall,
-                                            color = MaterialTheme.colorScheme.tertiary
-                                        )
-                                    }
+                    val executionBelongsToThisConversation = !agentRunning || agentConversationId == selectedConversationId
+                    MemoPanel {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                            Column(Modifier.weight(1f)) {
+                                if (executionBelongsToThisConversation) {
+                                    Text("Working on your request", style = MaterialTheme.typography.titleSmall)
+                                    Text(agentStage.ifBlank { runtimeState.stage }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                } else {
+                                    Text("Memo is still executing in another conversation. Switch back there to see its activity and result.", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.tertiary)
                                 }
-                                TextButton(onClick = {
-                                    viewModel.stopAgentExecution()
-                                    runtime.cancelRun()
-                                }) { Text("Stop") }
                             }
-                            Spacer(Modifier.height(8.dp)); LinearProgressIndicator(Modifier.fillMaxWidth())
-                            if (executionBelongsToThisConversation && runtimeState.running && runtimeState.liveResponse.isNotBlank()) {
-                                Spacer(Modifier.height(8.dp))
-                                Text("Current model turn", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-                                SelectionContainer { Text(runtimeState.liveResponse, style = MaterialTheme.typography.bodyMedium) }
-                            }
+                            TextButton(onClick = {
+                                viewModel.stopAgentExecution()
+                                runtime.cancelRun()
+                            }) { Text("Stop") }
+                        }
+                        Spacer(Modifier.height(8.dp)); LinearProgressIndicator(Modifier.fillMaxWidth())
+                        if (executionBelongsToThisConversation && runtimeState.running && runtimeState.liveResponse.isNotBlank()) {
+                            Spacer(Modifier.height(8.dp))
+                            Text("Current model turn", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                            SelectionContainer { Text(runtimeState.liveResponse, style = MaterialTheme.typography.bodyMedium) }
                         }
                     }
                 }
@@ -630,7 +690,8 @@ fun ChatsWorkspaceScreen(
                                 }.map { "${it.role}: ${it.content}" }
                                 val history = (if (appendUserTurn) historyMessages + "USER: $userText" else historyMessages)
                                     .takeLast(14).joinToString("\n\n").take(14_000)
-                                val selectedContext = if (useWorkspaceContext && (selectedModelId != REMOTE_MODEL_ID || shareWorkspaceContextRemotely)) {
+                                val includeWorkspaceContextForRequest = useWorkspaceContext && (selectedModelId != REMOTE_MODEL_ID || shareWorkspaceContextRemotely)
+                                val selectedContext = if (includeWorkspaceContextForRequest) {
                                     WorkspaceContextRetriever.select(userText, contextCandidates, maxHits = 6, maxCharacters = 4_500).asPromptContext(4_500)
                                 } else "Workspace retrieval was not included in this request."
                                 val continuationResolution = if (initialContinuationRunId.isBlank()) null else {
@@ -707,25 +768,17 @@ fun ChatsWorkspaceScreen(
                                             onShowMessage("Memo could not verify the saved Talk message. The request was not executed.")
                                             return@launchAgentExecution
                                         }
-                                        val agentContextCandidates = buildList {
-                                            addAll(contextCandidates)
-                                            if (durableConversation != null) {
-                                                val body = durableConversation.messages.takeLast(20)
-                                                    .joinToString("\n") { "${it.role}: ${it.content}" }.take(6_000)
-                                                if (body.isNotBlank()) {
-                                                    add(
-                                                        ContextCandidate(
-                                                            durableConversation.id,
-                                                            "CONVERSATION",
-                                                            durableConversation.title,
-                                                            body,
-                                                            durableConversation.updatedAt,
-                                                            "Current conversation"
-                                                        )
-                                                    )
-                                                }
-                                            }
+                                        val currentConversationContextCandidate = durableConversation?.let { conversation ->
+                                            val body = conversation.messages.takeLast(20)
+                                                .joinToString("\n") { "${it.role}: ${it.content}" }.take(6_000)
+                                            if (body.isBlank()) null else ContextCandidate(
+                                                conversation.id, "CONVERSATION", conversation.title, body,
+                                                conversation.updatedAt, "Current conversation"
+                                            )
                                         }
+                                        val agentContextCandidates = if (includeWorkspaceContextForRequest) {
+                                            contextCandidates + listOfNotNull(currentConversationContextCandidate)
+                                        } else emptyList()
                                         val result = executionHost.execute(
                                             request = MemoExecutionRequest(
                                                 runId = runId,
@@ -739,8 +792,7 @@ fun ChatsWorkspaceScreen(
                                                 language = uiLanguage,
                                                 contextCandidates = agentContextCandidates,
                                                 profile = MemoExecutionProfile.Talk(
-                                                    includeWorkspaceSearch = useWorkspaceContext &&
-                                                        (selectedModelId != REMOTE_MODEL_ID || shareWorkspaceContextRemotely),
+                                                    includeWorkspaceSearch = includeWorkspaceContextForRequest,
                                                     includeBrowserPageContent = includeBrowserPageContentForRequest
                                                 )
                                             )
@@ -797,6 +849,10 @@ fun ChatsWorkspaceScreen(
                                         onShowMessage(persistError ?: failureMessage.take(180))
                                     }
                                 }
+                                if (launched) {
+                                    useWorkspaceContext = false
+                                    shareWorkspaceContextRemotely = false
+                                }
                                 if (!launched) {
                                     onShowMessage("Another Memo execution is already active, or the encrypted workspace is unavailable.")
                                 }
@@ -812,9 +868,9 @@ fun ChatsWorkspaceScreen(
 
             Surface(tonalElevation = 2.dp, color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(horizontal = MemoTokens.Spacing.pageMargin, vertical = MemoTokens.Spacing.sm), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    TalkConversationActions {
                         OutlinedButton(
-                            onClick = { onOpenWork() }, enabled = !runtimeState.running, modifier = Modifier.weight(1f).height(42.dp), contentPadding = PaddingValues(horizontal = 8.dp)
+                            onClick = { onOpenWork() }, enabled = !runtimeState.running, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), contentPadding = PaddingValues(horizontal = 8.dp)
                         ) { Icon(Icons.Rounded.Hub, null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(5.dp)); Text("Work graph", maxLines = 1) }
                         OutlinedButton(
                             onClick = {
@@ -955,7 +1011,7 @@ fun ChatsWorkspaceScreen(
                                     }
                                 }
                             }, enabled = !runtimeState.running && selectedConversation.messages.isNotEmpty() && modelOptions.isNotEmpty() && (selectedModelId != REMOTE_MODEL_ID || allowRemote),
-                            modifier = Modifier.weight(1f).height(42.dp), contentPadding = PaddingValues(horizontal = 8.dp)
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), contentPadding = PaddingValues(horizontal = 8.dp)
                         ) { Icon(Icons.Rounded.AutoAwesome, null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(5.dp)); Text("Extract outcomes", maxLines = 1) }
                     }
                     if (initialContinuationRunId.isNotBlank()) {
