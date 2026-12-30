@@ -28,6 +28,8 @@ object MemoLocalization {
     )
 
     private val translations: Map<String, Pair<String, String>> = mapOf(
+        "Nothing needs your attention right now." to ("Teraz nic nie wymaga Twojej uwagi." to "Şu anda ilgilenmen gereken bir şey yok."),
+        "Review the destination and full text above. This approval can be used only once." to ("Sprawdź powyższy adres i pełny tekst. Tego zatwierdzenia można użyć tylko raz." to "Yukarıdaki hedefi ve metnin tamamını incele. Bu onay yalnızca bir kez kullanılabilir."),
         "Memo details" to ("Szczegóły Memo" to "Memo ayrıntıları"),
         "Diagnostics" to ("Diagnostyka" to "Tanılama"),
         "Hide diagnostics" to ("Ukryj diagnostykę" to "Tanılamayı gizle"),

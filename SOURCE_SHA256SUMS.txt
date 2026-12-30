@@ -60,7 +60,7 @@ d4c2b519826dd7c1a5f7590fd53b5aadf46bc4fea418f6ff3793ff2f4e401f05  ./app/src/main
 36f69a25fe5dfb84b70f9f7ac570388114088db17a4e559c865daa42fa0e590d  ./app/src/main/java/app/memo/android/ui/AppsWorkspaceScreen.kt
 c102ca57cb754144cff529727d134a1925b49aa66dd59fdb7bfeb3f30bceb2dd  ./app/src/main/java/app/memo/android/ui/BrowserWorkflowScreen.kt
 c2bdca08a1d76bde847fd15301d6ea2a3383c346b67a171a5016ba03fb46623d  ./app/src/main/java/app/memo/android/ui/LiveWorkspaceScreen.kt
-60048c03df3b93cd9bf2340ba534244ef6d52dee555ab9c51e73a7a2d1c9c8fa  ./app/src/main/java/app/memo/android/ui/MemoLocalization.kt
+44c8149110b3173a833fc7d55120cc55aef8bb206e532125c9e7cac7a361277b  ./app/src/main/java/app/memo/android/ui/MemoLocalization.kt
 94bfce4726d2fa8092016b5f1a45810bb7c31999e977c900250cae600871d8ff  ./app/src/main/java/app/memo/android/ui/MemoPrimitives.kt
 fa5bd8f42d1349b9794601db776a3e137f933e5eac8caa0d7d9b50ace9979ac0  ./app/src/main/java/app/memo/android/ui/MemoTheme.kt
 b36e4a3cbd606e233d9b561d09ee7e65fb7826fbf7d22741c8960ae77b0dd230  ./app/src/main/java/app/memo/android/ui/MemoWorkspaceApp.kt
