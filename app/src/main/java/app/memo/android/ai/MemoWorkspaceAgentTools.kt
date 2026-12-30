@@ -4,6 +4,7 @@ import app.memo.android.context.ContextCandidate
 import app.memo.android.browser.BrowserNavigationResult
 import app.memo.android.browser.BrowserPageLink
 import app.memo.android.browser.BrowserSession
+import app.memo.android.browser.BrowserPromptNotSentException
 import app.memo.android.runtime.BrowserUrlPolicy
 import app.memo.android.context.WorkspaceContextRetriever
 import app.memo.android.data.EvidenceRecord
@@ -507,6 +508,15 @@ object MemoWorkspaceAgentTools {
                     viewModel.markExternalActionNeedsReviewDurably(grant.actionId, "Prompt submission was interrupted after the approved action started. Inspect the visible browser before retrying.")
                 }
                 throw cancelled
+            } catch (notSent: BrowserPromptNotSentException) {
+                withContext(NonCancellable) {
+                    viewModel.markExternalActionNeedsReviewDurably(grant.actionId, "The browser composer or page preflight failed before sending. The exact prompt was not sent: ${notSent.message}")
+                }
+                return AgentToolResult(
+                    AgentToolStatus.NEEDS_REVIEW,
+                    "The destination is open, but the exact prompt was NOT sent. ${notSent.message}",
+                    "Prompt not sent; browser page remains open."
+                )
             } catch (error: Throwable) {
                 val reason = error.message ?: "The browser prompt outcome is uncertain."
                 withContext(NonCancellable) {
