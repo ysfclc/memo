@@ -150,7 +150,7 @@ class DoingRenderedTest {
         val done = ActionApprovalLedger.completeVerified(started.snapshot.copy(evidence = listOf(evidence)), a.id, "evidence:proof", now = 1400)
         show(done.snapshot)
         rule.onNodeWithText("Done with proof").assertExists()
-        rule.onNodeWithText(url).assertExists()
+        rule.onAllNodesWithText(url).assertCountEquals(2)
         capture("doing-done")
     }
 }
