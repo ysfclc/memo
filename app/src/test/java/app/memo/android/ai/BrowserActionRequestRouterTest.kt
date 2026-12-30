@@ -53,11 +53,17 @@ class BrowserActionRequestRouterTest {
         ) as AgentPreModelRoute.ToolCalls
         assertEquals("hayatın anlamı", JSONObject(turkish.calls[1].argumentsJson).getString("prompt"))
 
+        val turkishAsk = BrowserActionRequestRouter.resolve(
+            "ChatGPT'ye hayatın anlamını sor",
+            BrowserModelProviders.all
+        ) as AgentPreModelRoute.ToolCalls
+        assertEquals("hayatın anlamını", JSONObject(turkishAsk.calls[1].argumentsJson).getString("prompt"))
+
         val polish = BrowserActionRequestRouter.resolve(
             "Porozmawiaj z Claude o sensie życia",
             BrowserModelProviders.all
         ) as AgentPreModelRoute.ToolCalls
-        assertEquals("sens ie życia".replace(" ", ""), JSONObject(polish.calls[1].argumentsJson).getString("prompt").replace(" ", ""))
+        assertEquals("sensie życia", JSONObject(polish.calls[1].argumentsJson).getString("prompt"))
     }
 
     @Test
