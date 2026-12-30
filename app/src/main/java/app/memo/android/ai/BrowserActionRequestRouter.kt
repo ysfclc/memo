@@ -20,9 +20,19 @@ internal object BrowserActionRequestRouter {
         val request = goal.trim()
         if (request.isBlank() || !actionVerb.containsMatchIn(request)) return null
 
-        val anyUrl = Regex("""https?://[^\s<>"']+""", RegexOption.IGNORE_CASE)
+        val suppliedUrls = Regex("""https?://[^\s<>"']+""", RegexOption.IGNORE_CASE)
+            .findAll(request).map { it.value.trimEnd('.', ',', ';', ':', '!', '?', ')', ']') }.toList()
+        if (suppliedUrls.size > 1) {
+            return AgentPreModelRoute.Blocked(
+                "browser.open_proposed_destination",
+                "The request contains multiple possible web destinations.",
+                "Provide one exact public HTTPS destination and retry."
+            )
+        }
+        val bareDomain = Regex("""(?i)\b(?:[a-z0-9-]+\.)+[a-z]{2,}(?:/[^\s<>"']*)?""")
             .find(request)?.value?.trimEnd('.', ',', ';', ':', '!', '?', ')', ']')
-        if (anyUrl != null && !anyUrl.startsWith("https://", ignoreCase = true)) {
+        val anyUrl = suppliedUrls.firstOrNull() ?: bareDomain?.let { "https://$it" }
+        if (anyUrl != null && suppliedUrls.firstOrNull()?.startsWith("https://", ignoreCase = true) == false) {
             return AgentPreModelRoute.Blocked(
                 "browser.open_proposed_destination",
                 "Only explicit public HTTPS destinations are supported.",
