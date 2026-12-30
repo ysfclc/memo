@@ -103,14 +103,14 @@ internal object BrowserActionRequestRouter {
                 (known.hosts + known.id + known.label).sortedByDescending { it.length }
                     .firstNotNullOfOrNull { alias ->
                         Regex(
-                            """(?i)\\b(?:ask|message|use|chat\\s+with|talk\\s+to|porozmawiaj\\s+z|zapytaj)\\s+${Regex.escape(alias)}\\s+(.+?)[?.!]*$"""
+                            """(?i)\b(?:ask|message|use|chat\s+with|talk\s+to|porozmawiaj\s+z|zapytaj)\s+${Regex.escape(alias)}\s+(.+?)[?.!]*$"""
                         ).find(request)?.groupValues?.getOrNull(1)
                     }
             }
             ?: return null
         val topic = raw.trim().trim('"', '\'', '“', '”').trimEnd('?', '!', '.', ' ', ',')
         if (topic.isBlank() || topic.length > 11_970) return null
-        return if (Regex("""(?i)^(what|who|where|when|why|how|is|are|can|could|would|ne|nasıl|neden|niçin|co|jak|dlaczego)\\b""").containsMatchIn(topic)) {
+        return if (Regex("""(?i)^(what|who|where|when|why|how|is|are|can|could|would|ne|nasıl|neden|niçin|co|jak|dlaczego)\b""").containsMatchIn(topic)) {
             topic.trimEnd('?') + "?"
         } else {
             "Let's discuss $topic."
