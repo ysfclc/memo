@@ -604,9 +604,6 @@ fun ChatsWorkspaceScreen(
                         }
                     }
                 }
-                if (pendingBrowserApproval != null) {
-                    TalkPendingApprovalCard(destination = pendingBrowserApproval.destination, onReview = onOpenApprovals)
-                }
                 if (runtimeState.running || agentRunning) {
                     val executionBelongsToThisConversation = !agentRunning || agentConversationId == selectedConversationId
                     MemoPanel {
@@ -1045,6 +1042,9 @@ fun ChatsWorkspaceScreen(
                         ) { Icon(Icons.AutoMirrored.Rounded.Send, contentDescription = "Send message", tint = if (draft.isNotBlank() && !runtimeState.running && !agentRunning) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant) }
                     }
                 }
+            }
+            if (pendingBrowserApproval != null) {
+                TalkPendingApprovalCard(destination = pendingBrowserApproval.destination, onReview = onOpenApprovals)
             }
         }
     }
