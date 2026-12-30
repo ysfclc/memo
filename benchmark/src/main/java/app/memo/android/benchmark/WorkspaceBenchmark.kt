@@ -33,7 +33,7 @@ class WorkspaceBenchmark {
             val key = device.wait(Until.findObject(By.res("com.android.systemui", "key$digit")), 2000)
             if (key != null) key.click() else { pin.text = "1234"; device.pressEnter(); break }
         }
-        check(device.wait(Until.hasObject(By.text("Talk")), 15000)) { "Workspace did not unlock" }
+        check(device.wait(Until.hasObject(By.text("Now")), 15000)) { "Workspace did not unlock" }
     }
     private fun journey(name: String, action: MacrobenchmarkScope.() -> Unit) {
         rule.measureRepeated(
@@ -55,17 +55,20 @@ class WorkspaceBenchmark {
     @Test fun talkSearch() = journey("talkSearch") {
         val search = device.wait(Until.findObject(By.text("Search conversations and messages")), 5000)
             ?: error("Talk search not found")
-        search.click()
-        search.text = "Synthetic"
+        // Focusing the field can recompose it and invalidate the UiObject2.
+        val bounds = search.visibleBounds
+        check(device.click(bounds.centerX(), bounds.centerY())) { "Could not focus search" }
+        device.waitForIdle()
+        val focused = device.wait(Until.findObject(By.text("Search conversations and messages").focused(true)), 5000)
+            ?: device.wait(Until.findObject(By.focused(true)), 5000)
+            ?: error("Search field did not receive focus")
+        focused.text = "Synthetic"
         device.waitForIdle()
     }
     @Test fun workOpenScroll() = journey("workOpenScroll") {
-        val work = device.wait(Until.findObject(By.text("Work")), 5000) ?: error("Work tab missing")
+        val work = device.wait(Until.findObject(By.text("Memory")), 5000) ?: error("Work tab missing")
         work.click()
-        val entities = device.wait(Until.findObject(By.textContains("Entities ·")), 5000)
-            ?: error("Work entities tab missing")
-        entities.click()
-        check(device.wait(Until.hasObject(By.text("Find entities")), 10000)) { "Entity search field missing" }
+        check(device.wait(Until.hasObject(By.text("Find saved items")), 10000)) { "Saved item search field missing" }
         device.waitForIdle()
         repeat(3) {
             device.swipe(device.displayWidth / 2, device.displayHeight * 4 / 5,
@@ -74,7 +77,7 @@ class WorkspaceBenchmark {
         }
     }
     @Test fun studioOpen() = journey("studioOpen") {
-        val studio = device.wait(Until.findObject(By.text("Studio")), 5000)
+        val studio = device.wait(Until.findObject(By.text("Make")), 5000)
             ?: error("Studio tab not found")
         studio.click()
         device.waitForIdle()
@@ -85,7 +88,7 @@ class WorkspaceBenchmark {
         device.waitForIdle()
     }
     @Test fun tabNavigation() = journey("tabNavigation") {
-        for (tab in listOf("Work", "Studio", "Talk")) {
+        for (tab in listOf("Memory", "Make", "Now")) {
             val item = device.wait(Until.findObject(By.text(tab)), 5000) ?: error("Missing tab: $tab")
             item.click()
             device.waitForIdle()

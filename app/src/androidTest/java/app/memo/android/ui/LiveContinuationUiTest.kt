@@ -89,7 +89,7 @@ class LiveContinuationUiTest {
         composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("Inspect an uncertain operation"))
         composeRule.onNodeWithText("Continue in Talk").assertDoesNotExist()
         composeRule.onNodeWithText(
-            "A capability may have started without a verified completion. Inspect its destination before continuing."
+            "An action may have started without a confirmed result. Inspect its destination before continuing."
         ).assertExists()
     }
 }

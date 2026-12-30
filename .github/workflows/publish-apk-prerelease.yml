@@ -1,10 +1,17 @@
 name: Publish Memo Android arm64 prerelease APK
 
 'on':
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/publish-apk-prerelease.yml'
+  workflow_dispatch:
+    inputs:
+      source_sha:
+        description: Exact verified commit SHA
+        required: true
+        type: string
+      approval:
+        description: Type PUBLISH to authorize publication
+        required: true
+        default: DENY
+        type: string
 
 permissions:
   actions: read
@@ -12,13 +19,19 @@ permissions:
 
 jobs:
   publish:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.approval == 'PUBLISH' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
       GH_TOKEN: ${{ github.token }}
-      SOURCE_SHA: ${{ github.sha }}
-      RELEASE_TAG: memo-android-prerelease-2026-12-30-d016-arm64
+      SOURCE_SHA: ${{ inputs.source_sha }}
+      RELEASE_TAG: memo-android-prerelease-${{ inputs.source_sha }}-arm64
     steps:
+      - name: Validate exact source SHA
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::Full lowercase commit SHA required"; exit 1; }
       - name: Wait for the successful build run for this exact merged commit
         shell: bash
         run: |

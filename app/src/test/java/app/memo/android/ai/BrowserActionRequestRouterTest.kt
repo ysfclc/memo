@@ -74,8 +74,58 @@ class BrowserActionRequestRouterTest {
 
     @Test
     fun discussionAndOrdinaryQuestionDoNotRoute() {
-        assertNull(BrowserActionRequestRouter.resolve("What do you think about ChatGPT?", BrowserModelProviders.all))
+        assertTrue(BrowserActionRequestRouter.resolve("What do you think about ChatGPT?", BrowserModelProviders.all) is AgentPreModelRoute.Blocked)
         assertNull(BrowserActionRequestRouter.resolve("Explain the meaning of life", BrowserModelProviders.all))
+    }
+
+    @Test
+    fun providerQuestionsCannotReachToolCapableModel() {
+        listOf("What is ChatGPT?", "Co to jest ChatGPT?", "ChatGPT nedir?").forEach {
+            assertTrue(it, BrowserActionRequestRouter.resolve(it, BrowserModelProviders.all) is AgentPreModelRoute.Blocked)
+        }
+    }
+
+    @Test
+    fun negatedVisitDoesNotNavigate() {
+        assertTrue(BrowserActionRequestRouter.resolve("Don't visit ChatGPT", BrowserModelProviders.all) is AgentPreModelRoute.Blocked)
+    }
+
+    @Test
+    fun pastVisitDoesNotNavigate() {
+        assertTrue(BrowserActionRequestRouter.resolve("I visited ChatGPT yesterday", BrowserModelProviders.all) is AgentPreModelRoute.Blocked)
+    }
+
+    @Test
+    fun quotedActionDoesNotNavigate() {
+        assertTrue(BrowserActionRequestRouter.resolve("What does \"visit ChatGPT\" mean?", BrowserModelProviders.all) is AgentPreModelRoute.Blocked)
+    }
+
+    @Test
+    fun multilingualNonInstructionsNeverReachModel() {
+        listOf(
+            "Nie otwórz ChatGPT", "Nie otwieraj ChatGPT",
+            "Otworzyłem ChatGPT wczoraj", "Co znaczy \"otwórz ChatGPT\"?",
+            "ChatGPT'yi açma", "ChatGPT'yi açtım", "ChatGPT ile konuşmadım",
+            "What does visit ChatGPT mean?", "I asked ChatGPT yesterday"
+        ).forEach { request ->
+            assertTrue(request, BrowserActionRequestRouter.resolve(request, BrowserModelProviders.all) is AgentPreModelRoute.Blocked)
+        }
+    }
+
+    @Test
+    fun unknownDestinationRequiresAddress() {
+        val route = BrowserActionRequestRouter.resolve("Visit an unknown service", BrowserModelProviders.all)
+        assertTrue(route is AgentPreModelRoute.Blocked)
+    }
+
+    @Test
+    fun affirmativeVisitRequiresExactApproval() {
+        val route = BrowserActionRequestRouter.resolve("Can you visit ChatGPT?", BrowserModelProviders.all)
+        assertTrue(route is AgentPreModelRoute.ToolCalls)
+        val calls = (route as AgentPreModelRoute.ToolCalls).calls
+        assertEquals(1, calls.size)
+        assertEquals("browser.open_proposed_destination", calls.single().capabilityId)
+        assertEquals("https://chatgpt.com/", JSONObject(calls.single().argumentsJson).getString("url"))
     }
 
     @Test
@@ -108,5 +158,16 @@ class BrowserActionRequestRouterTest {
             BrowserModelProviders.all
         )
         assertTrue(ambiguous is AgentPreModelRoute.Blocked)
+    }
+
+    @Test fun ambiguousDestinationBlocks() {
+        val route = BrowserActionRequestRouter.resolve("Visit ChatGPT and Claude", BrowserModelProviders.all)
+        assertTrue(route is AgentPreModelRoute.Blocked)
+    }
+
+    @Test fun invalidUrlBlocksBeforeInference() {
+        listOf("Open http://example.org", "Open https://127.0.0.1/").forEach {
+            assertTrue(it, BrowserActionRequestRouter.resolve(it, BrowserModelProviders.all) is AgentPreModelRoute.Blocked)
+        }
     }
 }

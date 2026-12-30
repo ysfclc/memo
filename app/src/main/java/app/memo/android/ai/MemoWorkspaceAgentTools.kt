@@ -234,8 +234,11 @@ object MemoWorkspaceAgentTools {
                     summary = "Visible browser navigation after exact URL approval.",
                     metadata = JSONObject().put("actionId", grant.actionId)
                         .put("approvalHash", grant.contentHash).put("destination", envelope.destination)
+                        .put("runtimeId", envelope.runtimeId).put("capabilityId", envelope.capabilityId)
                         .put("sourceConversationId", conversationId).put("sourceMessageId", messageId)
-                        .put("runId", invocation.runId).put("callId", invocation.callId).toString()
+                        .put("runId", invocation.runId).put("callId", invocation.callId)
+                        .put("observedUrl", page.url).put("observedTitle", page.title)
+                        .put("observedAt", System.currentTimeMillis()).toString()
                 )
                 viewModel.saveWorkArtifactDurably(evidence).getOrThrow()
                 scope.lastOpenedPage = page
@@ -262,11 +265,26 @@ object MemoWorkspaceAgentTools {
             val valid = evidence?.kind == "BROWSER_APPROVED_NAVIGATION" && url != null &&
                 evidence.sourceUrl == url && scope.lastOpenedPage?.url == url && browser.canCaptureForAgent &&
                 metadata?.optString("destination") == BrowserUrlPolicy.normalizeHttpsUrl(arguments.optString("url")) &&
-                metadata?.optString("runId") == invocation.runId && action != null
+                metadata?.optString("runId") == invocation.runId &&
+                metadata.optString("callId") == invocation.callId &&
+                metadata.optString("sourceConversationId") == conversationId &&
+                metadata.optString("sourceMessageId") == messageId &&
+                metadata.optString("observedUrl") == url &&
+                metadata.optString("observedTitle").isNotBlank() &&
+                metadata.optString("observedTitle") == scope.lastOpenedPage?.title &&
+                metadata.optLong("observedAt") > 0 &&
+                evidence.taskId == conversationId &&
+                action != null && action.status == "IN_PROGRESS" &&
+                action.runtimeId == definition.runtimeId && action.capabilityId == definition.id &&
+                action.destination == metadata.optString("destination") &&
+                action.payload == metadata.optString("destination") &&
+                action.contentHash == metadata.optString("approvalHash") &&
+                action.approvalHash == metadata.optString("approvalHash") &&
+                action.contentHash == ActionApprovalLedger.contentHash(definition.runtimeId, definition.id, action.destination, action.payload)
             if (!valid) return AgentToolPostconditionVerification(false, "Navigation evidence or live page did not verify.")
-            val completed = viewModel.completeExternalActionDurably(actionId, result.evidenceReference)
+            val completed = viewModel.completeExternalActionDurably(actionId, "evidence:${result.evidenceReference}")
             val saved = viewModel.snapshot.value.actionApprovals.firstOrNull { it.id == actionId }
-            return AgentToolPostconditionVerification(completed && saved?.status == "COMPLETED" && saved.evidenceRef == result.evidenceReference,
+            return AgentToolPostconditionVerification(completed && saved?.status == "COMPLETED" && saved.evidenceRef == "evidence:${result.evidenceReference}",
                 "Checked approved navigation evidence and action ledger.", result.evidenceReference)
         }
     }
@@ -589,7 +607,7 @@ object MemoWorkspaceAgentTools {
             }
 
             val completed = try {
-                viewModel.completeExternalActionDurably(actionId, id)
+                viewModel.completeExternalActionDurably(actionId, "evidence:$id")
             } catch (cancelled: CancellationException) {
                 withContext(NonCancellable) {
                     viewModel.markExternalActionNeedsReviewDurably(actionId, "Action completion was interrupted after prompt evidence was saved.")
@@ -599,7 +617,7 @@ object MemoWorkspaceAgentTools {
             val completedAction = viewModel.snapshot.value.actionApprovals.firstOrNull { it.id == actionId }
             val verified = completed &&
                 completedAction?.status == "COMPLETED" &&
-                completedAction.evidenceRef == id
+                completedAction.evidenceRef == "evidence:$id"
             if (!verified) {
                 withContext(NonCancellable) {
                     viewModel.markExternalActionNeedsReviewDurably(actionId, "The prompt evidence was saved but the completed action state could not be read back.")
@@ -772,7 +790,7 @@ object MemoWorkspaceAgentTools {
                 submission.kind == "BROWSER_PROMPT_SUBMISSION" &&
                 evidence.kind == "BROWSER_PROMPT_RESPONSE" &&
                 evidence.id == scope.lastPromptResponseEvidenceId &&
-                action.status == "COMPLETED" && action.evidenceRef == submissionId &&
+                action.status == "COMPLETED" && action.evidenceRef == "evidence:$submissionId" &&
                 result.output.contains("EVIDENCE ID: $evidenceId") &&
                 result.output.contains("RESPONSE SHA-256: $responseDigest") &&
                 metadata.optString("promptSubmissionEvidenceId") == submissionId &&

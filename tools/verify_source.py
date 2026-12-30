@@ -231,7 +231,7 @@ for marker in (
 for marker in ("engine.executeWithRunId(", "viewModel.appendAgentEventDurably("):
     if marker not in execution_host:
         fail(f"The app-owned execution host is not bound to the durable run journal: {marker}")
-for marker in ("Memo executions", "AgentRunSummary(", "run.recoveryReason", "Open conversation", "FINALIZING", "Saving result"):
+for marker in ("Needs you", "Doing", "Done with proof", "Stuck", "Parked", "verifiedActionProof("):
     if marker not in live_screen:
         fail(f"Live does not expose persisted Memo run state: {marker}")
 for marker in ("eventsRecordApprovalToolAndTerminalLifecycle", "rejectedOrUncertainToolOutcomesRequireReview", "eventsFromAnotherRunAreRejected"):
@@ -524,12 +524,12 @@ if "MainActivity.notifyRuntimeChanged" in (ROOT / "app/src/main/java/com/synthos
 if "var tab by rememberSaveable { mutableStateOf(AppTab.HOME) }" not in home:
     fail("Memo must open on the universal Talk intent entry point")
 for marker in (
-    'Triple(AppTab.HOME, Icons.Rounded.ChatBubbleOutline, "Talk")',
-    'Triple(AppTab.LIVE, Icons.Rounded.Bolt, "Live")',
-    'Triple(AppTab.WORK, Icons.Rounded.Hub, "Work")',
-    'Triple(AppTab.STUDIO, Icons.Rounded.Article, "Studio")',
+    'Triple(AppTab.HOME, Icons.Rounded.ChatBubbleOutline, "Now")',
+    'Triple(AppTab.LIVE, Icons.Rounded.Bolt, "Doing")',
+    'Triple(AppTab.WORK, Icons.Rounded.Hub, "Memory")',
+    'Triple(AppTab.STUDIO, Icons.Rounded.Article, "Make")',
     "AppTab.LIVE -> LiveWorkspaceScreen(",
-    "AppTab.STUDIO -> SelfModelStudioScreen(",
+    "AppTab.STUDIO -> MakeWorkspaceScreen(",
 ):
     if marker not in home:
         fail(f"Memo four-surface shell is missing: {marker}")
@@ -551,7 +551,7 @@ ui_dir = ROOT / "app/src/main/java/app/memo/android/ui"
 localization_sources = (ui_dir / "MemoLocalization.kt").read_text()
 translation_keys = set(re.findall(r'^\s*"((?:[^"\\]|\\.)*)"\s+to\s+\(', localization_sources, re.M))
 scanned = []
-for ui_file in ("MemoWorkspaceApp.kt", "WorkspaceScreens.kt", "LiveWorkspaceScreen.kt", "AppsWorkspaceScreen.kt", "BrowserWorkflowScreen.kt", "AiScreens.kt", "ActionApprovalInboxScreen.kt"):
+for ui_file in ("MemoWorkspaceApp.kt", "WorkspaceScreens.kt", "LiveWorkspaceScreen.kt", "AppsWorkspaceScreen.kt", "BrowserWorkflowScreen.kt", "AiScreens.kt", "ActionApprovalInboxScreen.kt", "MakeWorkspaceScreen.kt"):
     source = (ui_dir / ui_file).read_text()
     scanned.extend(re.findall(r'\bText\(\s*"((?:[^"\\]|\\.)*)"', source))
 translatable = [value for value in scanned if len(value.strip()) > 1 and "$" not in value and "\\n" not in value and not value.startswith(("https://", "http://"))]
@@ -1223,3 +1223,28 @@ for marker in ("generateAgentTurn(", "WorkflowTaskProposalParser.parse(", "workP
     if marker not in d001_composer:
         fail("D-001 model composition boundary missing: " + marker)
 print("PASS: D-001 promotion and revision use model composition and validated graph persistence")
+
+# D-016: guard the new draft surface against internal implementation vocabulary.
+# This source check is deliberately scoped; rendered semantics require instrumentation.
+d016_make = (ROOT / "app/src/main/java/app/memo/android/ui/MakeWorkspaceScreen.kt").read_text()
+d016_labels = (ROOT / "app/src/main/java/app/memo/android/ui/MemoLocalization.kt").read_text()
+for label in ("Make", "New draft", "Draft title", "Draft text", "Save draft", "Saved drafts", "Open draft", "No drafts yet"):
+    if f'"{label}" to (' not in d016_labels:
+        fail("D-016 missing Polish/Turkish label: " + label)
+for term in ("Work graph", "Intent", "Evidence", "Capability", "Execution", "MEMO / CONTROL"):
+    if re.search(r'Text\("([^"]*' + re.escape(term) + r'[^"]*)"', d016_make):
+        fail("D-016 internal term in Make surface: " + term)
+print("PASS: D-016 Make source vocabulary and translation coverage (not rendered semantics)")
+
+# D-016: literal labels on the primary surfaces must not expose implementation terms.
+# Rendered semantics are checked separately by DoingRenderedTest.
+for filename, end in (("MemoryWorkspaceScreen.kt", None), ("MakeWorkspaceScreen.kt", None),
+                      ("LiveWorkspaceScreen.kt", "internal fun agentRunTimelineMessages"),
+                      ("ActionApprovalInboxScreen.kt", "internal fun verifiedActionProof")):
+    source = (ROOT / "app/src/main/java/app/memo/android/ui" / filename).read_text()
+    if end:
+        source = source.split(end, 1)[0]
+    for term in ("Work graph", "Capability", "Execution", "MEMO / CONTROL", "Graf pracy", "İş grafiği"):
+        if re.search(re.escape('Text("') + r'[^"]*' + re.escape(term) + r'[^"]*"', source, re.IGNORECASE):
+            fail(f"D-016 internal vocabulary on {filename}: {term}")
+print("PASS: D-016 primary-surface source vocabulary")

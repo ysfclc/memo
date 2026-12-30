@@ -170,7 +170,7 @@ import java.util.Date
 import java.util.Locale
 
 private enum class AppTab(val label: String) {
-    HOME("Talk"), LIVE("Live"), WORK("Work"), STUDIO("Studio"), BROWSER("Browser"), MORE("More"), APPS("Apps"), APPROVALS("Approvals"), COUNCIL("Council"), MODELS("Models"), SETTINGS("Settings")
+    HOME("Talk"), LIVE("Live"), WORK("Work"), STUDIO("Studio"), PROFILE("Profile"), BROWSER("Browser"), MORE("More"), APPS("Apps"), APPROVALS("Approvals"), COUNCIL("Council"), MODELS("Models"), SETTINGS("Settings")
 }
 
 private enum class ToolSection(val label: String) { BROWSER("Browser"), WORKFLOWS("Workflows"), TASKS("Tasks"), EVIDENCE("Evidence") }
@@ -532,22 +532,22 @@ fun MemoWorkspaceApp(
                     windowInsets = WindowInsets.navigationBars
                 ) {
                     val items = listOf(
-                        Triple(AppTab.HOME, Icons.Rounded.ChatBubbleOutline, "Talk"),
-                        Triple(AppTab.LIVE, Icons.Rounded.Bolt, "Live"),
-                        Triple(AppTab.WORK, Icons.Rounded.Hub, "Work"),
-                        Triple(AppTab.STUDIO, Icons.Rounded.Article, "Studio")
+                        Triple(AppTab.HOME, Icons.Rounded.ChatBubbleOutline, "Now"),
+                        Triple(AppTab.LIVE, Icons.Rounded.Bolt, "Doing"),
+                        Triple(AppTab.WORK, Icons.Rounded.Hub, "Memory"),
+                        Triple(AppTab.STUDIO, Icons.Rounded.Article, "Make")
                     )
                     items.forEach { (dest, icon, label) ->
                         val selected = when (dest) {
                             AppTab.HOME -> tab in setOf(AppTab.HOME, AppTab.COUNCIL)
                             AppTab.LIVE -> tab in setOf(AppTab.LIVE, AppTab.BROWSER, AppTab.APPS, AppTab.APPROVALS)
                             AppTab.WORK -> tab == AppTab.WORK
-                            AppTab.STUDIO -> tab == AppTab.STUDIO
+                            AppTab.STUDIO -> tab in setOf(AppTab.STUDIO, AppTab.PROFILE)
                             else -> false
                         }
                         NavigationBarItem(
                             selected = selected,
-                            onClick = { tab = dest },
+                            onClick = { if (dest == AppTab.WORK) workSectionRequest = "ENTITIES"; tab = dest },
                             icon = { Icon(icon, contentDescription = label, modifier = Modifier.size(22.dp)) },
                             label = {
                                 Text(
@@ -581,22 +581,22 @@ fun MemoWorkspaceApp(
                     }
                 ) {
                     val destinations = listOf(
-                        Triple(AppTab.HOME, Icons.Rounded.ChatBubbleOutline, "Talk"),
-                        Triple(AppTab.LIVE, Icons.Rounded.Bolt, "Live"),
-                        Triple(AppTab.WORK, Icons.Rounded.Hub, "Work"),
-                        Triple(AppTab.STUDIO, Icons.Rounded.Article, "Studio")
+                        Triple(AppTab.HOME, Icons.Rounded.ChatBubbleOutline, "Now"),
+                        Triple(AppTab.LIVE, Icons.Rounded.Bolt, "Doing"),
+                        Triple(AppTab.WORK, Icons.Rounded.Hub, "Memory"),
+                        Triple(AppTab.STUDIO, Icons.Rounded.Article, "Make")
                     )
                     destinations.forEach { (dest, icon, label) ->
                         val selected = when (dest) {
                             AppTab.HOME -> tab in setOf(AppTab.HOME, AppTab.COUNCIL)
                             AppTab.LIVE -> tab in setOf(AppTab.LIVE, AppTab.BROWSER, AppTab.APPS, AppTab.APPROVALS)
                             AppTab.WORK -> tab == AppTab.WORK
-                            AppTab.STUDIO -> tab == AppTab.STUDIO
+                            AppTab.STUDIO -> tab in setOf(AppTab.STUDIO, AppTab.PROFILE)
                             else -> false
                         }
                         NavigationRailItem(
                             selected = selected,
-                            onClick = { tab = dest },
+                            onClick = { if (dest == AppTab.WORK) workSectionRequest = "ENTITIES"; tab = dest },
                             icon = { Icon(icon, contentDescription = label, modifier = Modifier.size(22.dp)) },
                             label = { Text(label, style = MaterialTheme.typography.labelSmall) },
                             alwaysShowLabel = true,
@@ -688,7 +688,16 @@ fun MemoWorkspaceApp(
                         },
                         onResumeTask = { task -> runTask(task, browser, callbacks, onOpenBrowser = { tab = AppTab.BROWSER; toolSection = ToolSection.BROWSER }) }
                     )
-                    AppTab.STUDIO -> SelfModelStudioScreen(
+                    AppTab.STUDIO -> MakeWorkspaceScreen(
+                        snapshot = snapshot,
+                        viewModel = viewModel,
+                        onOpenEvidence = { id -> evidenceDetail = viewModel.snapshot.value.evidence.firstOrNull { it.id == id } },
+                        onOpenProfile = { tab = AppTab.PROFILE },
+                        onShowMessage = ::snack
+                    )
+                    AppTab.PROFILE -> Column {
+                        TextButton(onClick = { tab = AppTab.STUDIO }) { Text("Back to drafts") }
+                        SelfModelStudioScreen(
                         snapshot = snapshot,
                         viewModel = viewModel,
                         runtime = aiRuntime,
@@ -697,7 +706,12 @@ fun MemoWorkspaceApp(
                         onOpenModels = { tab = AppTab.MODELS },
                         onShowMessage = ::snack
                     )
-                    AppTab.WORK -> WorkWorkspaceScreen(
+                    }
+                    AppTab.WORK -> if (workSectionRequest == "TODAY") MemoryWorkspaceScreen(
+                        snapshot = snapshot,
+                        onOpenEvidence = { id -> evidenceDetail = viewModel.snapshot.value.evidence.firstOrNull { it.id == id } },
+                        onOpenLibrary = { workSectionRequest = "ENTITIES" }
+                    ) else WorkWorkspaceScreen(
                         snapshot = snapshot,
                         viewModel = viewModel,
                         runtime = aiRuntime,
@@ -1061,15 +1075,14 @@ private fun AppHeader(onLock: () -> Unit, onStop: () -> Unit, onMore: () -> Unit
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
-                modifier = Modifier.size(42.dp).clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.primaryContainer),
+                modifier = Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.primaryContainer).clickable(onClick = onMore),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.Rounded.Bolt, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(23.dp))
+                Icon(Icons.Rounded.Bolt, contentDescription = MemoLocalization.translate("Memo details", language), tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(23.dp))
             }
             Spacer(Modifier.width(MemoTokens.Spacing.sm))
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 Text("MEMO", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground, letterSpacing = 1.3.sp)
-                Text("INTENT / WORK / EVIDENCE", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             IconButton(onClick = onMore, modifier = Modifier.size(MemoTokens.Spacing.minimumTouch)) {
                 Icon(Icons.Rounded.MoreHoriz, contentDescription = MemoLocalization.translate("More", language), tint = MaterialTheme.colorScheme.onSurfaceVariant)
