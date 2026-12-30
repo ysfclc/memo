@@ -235,7 +235,9 @@ object MemoWorkspaceAgentTools {
                     metadata = JSONObject().put("actionId", grant.actionId)
                         .put("approvalHash", grant.contentHash).put("destination", envelope.destination)
                         .put("sourceConversationId", conversationId).put("sourceMessageId", messageId)
-                        .put("runId", invocation.runId).put("callId", invocation.callId).toString()
+                        .put("runId", invocation.runId).put("callId", invocation.callId)
+                        .put("observedUrl", page.url).put("observedTitle", page.title)
+                        .put("observedAt", System.currentTimeMillis()).toString()
                 )
                 viewModel.saveWorkArtifactDurably(evidence).getOrThrow()
                 scope.lastOpenedPage = page
@@ -262,7 +264,22 @@ object MemoWorkspaceAgentTools {
             val valid = evidence?.kind == "BROWSER_APPROVED_NAVIGATION" && url != null &&
                 evidence.sourceUrl == url && scope.lastOpenedPage?.url == url && browser.canCaptureForAgent &&
                 metadata?.optString("destination") == BrowserUrlPolicy.normalizeHttpsUrl(arguments.optString("url")) &&
-                metadata?.optString("runId") == invocation.runId && action != null
+                metadata?.optString("runId") == invocation.runId &&
+                metadata.optString("callId") == invocation.callId &&
+                metadata.optString("sourceConversationId") == conversationId &&
+                metadata.optString("sourceMessageId") == messageId &&
+                metadata.optString("observedUrl") == url &&
+                metadata.optString("observedTitle").isNotBlank() &&
+                metadata.optString("observedTitle") == scope.lastOpenedPage?.title &&
+                metadata.optLong("observedAt") > 0 &&
+                evidence.taskId == conversationId &&
+                action != null && action.status == "IN_PROGRESS" &&
+                action.runtimeId == definition.runtimeId && action.capabilityId == definition.id &&
+                action.destination == metadata.optString("destination") &&
+                action.payload == metadata.optString("destination") &&
+                action.contentHash == metadata.optString("approvalHash") &&
+                action.approvalHash == metadata.optString("approvalHash") &&
+                action.contentHash == ActionApprovalLedger.contentHash(definition.runtimeId, definition.id, action.destination, action.payload)
             if (!valid) return AgentToolPostconditionVerification(false, "Navigation evidence or live page did not verify.")
             val completed = viewModel.completeExternalActionDurably(actionId, result.evidenceReference)
             val saved = viewModel.snapshot.value.actionApprovals.firstOrNull { it.id == actionId }
