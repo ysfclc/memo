@@ -707,7 +707,11 @@ fun MemoWorkspaceApp(
                         onShowMessage = ::snack
                     )
                     }
-                    AppTab.WORK -> WorkWorkspaceScreen(
+                    AppTab.WORK -> if (workSectionRequest == "TODAY") MemoryWorkspaceScreen(
+                        snapshot = snapshot,
+                        onOpenEvidence = { id -> evidenceDetail = viewModel.snapshot.value.evidence.firstOrNull { it.id == id } },
+                        onOpenLibrary = { workSectionRequest = "ENTITIES" }
+                    ) else WorkWorkspaceScreen(
                         snapshot = snapshot,
                         viewModel = viewModel,
                         runtime = aiRuntime,

@@ -60,10 +60,10 @@ f608bddf49f49c35679c84ac52d1fef8e66363af0ab6f00005adaccc87a36363  ./app/src/main
 36f69a25fe5dfb84b70f9f7ac570388114088db17a4e559c865daa42fa0e590d  ./app/src/main/java/app/memo/android/ui/AppsWorkspaceScreen.kt
 c102ca57cb754144cff529727d134a1925b49aa66dd59fdb7bfeb3f30bceb2dd  ./app/src/main/java/app/memo/android/ui/BrowserWorkflowScreen.kt
 a2f154bcc5f084262ad69da1392784efd8e51119c896c59dfb66080b370bd64c  ./app/src/main/java/app/memo/android/ui/LiveWorkspaceScreen.kt
-ea95101d372f6711c1dc8bd59b908947582e2f91a6560c1ed61b2975403e00c4  ./app/src/main/java/app/memo/android/ui/MemoLocalization.kt
+7bdc7bfbf135c4b4062024be0ff881a8865d79d630be0647b66b55c93ce2559c  ./app/src/main/java/app/memo/android/ui/MemoLocalization.kt
 7233cd4ac760ec24636c103294097c17e5a59d3772dda297a1034ba4f4941598  ./app/src/main/java/app/memo/android/ui/MemoPrimitives.kt
 fa5bd8f42d1349b9794601db776a3e137f933e5eac8caa0d7d9b50ace9979ac0  ./app/src/main/java/app/memo/android/ui/MemoTheme.kt
-d86b35c67ca2b0b3fae3a9f7d41a5768d7b3c5b5dcc9724cc52e18c663a935b4  ./app/src/main/java/app/memo/android/ui/MemoWorkspaceApp.kt
+87a1731c64f33f6bbfe8cfe4e4fb4acf72ca1ae62bcdafdf837a05f9d7b11231  ./app/src/main/java/app/memo/android/ui/MemoWorkspaceApp.kt
 392d38acf0b6c0b810bef559505777b4d9903928dedd59ef49628bda6822565c  ./app/src/main/java/app/memo/android/ui/TalkRetryPolicy.kt
 2575114e10b48388e785116cb723dfe5df38d1077f34ffff8d7f20154d554c8e  ./app/src/main/java/app/memo/android/ui/WorkspaceScreens.kt
 f78be77d6fa771c78d14e15a0e2e1e1bad49d384637546ee596e47941b251472  ./app/src/main/java/app/memo/android/ui/components/Primitives.kt
@@ -321,3 +321,5 @@ b0a6982c0e3fcc711142f085f9f4c3afaee5be34eaea147d9a49ed82cfa575ca  ./app/src/main
 cad86a67a6e672415586cc9ebb01a33ae909a34d388d62f9eaf2e05dad8043f4  ./app/src/test/java/app/memo/android/ai/BrowserContextIsolationTest.kt
 
 9e7fd80452aa3532adb478ddcc6d93077e9422a6e94b680a26b2e90c64d1f4bc  ./app/src/androidTest/java/app/memo/android/ui/DoingRenderedTest.kt
+
+6ea3e6bb43ddd5df01a8f0e849c952468b05049839f77a2804a5e84fa0206542  ./app/src/main/java/app/memo/android/ui/MemoryWorkspaceScreen.kt
