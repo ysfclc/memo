@@ -28,7 +28,6 @@ object MemoLocalization {
     )
 
     private val translations: Map<String, Pair<String, String>> = mapOf(
-        "Saved items · $activeCount" to ("Zapisane elementy · $activeCount" to "Kayıtlı öğeler · $activeCount"),
         "Find archived items" to ("Szukaj w archiwum" to "Arşivde ara"),
         "Find saved items" to ("Szukaj zapisanych elementów" to "Kayıtlı öğelerde ara"),
         "No saved items yet" to ("Brak zapisanych elementów" to "Henüz kayıtlı öğe yok"),
