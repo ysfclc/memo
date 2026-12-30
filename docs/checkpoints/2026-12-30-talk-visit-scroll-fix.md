@@ -1,6 +1,6 @@
 # 30 December 2026 — Talk public-site visit and page-scroll regression
 
-**Status:** source implementation prepared; pull-request CI and signed release evidence pending. Physical-device acceptance is not claimed.
+**Status:** merged and released; exact-head PR CI, mainline build, isolated signing and public-asset verification passed. Physical-device acceptance remains open and is not claimed.
 
 ## Exact baseline and scope
 
@@ -32,15 +32,17 @@
 ## Verification ledger
 
 - Root-cause source review: complete against base commit above.
-- Source verifier, core/app unit tests, Android lint, APK assembly and emulator install-over-existing: pending exact PR/head CI.
-- Mainline signed release and direct arm64 prerelease asset: pending.
+- Exact-head PR checks passed on `7dffacbaf7398a6f2e56ba6690ba072c827bc421`: [main Android build/install preservation](https://github.com/ysfclc/memo/actions/runs/52657325669), [D-005 emulator fixtures](https://github.com/ysfclc/memo/actions/runs/52657325650), [Gradle wrapper bootstrap](https://github.com/ysfclc/memo/actions/runs/52657325673).
+- Mainline build, install-over-existing preservation, source update and artifact preparation passed on merge commit `61d1258aa10d04b1365d4ed429c3b6c0763b341e`: [run 52659893302](https://github.com/ysfclc/memo/actions/runs/52659893302). Isolated pinned-certificate signing and arm64 APK upload passed in that run. Bootstrap: [run 52659893258](https://github.com/ysfclc/memo/actions/runs/52659893258).
+- Prerelease publication and public-asset re-download verification passed: [run 52659893259](https://github.com/ysfclc/memo/actions/runs/52659893259).
 - Physical phone: not tested by the implementation agent. User's phone verdict remains authoritative.
-- Unverified unless CI/release evidence is subsequently recorded: actual public-site selection by the on-device model; real website login state; real-device layout/keyboard behavior; install-over-existing on the user's phone.
+- Still unverified: the actual on-device model's site-name resolution for arbitrary sites, real website login/signed-in state, real-device layout/keyboard behavior, and install-over-existing on the user's phone. CI emulator data-preservation passed but is not physical-device acceptance.
 
 ## Exact candidate evidence
 
-- PR: pending.
-- Merge commit: pending.
-- CI run URLs/results: pending.
-- Release tag/direct APK URL: pending.
-- APK byte size/SHA-256/version/ABI/signing certificate: pending.
+- PR: [#73](https://github.com/ysfclc/memo/pull/73), merged.
+- Merge commit: `61d1258aa10d04b1365d4ed429c3b6c0763b341e`.
+- CI: exact-head PR build [52657325669](https://github.com/ysfclc/memo/actions/runs/52657325669), D-005 [52657325650](https://github.com/ysfclc/memo/actions/runs/52657325650), bootstrap [52657325673](https://github.com/ysfclc/memo/actions/runs/52657325673); mainline build [52659893302](https://github.com/ysfclc/memo/actions/runs/52659893302), bootstrap [52659893258](https://github.com/ysfclc/memo/actions/runs/52659893258), publish [52659893259](https://github.com/ysfclc/memo/actions/runs/52659893259). All passed.
+- Release tag: `memo-android-prerelease-2026-12-30-arm64`.
+- Direct APK: https://github.com/ysfclc/memo/releases/download/memo-android-prerelease-2026-12-30-arm64/Memo-Android-release-arm64.apk
+- APK: 23,736,708 bytes; SHA-256 `eb19c1bbea7e7c3bf4ed6a6eedf126d81f6365b096f48f83dde0ef60519871f6`; versionName `4.0.0-memo`; versionCode `449649082`; ABI `arm64-v8a` only; pinned signing certificate SHA-256 `a15b8b21e4d9ef43cbba01e8230491796c75c6ee41b3f5c674558aced5fb134a`.

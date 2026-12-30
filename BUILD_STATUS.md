@@ -1,8 +1,24 @@
-# D-010 — Release and device acceptance (pending)
+# D-010 — Release and device acceptance (physical-device acceptance pending)
 
-This is the current release gate. The signed candidate is built and CI-verified; physical-device acceptance is still open.
+The 30 December signed arm64 candidate is built, CI-verified and published. Physical-device acceptance remains open; CI emulator acceptance is not a substitute for Yusuf's phone verdict.
 
-## Current signed candidate — 25 December 2026
+## Current signed candidate — 30 December 2026
+
+- **Merged source commit:** `61d1258aa10d04b1365d4ed429c3b6c0763b341e` (PR #73: Talk public-site visits, exact approval, conversation-bound navigation evidence and page-level scrolling).
+- **PR:** [#73](https://github.com/ysfclc/memo/pull/73), merged. Tested PR head: `7dffacbaf7398a6f2e56ba6690ba072c827bc421`.
+- **Exact-head PR CI:** [Android build, lint, install-over-existing and APK identity](https://github.com/ysfclc/memo/actions/runs/52657325669), [D-005 emulator fixtures](https://github.com/ysfclc/memo/actions/runs/52657325650), and [Gradle wrapper bootstrap](https://github.com/ysfclc/memo/actions/runs/52657325673) all passed.
+- **Mainline build:** [run 52659893302](https://github.com/ysfclc/memo/actions/runs/52659893302), success; [Gradle wrapper bootstrap 52659893258](https://github.com/ysfclc/memo/actions/runs/52659893258), success. The release-package install-over-existing test preserved both encrypted Memo stores.
+- **Isolated signer and prerelease publication:** [mainline build/signing run 52659893302](https://github.com/ysfclc/memo/actions/runs/52659893302) and [publish run 52659893259](https://github.com/ysfclc/memo/actions/runs/52659893259), both success. The public asset was downloaded again and its size and SHA-256 matched the signed source APK.
+- **Release:** [memo-android-prerelease-2026-12-30-arm64](https://github.com/ysfclc/memo/releases/tag/memo-android-prerelease-2026-12-30-arm64), prerelease, source commit `61d1258aa10d04b1365d4ed429c3b6c0763b341e`.
+- **Direct APK:** [Memo-Android-release-arm64.apk](https://github.com/ysfclc/memo/releases/download/memo-android-prerelease-2026-12-30-arm64/Memo-Android-release-arm64.apk).
+- **Package/version:** `app.memo.android`, versionName `4.0.0-memo`, versionCode `449649082` (greater than the supplied baseline `449626568`).
+- **APK size:** `23736708` bytes. **SHA-256:** `eb19c1bbea7e7c3bf4ed6a6eedf126d81f6365b096f48f83dde0ef60519871f6`.
+- **Native ABI:** `arm64-v8a` only, verified by the APK identity gate and isolated signer.
+- **Pinned signing certificate SHA-256:** `a15b8b21e4d9ef43cbba01e8230491796c75c6ee41b3f5c674558aced5fb134a`.
+- **Physical phone:** not tested by the implementation agent. Yusuf's existing package identity, in-place update and application behavior on the phone remain unverified. Do not treat emulator preservation as device acceptance.
+
+
+## Previous signed candidate — 25 December 2026
 
 - **Merged source commit:** `ee54a9babd7a3d739a8a0383a5efdc63198380f5` (PR #64, Talk truthful capability failure/recovery and first-use dispatch).
 - **Mainline continuity:** the merge commit `ee54a9babd7a3d739a8a0383a5efdc63198380f5` was followed by CI-generated metadata commit `1ff7a656f1d40bc0c2d6b562a497116a68b90051` (`SOURCE_SHA256SUMS.txt`, `docs/imports/ee54a9babd7a3d739a8a0383a5efdc63198380f5.md`, `notes/README.md`) and this evidence-only `BUILD_STATUS.md` update. No app/core source paths changed after the tested merge commit. Main build CI ran on that exact merged source commit.
@@ -613,5 +629,7 @@ The action inbox and first top-level stop control are present in source. Static/
 - Source revision: `61d1258aa10d04b1365d4ed429c3b6c0763b341e`
 - Archive SHA-256: `3a8848c47a514a636931c21e29c5038dd61a6a3292b5216f8f3fd50232d0d6be`
 - Required source, runner, JVM, debug/release lint, release instrumentation and APK identity gates: PASS
-- Release package: ; final pinned signing is isolated.
+- Release package: `Memo-Android-release-arm64.apk`; versionName `4.0.0-memo`, versionCode `449649082`; 23,736,708 bytes; SHA-256 `eb19c1bbea7e7c3bf4ed6a6eedf126d81f6365b096f48f83dde0ef60519871f6`.
+- Pinned signing certificate SHA-256: `a15b8b21e4d9ef43cbba01e8230491796c75c6ee41b3f5c674558aced5fb134a`.
 - Workflow run: https://github.com/ysfclc/memo/actions/runs/52659893302
+- Prerelease publish/asset re-download verification: https://github.com/ysfclc/memo/actions/runs/52659893259
