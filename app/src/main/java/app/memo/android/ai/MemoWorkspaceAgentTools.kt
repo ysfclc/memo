@@ -462,6 +462,7 @@ object MemoWorkspaceAgentTools {
                     .put("callId", invocation.callId)
                     .toString()
                 val evidence = EvidenceRecord(
+                    taskId = sourceConversationId,
                     title = "Approved browser prompt · ${capture.title}".take(240),
                     sourceUrl = envelope.destination,
                     kind = "BROWSER_PROMPT_SUBMISSION",
@@ -555,6 +556,7 @@ object MemoWorkspaceAgentTools {
                 result.output.contains("EVIDENCE ID: $id") &&
                 result.output.contains("PROMPT SHA-256: $promptDigest") &&
                 evidence.kind == "BROWSER_PROMPT_SUBMISSION" &&
+                evidence.taskId == sourceConversationId &&
                 evidence.content == prompt &&
                 evidence.sourceUrl == destination &&
                 metadata.optString("actionId") == scope.lastPromptSubmissionActionId &&
