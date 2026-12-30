@@ -423,8 +423,8 @@ class AgentExecutionEngine(
                             }
                             if (approved == null || approved.actionId.isBlank() || approved.contentHash.isBlank()) {
                                 val message = when (definition.id) {
-                                    "browser.open_proposed_destination" -> "The destination was not opened because exact approval was declined or expired. Nothing was sent."
-                                    "browser.submit_prompt" -> "The destination remains open, but the exact prompt was not sent because submission approval was declined or expired."
+                                    "browser.open_proposed_destination" -> "Not opened: ${envelope?.destination.orEmpty()}. Nothing was sent because destination approval was declined or expired. Next action: retry only if you want to approve this exact destination."
+                                    "browser.submit_prompt" -> "Opened: ${envelope?.destination.orEmpty()}. Not sent: exact prompt approval was declined or expired. Next action: return to Talk and retry if you still want to send it."
                                     else -> "The external action was not approved. Memo did not start it."
                                 }
                                 event(
