@@ -18,7 +18,7 @@ class ActionProofTest {
         val started = ActionApprovalLedger.beginExecution(approved.snapshot, a.id, runtime, capability, url, url, now = 1200)
         val meta = JSONObject().put("actionId", a.id).put("approvalHash", a.contentHash)
             .put("destination", url).put("runtimeId", runtime).put("capabilityId", capability)
-            .put("sourceConversationId", "conversation").put("runId", "run").put("callId", "call")
+            .put("sourceConversationId", "conversation").put("sourceMessageId", "message").put("runId", "run").put("callId", "call")
             .put("observedUrl", url).put("observedTitle", "ChatGPT").put("observedAt", 1300)
         val evidence = EvidenceRecord(id = "proof", taskId = "conversation", title = "Navigation",
             sourceUrl = url, kind = "BROWSER_APPROVED_NAVIGATION", content = url, summary = "", capturedAt = 1300, metadata = meta.toString())
@@ -47,7 +47,7 @@ class ActionProofTest {
     @Test fun wrongRunEvidenceIsRejected() {
         val (s, a) = fixture()
         val e = s.evidence.single()
-        val meta = JSONObject(e.metadata).put("actionId", "different-action")
+        val meta = JSONObject(e.metadata).put("runId", "different-run")
         assertNull(verifiedActionProof(a, s.copy(evidence = listOf(e.copy(metadata = meta.toString())))))
     }
 

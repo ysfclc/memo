@@ -285,7 +285,11 @@ internal fun verifiedActionProof(action: ActionApprovalRecord, snapshot: AppSnap
         ) || !app.memo.android.data.ActionApprovalLedger.verifyLedger(snapshot)) return null
     val evidence = snapshot.evidence.firstOrNull { it.id == action.evidenceRef.removePrefix("evidence:") } ?: return null
     val meta = runCatching { org.json.JSONObject(evidence.metadata) }.getOrNull() ?: return null
-    if (meta.optString("actionId") != action.id || meta.optString("approvalHash") != action.contentHash ||
+    if (meta.optString("runId").isBlank() || meta.optString("callId").isBlank() ||
+        action.stepId != "agent-run:${meta.optString("runId")}:${meta.optString("callId")}" ||
+        meta.optString("sourceMessageId").isBlank() || evidence.capturedAt < action.startedAt ||
+        evidence.capturedAt > action.completedAt ||
+        meta.optString("actionId") != action.id || meta.optString("approvalHash") != action.contentHash ||
         meta.optString("destination") != action.destination || meta.optString("sourceConversationId") != action.jobId ||
         meta.optString("runtimeId") != action.runtimeId || meta.optString("capabilityId") != action.capabilityId) return null
     return when (action.capabilityId) {
