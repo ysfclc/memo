@@ -28,6 +28,14 @@ object MemoLocalization {
     )
 
     private val translations: Map<String, Pair<String, String>> = mapOf(
+        "Saved items · $activeCount" to ("Zapisane elementy · $activeCount" to "Kayıtlı öğeler · $activeCount"),
+        "Find archived items" to ("Szukaj w archiwum" to "Arşivde ara"),
+        "Find saved items" to ("Szukaj zapisanych elementów" to "Kayıtlı öğelerde ara"),
+        "No saved items yet" to ("Brak zapisanych elementów" to "Henüz kayıtlı öğe yok"),
+        "No matching items" to ("Brak pasujących elementów" to "Eşleşen öğe yok"),
+        "Saved items and their sources." to ("Zapisane elementy i ich źródła." to "Kayıtlı öğeler ve kaynakları."),
+        "Your tasks and plans." to ("Twoje zadania i plany." to "Görevlerin ve planların."),
+        "Save an item or review a suggestion from a conversation. Suggestions stay pending until you approve them." to ("Zapisz element lub sprawdź sugestię z rozmowy. Sugestie czekają na zatwierdzenie." to "Bir öğe kaydet veya sohbetten gelen öneriyi incele. Öneriler onayına kadar bekler."),
         "Inspect browser" to ("Sprawdź przeglądarkę" to "Tarayıcıyı incele"),
         "The outcome has no matching saved proof. Inspect the destination before taking another action." to ("Brak pasującego zapisanego dowodu wyniku. Sprawdź cel przed kolejnym działaniem." to "Sonuç için eşleşen kayıtlı kanıt yok. Yeni bir işlemden önce hedefi incele."),
         "Doing" to ("W toku" to "Yapılıyor"),

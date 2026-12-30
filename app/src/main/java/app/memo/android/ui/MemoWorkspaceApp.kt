@@ -596,7 +596,7 @@ fun MemoWorkspaceApp(
                         }
                         NavigationRailItem(
                             selected = selected,
-                            onClick = { tab = dest },
+                            onClick = { if (dest == AppTab.WORK) workSectionRequest = "ENTITIES"; tab = dest },
                             icon = { Icon(icon, contentDescription = label, modifier = Modifier.size(22.dp)) },
                             label = { Text(label, style = MaterialTheme.typography.labelSmall) },
                             alwaysShowLabel = true,

@@ -1522,10 +1522,10 @@ fun WorkWorkspaceScreen(
     LazyColumn(Modifier.fillMaxSize()) {
         item {
         Column(Modifier.padding(horizontal = MemoTokens.Spacing.pageMargin, vertical = MemoTokens.Spacing.md), verticalArrangement = Arrangement.spacedBy(MemoTokens.Spacing.sm)) {
-            MemoPageHeader(title = "Work", eyebrow = "MEMO / WORK", description = "Conversations become projects, tasks, decisions and linked knowledge. Every proposal keeps its source.")
+            MemoPageHeader(title = if (section in setOf("ENTITIES", "ARCHIVE")) "Memory" else "Doing", description = if (section in setOf("ENTITIES", "ARCHIVE")) "Saved items and their sources." else "Your tasks and plans.")
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(selected = section == "TODAY", onClick = { section = "TODAY"; onSectionChanged("TODAY") }, label = { Text("Today") })
-                FilterChip(selected = section == "ENTITIES", onClick = { section = "ENTITIES"; onSectionChanged("ENTITIES") }, label = { Text("Entities · $activeCount") })
+                FilterChip(selected = section == "ENTITIES", onClick = { section = "ENTITIES"; onSectionChanged("ENTITIES") }, label = { Text("Saved items · $activeCount") })
                 FilterChip(selected = section == "ARCHIVE", onClick = { section = "ARCHIVE"; onSectionChanged("ARCHIVE") }, label = { Text("Archive · ${snapshot.entities.size - activeCount}") })
                 FilterChip(selected = section == "JOBS", onClick = { section = "JOBS"; onSectionChanged("JOBS") }, label = { Text("Plans · ${snapshot.jobs.size}") })
             }
@@ -1547,7 +1547,7 @@ fun WorkWorkspaceScreen(
             Row(Modifier.padding(horizontal = MemoTokens.Spacing.pageMargin), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = search, onValueChange = { search = it }, modifier = Modifier.weight(1f),
-                    placeholder = { Text(if (section == "ARCHIVE") "Find archived entities" else "Find entities") }, leadingIcon = { Icon(Icons.Rounded.Search, null) }, singleLine = true,
+                    placeholder = { Text(if (section == "ARCHIVE") "Find archived items" else "Find saved items") }, leadingIcon = { Icon(Icons.Rounded.Search, null) }, singleLine = true,
                     shape = RoundedCornerShape(MemoTokens.Radius.medium)
                 )
                 if (section == "ENTITIES") {
@@ -1574,8 +1574,8 @@ fun WorkWorkspaceScreen(
             if (visibleEntities.isEmpty()) {
                 item {
                 EmptyState(
-                    if (section == "ARCHIVE") "Nothing in the archive" else if (search.isBlank()) "Your work graph is empty" else "No matching entities",
-                    if (section == "ARCHIVE") "Rejected proposals and merged source records are retained here so you can inspect their history." else "Create an entity manually, or open an AI conversation and run Extract outcomes. Candidate entities are source-checked and remain proposals until you approve them."
+                    if (section == "ARCHIVE") "Nothing in the archive" else if (search.isBlank()) "No saved items yet" else "No matching items",
+                    if (section == "ARCHIVE") "Rejected proposals and merged source records are retained here so you can inspect their history." else "Save an item or review a suggestion from a conversation. Suggestions stay pending until you approve them."
                 )
                 }
             } else {
