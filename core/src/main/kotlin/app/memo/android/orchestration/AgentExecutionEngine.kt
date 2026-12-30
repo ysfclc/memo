@@ -376,7 +376,7 @@ class AgentExecutionEngine(
                                     else -> "Open the owning runtime, make it ready, and retry."
                                 }
                                 val message = if (
-                                    definition.id == "browser.submit_prompt" &&
+                                    decision.toolId == "browser.submit_prompt" &&
                                     preModelOpenedDestination.isNotBlank()
                                 ) {
                                     "Opened: $preModelOpenedDestination. Not sent: the visible browser page is not ready for the approved prompt. Next action: wait for the page or sign-in composer to become ready in Memo's Browser, then retry."
