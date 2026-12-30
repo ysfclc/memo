@@ -98,6 +98,10 @@ class BrowserActionRequestRouterTest {
         )
         assertTrue(blocked is AgentPreModelRoute.Blocked)
         assertFalse(blocked is AgentPreModelRoute.ToolCalls)
+        assertTrue(
+            BrowserActionRequestRouter.resolve("Open ftp://example.org", BrowserModelProviders.all)
+                is AgentPreModelRoute.Blocked
+        )
 
         val ambiguous = BrowserActionRequestRouter.resolve(
             "Open https://example.org and https://example.net",
