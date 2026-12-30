@@ -80,17 +80,29 @@ class BrowserActionRequestRouterTest {
 
     @Test
     fun negatedVisitDoesNotNavigate() {
-        assertNull(BrowserActionRequestRouter.resolve("Don't visit ChatGPT", BrowserModelProviders.all))
+        assertTrue(BrowserActionRequestRouter.resolve("Don't visit ChatGPT", BrowserModelProviders.all) is AgentPreModelRoute.Blocked)
     }
 
     @Test
     fun pastVisitDoesNotNavigate() {
-        assertNull(BrowserActionRequestRouter.resolve("I visited ChatGPT yesterday", BrowserModelProviders.all))
+        assertTrue(BrowserActionRequestRouter.resolve("I visited ChatGPT yesterday", BrowserModelProviders.all) is AgentPreModelRoute.Blocked)
     }
 
     @Test
     fun quotedActionDoesNotNavigate() {
-        assertNull(BrowserActionRequestRouter.resolve("What does \"visit ChatGPT\" mean?", BrowserModelProviders.all))
+        assertTrue(BrowserActionRequestRouter.resolve("What does \"visit ChatGPT\" mean?", BrowserModelProviders.all) is AgentPreModelRoute.Blocked)
+    }
+
+    @Test
+    fun multilingualNonInstructionsNeverReachModel() {
+        listOf(
+            "Nie otwórz ChatGPT", "Nie otwieraj ChatGPT",
+            "Otworzyłem ChatGPT wczoraj", "Co znaczy \"otwórz ChatGPT\"?",
+            "ChatGPT'yi açma", "ChatGPT'yi açtım", "ChatGPT ile konuşmadım",
+            "What does visit ChatGPT mean?", "I asked ChatGPT yesterday"
+        ).forEach { request ->
+            assertTrue(request, BrowserActionRequestRouter.resolve(request, BrowserModelProviders.all) is AgentPreModelRoute.Blocked)
+        }
     }
 
     @Test
