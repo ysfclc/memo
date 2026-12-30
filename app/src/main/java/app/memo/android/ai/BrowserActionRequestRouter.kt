@@ -27,12 +27,16 @@ internal object BrowserActionRequestRouter {
         val actionMention = actionVerb.containsMatchIn(request) || Regex(
             """(?i)\b(?:visited|opened|asked|messaged|used|talked|chatted|visiting|opening|odwiedziłem|odwiedziłam|otworzyłem|otworzyłam|otwieraj|zapytałem|zapytałam|rozmawiałem|rozmawiałam|açtım|açmadım|açma|açmayın|ziyaret|konuştum|konuşmadım|sordum|açmak|otworzyć|otwierać)\b"""
         ).containsMatchIn(request)
-        if (!actionMention || (!providerMention && !request.contains("://") && !actionVerb.containsMatchIn(request))) return null
         fun noAction() = AgentPreModelRoute.Blocked(
             "browser.open_proposed_destination",
             "This is not a clear instruction to open a website. No action was taken.",
             "If you want to open a website, give its address or name in a new request."
         )
+
+        // A provider mention is never handed to a tool-capable model as an implicit action.
+        // Ordinary unrelated conversation still uses the model.
+        if (!actionMention) return if (providerMention) noAction() else null
+        if (!providerMention && !request.contains("://") && !actionVerb.containsMatchIn(request)) return null
 
         // Mentions and past events are not instructions to act.
         val affirmative = Regex(

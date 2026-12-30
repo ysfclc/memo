@@ -313,8 +313,8 @@ a1453a88e5bc19e7b20a521b56d36acbaec90fc742b79fb49fca11b7ddda73af  ./remote-runne
 2ce9a2c82995130affa71c6759aafc78c55ac2e3ebab9d759d9eb14f479e5d65  ./settings.gradle
 af82b8e9bc8cc7166cefb8f5b282aeb7bec2d7dd6db9fbf72d565502953bc642  ./tools/ci/circleci-android.sh
 a60e1c6c60da96b447b8044131662ed42392cad918a16af2e5236e5eb195539e  ./tools/verify_source.py
-aa6ae4711417ffc1409010ecf0a4c1c4ee3e41cfa1ce482c3b79dd046fec0a12  ./app/src/main/java/app/memo/android/ai/BrowserActionRequestRouter.kt
-ebfe92b2040587762b0ea8d5dae8dbb2588e9d7a67767cb2a2ec7014ea4b99a8  ./app/src/test/java/app/memo/android/ai/BrowserActionRequestRouterTest.kt
+11664f9fe65dd3cbe3acf6cceb3486c7f5d855d5ac63a56cde2732653d95ea23  ./app/src/main/java/app/memo/android/ai/BrowserActionRequestRouter.kt
+2bd719b3af4f9cf3ad91a7a9d0952df1761be66f84625a5adcd792efc1643c44  ./app/src/test/java/app/memo/android/ai/BrowserActionRequestRouterTest.kt
 7e397f9b83250d7337d6c80df75f22859efd6a0d8dddd4bf8bc721fb7b5fe116  ./app/src/test/java/app/memo/android/ui/ActionProofTest.kt
 b0a6982c0e3fcc711142f085f9f4c3afaee5be34eaea147d9a49ed82cfa575ca  ./app/src/main/java/app/memo/android/ui/MakeWorkspaceScreen.kt
 

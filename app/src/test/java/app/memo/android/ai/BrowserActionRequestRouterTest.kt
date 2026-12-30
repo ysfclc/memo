@@ -74,8 +74,15 @@ class BrowserActionRequestRouterTest {
 
     @Test
     fun discussionAndOrdinaryQuestionDoNotRoute() {
-        assertNull(BrowserActionRequestRouter.resolve("What do you think about ChatGPT?", BrowserModelProviders.all))
+        assertTrue(BrowserActionRequestRouter.resolve("What do you think about ChatGPT?", BrowserModelProviders.all) is AgentPreModelRoute.Blocked)
         assertNull(BrowserActionRequestRouter.resolve("Explain the meaning of life", BrowserModelProviders.all))
+    }
+
+    @Test
+    fun providerQuestionsCannotReachToolCapableModel() {
+        listOf("What is ChatGPT?", "Co to jest ChatGPT?", "ChatGPT nedir?").forEach {
+            assertTrue(it, BrowserActionRequestRouter.resolve(it, BrowserModelProviders.all) is AgentPreModelRoute.Blocked)
+        }
     }
 
     @Test
