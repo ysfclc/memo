@@ -1235,3 +1235,16 @@ for term in ("Work graph", "Intent", "Evidence", "Capability", "Execution", "MEM
     if re.search(r'Text\("([^"]*' + re.escape(term) + r'[^"]*)"', d016_make):
         fail("D-016 internal term in Make surface: " + term)
 print("PASS: D-016 Make source vocabulary and translation coverage (not rendered semantics)")
+
+# D-016: literal labels on the primary surfaces must not expose implementation terms.
+# Rendered semantics are checked separately by DoingRenderedTest.
+for filename, end in (("MemoryWorkspaceScreen.kt", None), ("MakeWorkspaceScreen.kt", None),
+                      ("LiveWorkspaceScreen.kt", "internal fun agentRunTimelineMessages"),
+                      ("ActionApprovalInboxScreen.kt", "internal fun verifiedActionProof")):
+    source = (ROOT / "app/src/main/java/app/memo/android/ui" / filename).read_text()
+    if end:
+        source = source.split(end, 1)[0]
+    for term in ("Work graph", "Capability", "Execution", "MEMO / CONTROL", "Graf pracy", "İş grafiği"):
+        if re.search(r'Text\\("([^"]*' + re.escape(term) + r'[^"]*)"', source, re.IGNORECASE):
+            fail(f"D-016 internal vocabulary on {filename}: {term}")
+print("PASS: D-016 primary-surface source vocabulary")

@@ -113,6 +113,29 @@ class DoingRenderedTest {
         }
     }
 
+    @Test fun localizedDoingAndMakeVocabulary() {
+        val vm = app.memo.android.data.MemoWorkspaceViewModel(rule.activity.application)
+        for (language in listOf("EN", "PL", "TR")) {
+            for (doing in listOf(true, false)) {
+                rule.runOnUiThread {
+                    rule.activity.setContentView(ComposeView(rule.activity).apply {
+                        setContent {
+                            CompositionLocalProvider(LocalMemoLanguage provides language) {
+                                MemoTheme(themeMode = "DARK") {
+                                    if (doing) LiveWorkspaceScreen(AppSnapshot(), BrowserWorkflowUiState(), {}, {}, {}, {}, {}, {}, {})
+                                    else MakeWorkspaceScreen(AppSnapshot(), vm, {}, {}, {})
+                                }
+                            }
+                        }
+                    })
+                }
+                rule.waitForIdle()
+                rule.onNodeWithText(MemoLocalization.translate(if (doing) "Doing" else "Make", language)).assertExists()
+                assertVisibleDictionary()
+            }
+        }
+    }
+
     @Test fun memoryEmptyAndPopulated() {
         fun showMemory(snapshot: AppSnapshot) {
             rule.runOnUiThread {

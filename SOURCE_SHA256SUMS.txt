@@ -312,7 +312,7 @@ ad16bca46cb71bb5887c546860d93992aeee35c1fdaf4a242b0a612375d937e0  ./gradle/wrapp
 a1453a88e5bc19e7b20a521b56d36acbaec90fc742b79fb49fca11b7ddda73af  ./remote-runner/tests/test_runner.py
 2ce9a2c82995130affa71c6759aafc78c55ac2e3ebab9d759d9eb14f479e5d65  ./settings.gradle
 af82b8e9bc8cc7166cefb8f5b282aeb7bec2d7dd6db9fbf72d565502953bc642  ./tools/ci/circleci-android.sh
-7610c9cfe7453da4d991c7fbc04866cde9e7e980e02dcdc4ad1777e1dcb34dbb  ./tools/verify_source.py
+580d41a348751f0e7596b82a7151066c00280c99b76c7002db9fdd7613bb86a2  ./tools/verify_source.py
 11664f9fe65dd3cbe3acf6cceb3486c7f5d855d5ac63a56cde2732653d95ea23  ./app/src/main/java/app/memo/android/ai/BrowserActionRequestRouter.kt
 77c354010c96f1b2ff88e9d2c012a6611c27be460c47ffc2c6a5c5a5fce56abc  ./app/src/test/java/app/memo/android/ai/BrowserActionRequestRouterTest.kt
 1f308ff1ebd06f7e578086a3119c19f8b3497414f7b30cf7c5025a34238422ae  ./app/src/test/java/app/memo/android/ui/ActionProofTest.kt
@@ -320,6 +320,6 @@ b0a6982c0e3fcc711142f085f9f4c3afaee5be34eaea147d9a49ed82cfa575ca  ./app/src/main
 
 cad86a67a6e672415586cc9ebb01a33ae909a34d388d62f9eaf2e05dad8043f4  ./app/src/test/java/app/memo/android/ai/BrowserContextIsolationTest.kt
 
-a0f0679e28c2d289743c9483734c86ae6801b768e69ad6c5810b4b29249119c5  ./app/src/androidTest/java/app/memo/android/ui/DoingRenderedTest.kt
+e423c154f4459d388b6e67196f278292b195e2d253a8dc50a5203dbffd1f31c8  ./app/src/androidTest/java/app/memo/android/ui/DoingRenderedTest.kt
 
 6ea3e6bb43ddd5df01a8f0e849c952468b05049839f77a2804a5e84fa0206542  ./app/src/main/java/app/memo/android/ui/MemoryWorkspaceScreen.kt
