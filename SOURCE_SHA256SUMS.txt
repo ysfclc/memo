@@ -125,7 +125,7 @@ c6ba63cd8536f9baf2fa2cfebe7e832b50cbb20831a83530184a2520749518e7  ./core/src/mai
 5b8ad2fdbdbc59de1f30a93e84c9aac3501f31eccff085ea1f4087038cf63252  ./core/src/main/kotlin/app/memo/android/data/StudioArtifactPolicy.kt
 a1564596917842d945f677aabaf222192bcc225ea238d6be685584f4db31aa8a  ./core/src/main/kotlin/app/memo/android/data/WorkGraphExecutionJournal.kt
 74104341294eac5a2879055675d5bed90eeb5b23b75923b39318a2c715ff7ba8  ./core/src/main/kotlin/app/memo/android/orchestration/AgentCapabilityRegistry.kt
-97ac480b155574a617193813fb012a50d233046ea3883e98e4f4858ed9ad00b6  ./core/src/main/kotlin/app/memo/android/orchestration/AgentExecutionEngine.kt
+47320baaa751faf651b035c7936ee8d300f9063a47b669b39b06f9eea8f7cd28  ./core/src/main/kotlin/app/memo/android/orchestration/AgentExecutionEngine.kt
 cb6ece5e87ccb2ae1bda9460e0885e4db1e72e46ff46073b708a756a82792aca  ./core/src/main/kotlin/app/memo/android/orchestration/CapabilityCompiler.kt
 02b83790923fbef59696969ec008c876756063c1cdb20a8d8db48074c26455c9  ./core/src/main/kotlin/app/memo/android/orchestration/WorkGraphBudgetPolicy.kt
 e791b6312038f009a7b239f12b4b6f9642e0d29cf76eefe2057cef8d8a7506c9  ./core/src/main/kotlin/app/memo/android/orchestration/WorkGraphExecutor.kt

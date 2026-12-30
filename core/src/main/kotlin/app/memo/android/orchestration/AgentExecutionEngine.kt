@@ -371,7 +371,7 @@ class AgentExecutionEngine(
                                 envelope.destination.isNotBlank() && envelope.destination.length <= 2_048 &&
                                 envelope.title.isNotBlank() && envelope.title.length <= 240 &&
                                 envelope.payload.isNotBlank() && envelope.payload.length <= 24_000 &&
-                                envelope.risk in setOf("EXTERNAL_WRITE", "DESTRUCTIVE")
+                                envelope.risk in setOf("EXTERNAL_WRITE", "EXTERNAL_NAVIGATION", "DESTRUCTIVE")
                             if (!envelopeValid) {
                                 val approvalError = adapter.approvalFailure(decision.arguments)
                                     ?: "Memo could not construct an exact, bounded approval envelope for this capability."
