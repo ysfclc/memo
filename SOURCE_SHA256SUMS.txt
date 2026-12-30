@@ -55,7 +55,7 @@ fad8242ba56ecd05d90646c7ced2ca6a8cb487447ed2eb99da0e472a67194935  ./app/src/main
 87dc5d0d4cace0ba12d7c6e6cc20ce836d4af0849947d1d34406c58eb3922955  ./app/src/main/java/app/memo/android/data/MemoWorkspaceViewModel.kt
 f608bddf49f49c35679c84ac52d1fef8e66363af0ab6f00005adaccc87a36363  ./app/src/main/java/app/memo/android/notifications/MemoNotificationCenter.kt
 13d967969ac6ed97a850de8e132f9c16364d0bb595cc0dd96327e9e7ce646adb  ./app/src/main/java/app/memo/android/runtime/MemoRuntimeBridge.java
-be854ea25b6d0364422c64d6ced526247f1a6ac7bb12849c703a24a2f1248e48  ./app/src/main/java/app/memo/android/ui/ActionApprovalInboxScreen.kt
+c434dc775321aed80b53e99f77e874e5f9004f3fff573c6aafad0805c14b5979  ./app/src/main/java/app/memo/android/ui/ActionApprovalInboxScreen.kt
 9315b38df39077cdda58aa86f6b9e77b9de5aec20e56e6fb2fb6fdaa82e6b514  ./app/src/main/java/app/memo/android/ui/AiScreens.kt
 36f69a25fe5dfb84b70f9f7ac570388114088db17a4e559c865daa42fa0e590d  ./app/src/main/java/app/memo/android/ui/AppsWorkspaceScreen.kt
 c102ca57cb754144cff529727d134a1925b49aa66dd59fdb7bfeb3f30bceb2dd  ./app/src/main/java/app/memo/android/ui/BrowserWorkflowScreen.kt
@@ -315,3 +315,4 @@ af82b8e9bc8cc7166cefb8f5b282aeb7bec2d7dd6db9fbf72d565502953bc642  ./tools/ci/cir
 067b55935f63cd332c5b58934fdb8d45a60004c4a590e7808564be1e90e299bb  ./tools/verify_source.py
 aa6ae4711417ffc1409010ecf0a4c1c4ee3e41cfa1ce482c3b79dd046fec0a12  ./app/src/main/java/app/memo/android/ai/BrowserActionRequestRouter.kt
 ebfe92b2040587762b0ea8d5dae8dbb2588e9d7a67767cb2a2ec7014ea4b99a8  ./app/src/test/java/app/memo/android/ai/BrowserActionRequestRouterTest.kt
+a7a30d2e70d68410bf420f6b792a0b37db2dba6a53e7e76b1a86391c34276ede  ./app/src/test/java/app/memo/android/ui/ActionProofTest.kt

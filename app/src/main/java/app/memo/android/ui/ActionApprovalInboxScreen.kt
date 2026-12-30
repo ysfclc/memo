@@ -276,7 +276,7 @@ private fun formatApprovalDate(timestamp: Long): String = runCatching {
 
 
 /** Only a persisted, bound browser result can support a completed action label. */
-private fun verifiedActionProof(action: ActionApprovalRecord, snapshot: AppSnapshot): app.memo.android.data.EvidenceRecord? {
+internal fun verifiedActionProof(action: ActionApprovalRecord, snapshot: AppSnapshot): app.memo.android.data.EvidenceRecord? {
     if (action.status != "COMPLETED" || !action.evidenceRef.startsWith("evidence:") ||
         action.approvedAt <= 0 || action.startedAt < action.approvedAt ||
         action.completedAt < action.startedAt || action.approvalHash != action.contentHash ||
